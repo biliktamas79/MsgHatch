@@ -11,6 +11,11 @@ internal static partial class Log
     public static partial void ApiKeyCannotSend(this ILogger logger, int status, string? reason);
 
     [LoggerMessage(
+        EventId = 3002, Level = LogLevel.Critical,
+        Message = "Resend refuses the outgoing message {OutgoingMessageId} for the setup of the account: HTTP {Status} {Reason}. An administrator must act.")]
+    public static partial void AccountRefusesTheEmail(this ILogger logger, Guid outgoingMessageId, int status, string? reason);
+
+    [LoggerMessage(
         EventId = 3001, Level = LogLevel.Warning,
         Message = "Resend accepted the outgoing message {OutgoingMessageId} with the status {Status}, but its reply has no readable id: {ExceptionType}")]
     public static partial void UnreadableReplyOfASentEmail(this ILogger logger, Guid outgoingMessageId, int status, string exceptionType);

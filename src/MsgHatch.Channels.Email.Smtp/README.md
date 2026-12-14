@@ -41,7 +41,7 @@ The client is a singleton of DI, so DI disposes it at the stop of the host. The 
 | `SenderName` | `string?` | none | At most 100 characters, with no control character. |
 | `Timeout` | `TimeSpan` | 30 seconds | From 1 second to 5 minutes. The read timeout and the write timeout of each command. |
 | `MaxConnections` | `int` | 2 | From 1 to 100. The most open connections of the client. |
-| `IdleTimeout` | `TimeSpan` | 30 seconds | From 1 second to 10 minutes. A connection with no send for this time closes with QUIT at its next use. |
+| `IdleTimeout` | `TimeSpan` | 30 seconds | From 1 second to 10 minutes. A connection with no send for this time closes with QUIT in the background at its next use, and the send does not wait for the reply (D579). |
 
 [//]: # (snippet: options)
 ```json
@@ -149,12 +149,13 @@ The client returns a `Failure` for each failure, and does not throw. A cancelled
 
 | Failure | Error | Log event |
 |---|---|---|
-| A refused login, or a reply 530, 534, 535, or 538 to a later command | `Unauthenticated` | 3500, Critical |
+| A refused login, a server that offers no authentication or no mechanism of the login, or a reply 530, 534, 535, or 538 to a later command | `Unauthenticated` | 3500, Critical |
 | A failed TLS: no STARTTLS, or a certificate that fails the check | `Unavailable` | 3501, Critical |
 | An error or an exception of the token source, with no classifier of the host for it | `CredentialsUnavailable` | 3502, Critical |
+| A reply 550, 551, 553, or 554 to `MAIL FROM`, which refuses the sender | `Unavailable` | 3503, Critical |
 | Each other reply 4xx | `Unavailable` | |
-| Each other reply 5xx, for example a refused recipient | `Rejected` | |
+| Each other reply 5xx, for example a refused recipient, or a reply 552 to `MAIL FROM`, which refuses the size of the email | `Rejected` | |
 | A lost connection, a timeout, or an error of the protocol or the network | `Unavailable` | |
 | Each other exception | `Exception` | |
 
-A refused login, a failed token source, and a failed TLS come from the account or the configuration. Their error types are transient, so the messages stay pending and the channel goes down after `ErrorThreshold` errors. The health check gives `Unauthenticated` for a refused login and `CredentialsUnavailable` for a failed token source, and `Unavailable` for each other failure. Exchange Online refuses a login with a password with the reply `550 5.7.30` when the tenant turned off Basic authentication, so the send gives `Unauthenticated` and the event 3500. A refused recipient fails the whole email with `Rejected`, and the client sends no data. The message of an error has only the status code and the error code of MailKit, for example `SMTP: 550 RecipientNotAccepted`, or the name of the exception type, because the text of a reply can contain an address. A reply of SMTP gives no wait, so `RetryAfter` is null. A classifier of the host can give `RateLimited` for the throttle reply of its provider.
+A refused login, a failed token source, a failed TLS, and a refused sender come from the account or the configuration. Their error types are transient, so the messages stay pending and the channel goes down after `ErrorThreshold` errors. The health check gives `Unauthenticated` for a refused login and `CredentialsUnavailable` for a failed token source, and `Unavailable` for each other failure. Exchange Online refuses a login with a password with the reply `550 5.7.30` when the tenant turned off Basic authentication, so the send gives `Unauthenticated` and the event 3500. A refused recipient fails the whole email with `Rejected`, and the client sends no data. The event 3503 holds the id of the outgoing message and the reply status, and no address. The health check of the client sends NOOP and does not see the sender, so a wrong sender does not keep the channel down: the loop marks the channel up after each `CheckInterval`, one try of one message fails again with the event 3503 and marks it down, and the message fails at `MaxTryCount`. So an administrator has the time of the retries to correct the sender. The errors of one email registration with its own sender count toward the down state of the whole channel. The message of an error has only the status code and the error code of MailKit, for example `SMTP: 550 RecipientNotAccepted`, or the name of the exception type, because the text of a reply can contain an address. A reply of SMTP gives no wait, so `RetryAfter` is null. A classifier of the host can give `RateLimited` for the throttle reply of its provider.

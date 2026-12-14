@@ -22,4 +22,9 @@ internal static partial class Log
         EventId = 3502, Level = LogLevel.Critical,
         Message = "The access token source of the SMTP client gave no token: {Reason}. An administrator must act.")]
     public static partial void TokenSourceFailed(this ILogger logger, string reason);
+
+    [LoggerMessage(
+        EventId = 3503, Level = LogLevel.Critical,
+        Message = "The SMTP server refuses the sender of the outgoing message {OutgoingMessageId}: {Status}. An administrator must act.")]
+    public static partial void SenderRefused(this ILogger logger, Guid outgoingMessageId, int status);
 }

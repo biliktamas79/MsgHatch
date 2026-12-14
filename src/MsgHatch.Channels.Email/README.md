@@ -22,7 +22,7 @@ services.AddMsgHatch()
     .UseEmailClient<SmtpEmailClient>();
 ```
 
-`UseEmailClient` also selects the email transport, with a logging wrapper for the client and the transport. The retries, the down state, and the test delivery of the channel `Email` come from the options of `MsgHatch`.
+`UseEmailClient` also selects the email transport, with a logging wrapper for the client and the transport. The container disposes the client of the host one time at the stop of the host, with logging on and with logging off: the wrapper forwards `Dispose` and `DisposeAsync` to the client. A client with only `IAsyncDisposable` throws `InvalidOperationException` at a sync dispose of the provider. The retries, the down state, and the test delivery of the channel `Email` come from the options of `MsgHatch`.
 
 ## Register a message type on the email channel
 

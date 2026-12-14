@@ -115,6 +115,7 @@ public sealed partial class LiquidTemplateEngineUnitTests
     {
         // Arrange
         testData.SeedText(new TemplateLookup(Type, "en", Scope: null, Part, TemplatePartKind.Html), $"{{% render '{PartialName}' %}}");
+        testData.SeedText(new TemplateLookup(Type, "hu", Scope: null, Part, TemplatePartKind.Html), $"{{% render '{PartialName}' %}}");
         SeedPartial("[en]", "en", TemplatePartKind.Html);
         SeedPartial("[hu]", "hu", TemplatePartKind.Html);
 
@@ -123,6 +124,21 @@ public sealed partial class LiquidTemplateEngineUnitTests
 
         // Assert
         Assert.Equal((language, expectedOutcome), (language, outcome));
+    }
+
+    [Fact]
+    public async Task RenderAsync_RequestForALanguageWithNoBodyAndAPartialInThatLanguage_RendersThePartialOfTheLanguageOfTheBody_D577()
+    {
+        // Arrange
+        testData.SeedText(new TemplateLookup(Type, "en", Scope: null, Part, TemplatePartKind.Html), $"{{% render '{PartialName}' %}}");
+        SeedPartial("[en]", "en", TemplatePartKind.Html);
+        SeedPartial("[hu]", "hu", TemplatePartKind.Html);
+
+        // Act
+        var outcome = await OutcomeOfAsync(testData.LineEngine, ARequest("hu", TemplatePartKind.Html), LineOrderEmail.AnOrder("Ann"));
+
+        // Assert
+        Assert.Equal("[en]", outcome);
     }
 
     [Fact]

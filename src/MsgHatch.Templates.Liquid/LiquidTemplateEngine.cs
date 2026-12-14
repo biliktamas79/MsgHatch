@@ -8,7 +8,7 @@ namespace MsgHatch.Templates.Liquid;
 /// <summary>
 /// The Liquid engine (D203, D216, section 4.10). It selects the template of one part with the fallback of D123 and the
 /// company folders of D199, and parses it one time for each <see cref="TemplateKey"/> (D210). A render reads the partials
-/// with the same selector, in the language and the template scope of the request, also the render of a draft (D363).
+/// with the same selector, in the language of the found body (D577) and the template scope of the request, also the render of a draft (D363).
 /// </summary>
 /// <typeparam name="TPayload">The payload type, the model of the template (D209).</typeparam>
 /// <param name="selector">The template selector of the tenant key.</param>
@@ -30,7 +30,7 @@ internal sealed class LiquidTemplateEngine<TPayload>(TemplateSelector selector, 
         return template.IsFailure
             ? template.Failure
             : FailureOr<ITemplate<TPayload>>.ForValue(new LiquidTemplate<TPayload>(
-                template.Value, source.Value.Lookup, time, new LiquidPartials(selector, request.Language, request.Scope, request.Kind, maxEntries), options));
+                template.Value, source.Value.Lookup, time, new LiquidPartials(selector, source.Value.Lookup.Language, request.Scope, request.Kind, maxEntries), options));
     }
 
     public ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>> CheckAsync(TemplateLookup lookup, string text, CancellationToken ct) =>

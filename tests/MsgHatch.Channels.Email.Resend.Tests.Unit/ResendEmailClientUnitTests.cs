@@ -44,7 +44,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
     {
         { "a validation error", 400, FakeResendApi.ErrorBody(400, "validation_error", "The `to` field is invalid."), 403 },
         { "a missing field", 422, FakeResendApi.ErrorBody(422, "missing_required_field", "The `to` field is missing."), 403 },
-        { "a recipient that the resend.dev sender cannot reach", 403, FakeResendApi.ErrorBody(403, "validation_error", $"You can only send testing emails to your own email address ({_address})."), 403 },
+        { "a recipient that the resend.dev sender cannot reach", 403, FakeResendApi.ErrorBody(403, "validation_error", $"You can only send testing emails to your own email address ({_address})."), 503 },
         { "a changed body under the same idempotency key", 409, FakeResendApi.ErrorBody(409, "invalid_idempotent_request", "The body does not match."), 403 },
         { "a send in progress under the same idempotency key", 409, FakeResendApi.ErrorBody(409, "concurrent_idempotent_requests", "Another request is in progress."), 503 },
         { "a missing API key", 401, FakeResendApi.ErrorBody(401, "missing_api_key", "Missing API key."), 401 },
@@ -291,6 +291,37 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
             (row, LogLevel.Critical, 3000, false, status.ToString(CultureInfo.InvariantCulture), name),
             (row, record.Level, record.Id.Id, record.Message.Contains(_address, StringComparison.Ordinal), record.GetStructuredStateValue("Status"),
                 record.GetStructuredStateValue("Reason")));
+    }
+
+    [Fact]
+    public async Task SendAsync_Status403ValidationError_GivesUnavailableAndTheCriticalEvent3002_D578()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        _api.RespondsWith(HttpStatusCode.Forbidden, FakeResendApi.ErrorBody(403, "validation_error", $"The domain of {_address} is not verified."));
+
+        // Act
+        var result = await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        var record = Assert.Single(_logger.Collector.GetSnapshot());
+        Assert.Equal(
+            (FailureTypes.Unavailable, LogLevel.Critical, 3002, id.ToString(), "403", "validation_error", false),
+            (result.Failure?.Type, record.Level, record.Id.Id, record.GetStructuredStateValue("OutgoingMessageId"), record.GetStructuredStateValue("Status"),
+                record.GetStructuredStateValue("Reason"), record.Message.Contains(_address, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task SendAsync_Status422_GivesRejectedAndLogsNothing_D578()
+    {
+        // Arrange
+        _api.RespondsWith(HttpStatusCode.UnprocessableEntity, FakeResendApi.ErrorBody(422, "missing_required_field", "The `to` field is missing."));
+
+        // Act
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((FailureTypes.Rejected, 0), (result.Failure?.Type, _logger.Collector.GetSnapshot().Count));
     }
 
     [Fact]

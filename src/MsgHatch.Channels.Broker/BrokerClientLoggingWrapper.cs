@@ -10,7 +10,7 @@ namespace MsgHatch.Channels.Broker;
 /// payload or a header value.
 /// </summary>
 internal sealed class BrokerClientLoggingWrapper(IBrokerClient inner, ILogger<BrokerClientLoggingWrapper> logger, TimeProvider time)
-    : IBrokerClient
+    : IBrokerClient, IDisposable, IAsyncDisposable
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<FailureOr<PublishReceipt>> PublishAsync(BrokerPublish publish, CancellationToken ct)
@@ -55,5 +55,35 @@ internal sealed class BrokerClientLoggingWrapper(IBrokerClient inner, ILogger<Br
             var level = FailureLogLevels.For(error);
             logger.CheckHealthFailed(level, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
         }
+    }
+
+    /// <summary>Disposes the client when it has <see cref="IDisposable"/>, so the container disposes a client of a host one time (D580).</summary>
+    public void Dispose()
+    {
+        switch (inner)
+        {
+            case IDisposable disposable:
+                disposable.Dispose();
+                break;
+            case IAsyncDisposable:
+                throw new InvalidOperationException(
+                    $"The broker client type {inner.GetType().Name} implements only IAsyncDisposable, so the service provider must be disposed with DisposeAsync.");
+        }
+    }
+
+    /// <summary>Disposes the client with <see cref="IAsyncDisposable"/>, or else with <see cref="IDisposable"/> (D580).</summary>
+    /// <returns>A task that completes when the client is disposed.</returns>
+    public ValueTask DisposeAsync()
+    {
+        switch (inner)
+        {
+            case IAsyncDisposable asyncDisposable:
+                return asyncDisposable.DisposeAsync();
+            case IDisposable disposable:
+                disposable.Dispose();
+                break;
+        }
+
+        return ValueTask.CompletedTask;
     }
 }

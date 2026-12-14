@@ -336,6 +336,88 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
             (result.Failure?.Type, logger.LatestRecord.Id.Id, logger.LatestRecord.Level, Assert.Single(server.Sessions).Data.Count));
     }
 
+    [Theory]
+    [InlineData("a 550 to MAIL FROM", "550 5.7.1 Sender not allowed", 550)]
+    [InlineData("a 553 to MAIL FROM", "553 5.7.1 Sender address rejected", 553)]
+    public async Task SendAsync_ServerRefusesTheSender_GivesUnavailableAndTheCriticalEvent3503_D578(string row, string reply, int status)
+    {
+        // Arrange
+        Server.Replies("MAIL", reply);
+        var logger = new FakeLogger<SmtpEmailClient>();
+        var client = ClientOf(Server, logger: logger);
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        var record = logger.LatestRecord;
+        Assert.Equal(
+            (row, FailureTypes.Unavailable, 3503, LogLevel.Critical, _messageId.ToString(), status.ToString(CultureInfo.InvariantCulture)),
+            (row, result.Failure?.Type, record.Id.Id, record.Level, record.GetStructuredStateValue("OutgoingMessageId"), record.GetStructuredStateValue("Status")));
+    }
+
+    [Fact]
+    public async Task SendAsync_ServerRefusesTheSenderWith451_GivesUnavailableAndNoCriticalEvent_D578()
+    {
+        // Arrange
+        Server.Replies("MAIL", "451 4.3.0 Try again later");
+        var logger = new FakeLogger<SmtpEmailClient>();
+        var client = ClientOf(Server, logger: logger);
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((FailureTypes.Unavailable, 0), (result.Failure?.Type, logger.Collector.GetSnapshot().Count));
+    }
+
+    [Fact]
+    public async Task SendAsync_ServerRefusesTheSizeWith552_GivesRejectedAndNoCriticalEvent_D578()
+    {
+        // Arrange
+        Server.Replies("MAIL", "552 5.3.4 Message size exceeds the limit");
+        var logger = new FakeLogger<SmtpEmailClient>();
+        var client = ClientOf(Server, logger: logger);
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((FailureTypes.Rejected, 0), (result.Failure?.Type, logger.Collector.GetSnapshot().Count));
+    }
+
+    [Fact]
+    public async Task SendAsync_ServerRefusesTheRecipient_GivesRejectedAndNoCriticalEvent_D578()
+    {
+        // Arrange
+        Server.Replies("RCPT", "550 5.1.1 Unknown user");
+        var logger = new FakeLogger<SmtpEmailClient>();
+        var client = ClientOf(Server, logger: logger);
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        Assert.Equal((FailureTypes.Rejected, 0), (result.Failure?.Type, logger.Collector.GetSnapshot().Count));
+    }
+
+    [Fact]
+    public async Task SendAsync_ServerWithNoAuthenticationAndALogin_GivesUnauthenticatedAndTheCriticalEvent3500_D581()
+    {
+        // Arrange
+        var logger = new FakeLogger<SmtpEmailClient>();
+        var client = ClientOf(Server, static o => (o.UserName, o.Password) = ("shop", "secret"), logger);
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        var record = logger.LatestRecord;
+        Assert.Equal(
+            (FailureTypes.Unauthenticated, 3500, LogLevel.Critical, nameof(NotSupportedException), 0),
+            (result.Failure?.Type, record.Id.Id, record.Level, record.GetStructuredStateValue("Reason"), Assert.Single(Server.Sessions).Data.Count));
+    }
+
     [Fact]
     public async Task SendAsync_CertificateThatTheTrustStoreDoesNotHave_GivesUnavailableAndTheCriticalEvent3501_D405()
     {
@@ -472,6 +554,26 @@ public sealed class SmtpEmailClientUnitTests : EmailClientTestsBase<SmtpEmailCli
 
         // Assert
         Assert.Equal((row, false, expectedSessions, expectedQuit), (row, result.IsFailure, Server.Sessions.Count, Server.Sessions[0].Quit));
+    }
+
+    [Fact]
+    public async Task SendAsync_ExpiredIdleConnectionWhoseServerDoesNotAnswerQuit_SendsWithNoWaitAndClosesTheConnectionAt2Seconds_D579()
+    {
+        // Arrange
+        var time = DomainTestHost.NewFakeTime();
+        var client = ClientOf(Server, static o => (o.IdleTimeout, o.Timeout) = (TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)), timeProvider: time);
+        await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct);
+        var quit = Server.HangsAt("QUIT");
+        time.Advance(TimeSpan.FromMinutes(1));
+
+        // Act
+        var result = await client.SendAsync(_messageId, TestMessages.AnEmail(), Ct).AsTask().WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+        await quit.Reached.WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+        time.Advance(TimeSpan.FromSeconds(2));
+
+        // Assert
+        await Server.Sessions[0].Closed.WaitAsync(DomainTestHost.HangGuard, TimeProvider.System, Ct);
+        Assert.Equal((false, 2, 1), (result.IsFailure, Server.Sessions.Count, Server.Sessions[1].Data.Count));
     }
 
     [Fact]

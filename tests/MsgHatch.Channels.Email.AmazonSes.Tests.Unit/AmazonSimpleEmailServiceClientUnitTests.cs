@@ -56,7 +56,6 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         { "D447: an action that the account may not do, with the status 401", AnAuthorizationError("NotAuthorized", 401), 503 },
         { "a rejected message", new MessageRejectedException("Rejected."), 403 },
         { "a bad request", new BadRequestException("Bad request."), 403 },
-        { "a MAIL FROM domain that is not verified", new MailFromDomainNotVerifiedException("Not verified."), 403 },
         { "an unknown identity", new NotFoundException("Not found."), 403 },
         { "another exception", new InvalidOperationException("Defect."), 500 },
         { "D446: an access key that AWS does not know", ARefusedCredential("UnrecognizedClientException"), 401 },
@@ -325,6 +324,24 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var record = Assert.Single(_logger.Collector.GetSnapshot());
         Assert.Equal((row, LogLevel.Critical, 2100, false), (row, record.Level, record.Id.Id, record.Message.Contains(_address, StringComparison.Ordinal)));
         await _ses.Received(1).SendEmailAsync(Arg.Is<SendEmailRequest>(r => r.EmailTags[0].Value == id.ToString()), Ct);
+    }
+
+    [Fact]
+    public async Task SendAsync_MailFromDomainNotVerified_GivesUnavailableAndTheCriticalEvent2103_D578()
+    {
+        // Arrange
+        _ses.SendEmailAsync(default!, Ct).ThrowsAsyncForAnyArgs(new MailFromDomainNotVerifiedException($"The domain of {_address} is not verified."));
+        var id = Guid.NewGuid();
+
+        // Act
+        var result = await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+
+        // Assert
+        var record = Assert.Single(_logger.Collector.GetSnapshot());
+        Assert.Equal(
+            (FailureTypes.Unavailable, LogLevel.Critical, 2103, id.ToString(), nameof(MailFromDomainNotVerifiedException), false),
+            (result.Failure?.Type, record.Level, record.Id.Id, record.GetStructuredStateValue("OutgoingMessageId"), record.GetStructuredStateValue("Reason"),
+                record.Message.Contains(_address, StringComparison.Ordinal)));
     }
 
     [Fact]

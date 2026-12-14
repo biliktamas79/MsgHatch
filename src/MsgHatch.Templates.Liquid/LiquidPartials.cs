@@ -15,7 +15,7 @@ namespace MsgHatch.Templates.Liquid;
 /// and two stores never share a parsed partial (D491).
 /// </summary>
 /// <param name="selector">The template selector of the tenant key.</param>
-/// <param name="language">The language of the request.</param>
+/// <param name="language">The language where the selector found the body (D577).</param>
 /// <param name="scope">The template scope of the request.</param>
 /// <param name="kind">The kind of the part that renders the partials.</param>
 /// <param name="maxEntries">The limit of the entries of the parse cache of a template store that the number makes (D500).</param>

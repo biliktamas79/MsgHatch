@@ -20,7 +20,7 @@ services.AddMsgHatch()
     .UseBrokerClient<KafkaBrokerClient>();
 ```
 
-`UseBrokerClient` also selects the broker transport, with a logging wrapper for the client and the transport. The package has no options of its own. The retries, the down state, and the test delivery of the channel `Broker` come from the options of `MsgHatch`.
+`UseBrokerClient` also selects the broker transport, with a logging wrapper for the client and the transport. The container disposes the client of the host one time at the stop of the host, with logging on and with logging off: the wrapper forwards `Dispose` and `DisposeAsync` to the client. A client with only `IAsyncDisposable` throws `InvalidOperationException` at a sync dispose of the provider. The package has no options of its own. The retries, the down state, and the test delivery of the channel `Broker` come from the options of `MsgHatch`.
 
 ## Register a message type on the broker channel
 

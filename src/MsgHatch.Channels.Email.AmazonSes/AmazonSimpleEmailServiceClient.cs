@@ -66,7 +66,7 @@ public sealed class AmazonSimpleEmailServiceClient : IEmailClient
         }
         catch (Exception exception)
         {
-            return ErrorOf(exception, ct);
+            return ErrorOf(exception, ct, messageId);
         }
     }
 
@@ -113,7 +113,7 @@ public sealed class AmazonSimpleEmailServiceClient : IEmailClient
 
     private static Content? Utf8ContentOf(string? text) => text is null ? null : new Content { Data = text, Charset = _utf8 };
 
-    private Failure ErrorOf(Exception exception, CancellationToken ct) => exception switch
+    private Failure ErrorOf(Exception exception, CancellationToken ct, Guid? messageId = null) => exception switch
     {
         OperationCanceledException when ct.IsCancellationRequested => new Failure(FailureTypes.OperationCancelled),
         _ when _classifiers.Classify(exception) is { } type => SesError(type, exception),
@@ -124,6 +124,7 @@ public sealed class AmazonSimpleEmailServiceClient : IEmailClient
             or AmazonServiceException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } => AccountErrorOf(exception),
         HttpRequestException or AmazonServiceException { StatusCode: >= HttpStatusCode.InternalServerError } =>
             SesError(FailureTypes.Unavailable, exception),
+        MailFromDomainNotVerifiedException when messageId is { } id => SenderDomainErrorOf(id, exception),
         MessageRejectedException or BadRequestException or MailFromDomainNotVerifiedException or NotFoundException =>
             SesError(FailureTypes.Rejected, exception),
         _ => SesError(FailureTypes.Exception, exception),
@@ -159,6 +160,17 @@ public sealed class AmazonSimpleEmailServiceClient : IEmailClient
     {
         var reason = exception is AmazonServiceException { ErrorCode: { Length: > 0 } code } ? code : exception.GetType().Name;
         _logger.AccountCannotSend(reason);
+        return SesError(FailureTypes.Unavailable, exception);
+    }
+
+    /// <summary>
+    /// The error of a sender domain that SES does not accept: the message stays pending until an administrator acts (D578).
+    /// The reason of the log record is the name of the exception type, because its text names the domain.
+    /// </summary>
+    private Failure SenderDomainErrorOf(Guid messageId, Exception exception)
+    {
+        var reason = exception.GetType().Name;
+        _logger.SenderDomainNotVerified(messageId, reason);
         return SesError(FailureTypes.Unavailable, exception);
     }
 

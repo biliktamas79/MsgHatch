@@ -85,6 +85,24 @@ public sealed class EmailExtensionsUnitTests(TemplateFolder folder) : IClassFixt
         },
     };
 
+    public static TheoryData<string, bool, bool, ProviderDisposal, int, int> DisposableClientRows => new()
+    {
+        { "logging on, factory, DisposeAsync", true, false, ProviderDisposal.Async, 0, 1 },
+        { "logging on, factory, Dispose", true, false, ProviderDisposal.Sync, 1, 0 },
+        { "logging on, type, DisposeAsync", true, true, ProviderDisposal.Async, 0, 1 },
+        { "logging on, type, Dispose", true, true, ProviderDisposal.Sync, 1, 0 },
+        { "logging off, factory, DisposeAsync", false, false, ProviderDisposal.Async, 0, 1 },
+        { "logging off, factory, Dispose", false, false, ProviderDisposal.Sync, 1, 0 },
+        { "logging off, type, DisposeAsync", false, true, ProviderDisposal.Async, 0, 1 },
+        { "logging off, type, Dispose", false, true, ProviderDisposal.Sync, 1, 0 },
+    };
+
+    public static TheoryData<string, bool> LoggingRows => new()
+    {
+        { "logging on", true },
+        { "logging off", false },
+    };
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -600,4 +618,54 @@ public sealed class EmailExtensionsUnitTests(TemplateFolder folder) : IClassFixt
             .AddMessage("OtherTestEvent", 1, TestJsonContext.Default.OtherTestEvent, m => m
                 .WithRouter<TwoEmailRoutesRouter<OtherTestEvent>>()
                 .WithPayload<OrderEmail, OtherOrderLoader>(second));
+
+    [Theory]
+    [MemberData(nameof(DisposableClientRows))]
+    public async Task UseEmailClient_DisposableClientWithLoggingOn_DisposesTheClientOneTimeWithTheProvider_D580(
+        string row, bool enableLogging, bool byType, ProviderDisposal disposal, int expectedSync, int expectedAsync)
+    {
+        // Arrange
+        var count = new DisposeCount();
+        var services = TestHost.CreateServices();
+        services.AddSingleton(count);
+        var builder = services.AddMsgHatch(o => o.EnableLogging = enableLogging).UseInMemoryStores();
+        _ = byType ? builder.UseEmailClient<DisposableEmailClient>() : builder.UseEmailClient(s => new DisposableEmailClient(s.GetRequiredService<DisposeCount>()));
+        var provider = services.Build();
+        _ = provider.GetRequiredService<IEmailClient>();
+
+        // Act
+        await DisposeAsync(provider, disposal);
+
+        // Assert
+        Assert.Equal((row, expectedSync, expectedAsync), (row, count.Sync, count.Async));
+    }
+
+    [Theory]
+    [MemberData(nameof(LoggingRows))]
+    public void UseEmailClient_ClientWithOnlyIAsyncDisposableAndASyncDisposeOfTheProvider_ThrowsInvalidOperationException_D580(string row, bool enableLogging)
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddSingleton(new DisposeCount());
+        services.AddMsgHatch(o => o.EnableLogging = enableLogging).UseInMemoryStores().UseEmailClient(s => new AsyncOnlyEmailClient(s.GetRequiredService<DisposeCount>()));
+        var provider = services.Build();
+        _ = provider.GetRequiredService<IEmailClient>();
+
+        // Act
+        var exception = Record.Exception(provider.Dispose);
+
+        // Assert
+        Assert.Equal((row, typeof(InvalidOperationException)), (row, exception?.GetType()));
+    }
+
+    private static ValueTask DisposeAsync(ServiceProvider provider, ProviderDisposal disposal)
+    {
+        if (disposal == ProviderDisposal.Sync)
+        {
+            provider.Dispose();
+            return ValueTask.CompletedTask;
+        }
+
+        return provider.DisposeAsync();
+    }
 }

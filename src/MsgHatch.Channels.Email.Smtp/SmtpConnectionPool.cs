@@ -7,8 +7,9 @@ namespace MsgHatch.Channels.Email.Smtp;
 /// <summary>
 /// The open connections of one <see cref="SmtpEmailClient"/> (D406). At most <paramref name="maxConnections"/> calls use a
 /// connection at the same time. A call takes the idle connection that a call gave back last, or opens a new one. A
-/// connection with no use for <paramref name="idleTimeout"/> closes with QUIT at the take. A connection that MailKit
-/// disconnected does not go back. When the server closed an idle connection, the call uses a new connection one time.
+/// connection with no use for <paramref name="idleTimeout"/> closes with QUIT in the background at the take, and the call
+/// does not wait for it (D579). A connection that MailKit disconnected does not go back. When the server closed an idle
+/// connection, the call uses a new connection one time.
 /// The dispose waits at most 2 seconds for the replies to QUIT (D466), so a server that does not answer holds no other
 /// dispose of the host.
 /// </summary>
@@ -29,7 +30,7 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
         await _slots.WaitAsync(ct);
         try
         {
-            if (await TakeIdleAsync() is { } idle)
+            if (TakeIdle() is { } idle)
             {
                 try
                 {
@@ -102,7 +103,7 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
         }
     }
 
-    private async Task<SmtpClient?> TakeIdleAsync()
+    private SmtpClient? TakeIdle()
     {
         while (_idle.TryPop(out var idle))
         {
@@ -111,10 +112,27 @@ internal sealed class SmtpConnectionPool(int maxConnections, TimeSpan idleTimeou
                 return idle.Connection;
             }
 
-            await CloseAsync(idle.Connection, CancellationToken.None);
+            _ = CloseInTheBackgroundAsync(idle.Connection);
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Closes an expired idle connection with QUIT with its own limit of 2 seconds (D579), so the send that took it from the
+    /// pool does not wait for the reply. It catches each exception, and disposes the limit and the connection.
+    /// </summary>
+    private async Task CloseInTheBackgroundAsync(SmtpClient connection)
+    {
+        using var limit = QuitLimit();
+        try
+        {
+            await CloseAsync(connection, limit.Token);
+        }
+        catch (Exception)
+        {
+            connection.Dispose();
+        }
     }
 
     private async Task GiveBackAsync(SmtpClient connection)

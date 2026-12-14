@@ -19,4 +19,9 @@ internal static partial class Log
         EventId = 2102, Level = LogLevel.Critical,
         Message = "The AWS SDK has no credentials for Amazon SES: {Reason}. An administrator must act.")]
     public static partial void CredentialsUnavailable(this ILogger logger, string reason);
+
+    [LoggerMessage(
+        EventId = 2103, Level = LogLevel.Critical,
+        Message = "Amazon SES refuses the sender domain of the outgoing message {OutgoingMessageId}: {Reason}. An administrator must act.")]
+    public static partial void SenderDomainNotVerified(this ILogger logger, Guid outgoingMessageId, string reason);
 }

@@ -82,7 +82,7 @@ public sealed class SmtpEmailClient : IEmailClient, IDisposable, IAsyncDisposabl
         }
         catch (Exception exception)
         {
-            return ErrorOf(exception, ct);
+            return ErrorOf(exception, ct, messageId);
         }
     }
 
@@ -142,7 +142,16 @@ public sealed class SmtpEmailClient : IEmailClient, IDisposable, IAsyncDisposabl
             }
 
             await connection.ConnectAsync(Options.Host, Options.Port!.Value, SocketOptionsOf(Options.Tls), ct);
-            await LogInAsync(connection, accessToken.Value, ct);
+            try
+            {
+                await LogInAsync(connection, accessToken.Value, ct);
+            }
+            catch (NotSupportedException exception)
+            {
+                connection.Dispose();
+                return LoginStepErrorOf(exception);
+            }
+
             return connection;
         }
         catch
@@ -211,7 +220,7 @@ public sealed class SmtpEmailClient : IEmailClient, IDisposable, IAsyncDisposabl
 
     private static string DomainOf(MailboxAddress address) => new IdnMapping().GetAscii(address.Domain);
 
-    private Failure ErrorOf(Exception exception, CancellationToken ct) => exception switch
+    private Failure ErrorOf(Exception exception, CancellationToken ct, Guid? messageId = null) => exception switch
     {
         OperationCanceledException when ct.IsCancellationRequested => new Failure(FailureTypes.OperationCancelled),
         _ when _classifiers.Classify(exception) is { } type => new Failure(type, MessageOf(exception), exception),
@@ -219,6 +228,8 @@ public sealed class SmtpEmailClient : IEmailClient, IDisposable, IAsyncDisposabl
         SmtpCommandException command when IsARefusedLogin(command.StatusCode) => LoginError(exception, (int)command.StatusCode),
         SslHandshakeException or NotSupportedException => TlsError(exception),
         SmtpCommandException { StatusCode: < (SmtpStatusCode)500 } => new Failure(FailureTypes.Unavailable, MessageOf(exception), exception),
+        SmtpCommandException { ErrorCode: SmtpErrorCode.SenderNotAccepted, StatusCode: (SmtpStatusCode)550 or (SmtpStatusCode)551 or (SmtpStatusCode)553 or (SmtpStatusCode)554 } command
+            when messageId is { } id => SenderError(id, command),
         SmtpCommandException => new Failure(FailureTypes.Rejected, MessageOf(exception), exception),
         SmtpProtocolException or IOException or TimeoutException or ServiceNotConnectedException or System.Net.Sockets.SocketException =>
             new Failure(FailureTypes.Unavailable, MessageOf(exception), exception),
@@ -233,6 +244,19 @@ public sealed class SmtpEmailClient : IEmailClient, IDisposable, IAsyncDisposabl
         var reason = exception is SmtpCommandException command ? command.ErrorCode.ToString() : exception.GetType().Name;
         _logger.AuthenticationFailed(status, reason);
         return new Failure(FailureTypes.Unauthenticated, MessageOf(exception), exception);
+    }
+
+    /// <summary>
+    /// MailKit throws <see cref="NotSupportedException"/> in the login step when the server offers no authentication or not
+    /// the mechanism, so it is a failure of the login setup and not of TLS (D581).
+    /// </summary>
+    private Failure LoginStepErrorOf(NotSupportedException exception) =>
+        _classifiers.Classify(exception) is { } type ? new Failure(type, MessageOf(exception), exception) : LoginError(exception, status: null);
+
+    private Failure SenderError(Guid messageId, SmtpCommandException exception)
+    {
+        _logger.SenderRefused(messageId, (int)exception.StatusCode);
+        return new Failure(FailureTypes.Unavailable, MessageOf(exception), exception);
     }
 
     private Failure TokenSourceError(string cause, Exception? exception)

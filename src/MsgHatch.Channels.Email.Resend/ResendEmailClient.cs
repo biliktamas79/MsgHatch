@@ -74,7 +74,7 @@ public sealed class ResendEmailClient : IEmailClient
             using var response = await _httpClients.CreateClient(HttpClientName).SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
-                return SendErrorOf(response.StatusCode, await ErrorNameOf(response, ct)) with { RetryAfter = RetryAfterOf(response) };
+                return SendErrorOf(messageId, response.StatusCode, await ErrorNameOf(response, ct)) with { RetryAfter = RetryAfterOf(response) };
             }
 
             return new PublishReceipt(await ProviderIdOfAsync(messageId, response, ct));
@@ -172,11 +172,12 @@ public sealed class ResendEmailClient : IEmailClient
         status == HttpStatusCode.Unauthorized
         || (status == HttpStatusCode.Forbidden && name is "restricted_api_key" or "suspended_api_key");
 
-    private Failure SendErrorOf(HttpStatusCode status, string? name) => status switch
+    private Failure SendErrorOf(Guid messageId, HttpStatusCode status, string? name) => status switch
     {
         HttpStatusCode.TooManyRequests => ResendError(FailureTypes.RateLimited, status, name),
         >= HttpStatusCode.InternalServerError => ResendError(FailureTypes.Unavailable, status, name),
         _ when IsAnErrorOfTheApiKey(status, name) => ApiKeyErrorOf(status, name),
+        HttpStatusCode.Forbidden => AccountRefusalOf(messageId, status, name),
         HttpStatusCode.Conflict when name == "concurrent_idempotent_requests" => ResendError(FailureTypes.Unavailable, status, name),
         _ => ResendError(FailureTypes.Rejected, status, name),
     };
@@ -200,6 +201,16 @@ public sealed class ResendEmailClient : IEmailClient
     {
         _logger.ApiKeyCannotSend((int)status, name);
         return ResendError(FailureTypes.Unauthenticated, status, name);
+    }
+
+    /// <summary>
+    /// A 403 that is no error of the API key refuses the setup of the account, for example a domain of <c>from</c> that is not
+    /// verified, so the message stays pending until an administrator acts (D578).
+    /// </summary>
+    private Failure AccountRefusalOf(Guid messageId, HttpStatusCode status, string? name)
+    {
+        _logger.AccountRefusesTheEmail(messageId, (int)status, name);
+        return ResendError(FailureTypes.Unavailable, status, name);
     }
 
     private static Failure ResendError(FailureType type, HttpStatusCode status, string? name) =>

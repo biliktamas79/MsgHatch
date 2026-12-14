@@ -19,6 +19,24 @@ namespace MsgHatch.Channels.Broker.Tests.Unit.DependencyInjection;
 /// <summary>The setup methods of the broker package (section 4.7): <c>AsBroker</c> and <c>UseBrokerClient</c>.</summary>
 public sealed class BrokerExtensionsUnitTests
 {
+    public static TheoryData<string, bool, bool, ProviderDisposal, int, int> DisposableClientRows => new()
+    {
+        { "logging on, factory, DisposeAsync", true, false, ProviderDisposal.Async, 0, 1 },
+        { "logging on, factory, Dispose", true, false, ProviderDisposal.Sync, 1, 0 },
+        { "logging on, type, DisposeAsync", true, true, ProviderDisposal.Async, 0, 1 },
+        { "logging on, type, Dispose", true, true, ProviderDisposal.Sync, 1, 0 },
+        { "logging off, factory, DisposeAsync", false, false, ProviderDisposal.Async, 0, 1 },
+        { "logging off, factory, Dispose", false, false, ProviderDisposal.Sync, 1, 0 },
+        { "logging off, type, DisposeAsync", false, true, ProviderDisposal.Async, 0, 1 },
+        { "logging off, type, Dispose", false, true, ProviderDisposal.Sync, 1, 0 },
+    };
+
+    public static TheoryData<string, bool> LoggingRows => new()
+    {
+        { "logging on", true },
+        { "logging off", false },
+    };
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -117,5 +135,55 @@ public sealed class BrokerExtensionsUnitTests
         // Assert
         Assert.Equal(("msghatch-channel-Broker", HealthStatus.Unhealthy), (options.Name, options.DownStatus));
         Assert.Equal(["msghatch-channel-Broker"], provider.Registrations().Select(static registration => registration.Name));
+    }
+
+    [Theory]
+    [MemberData(nameof(DisposableClientRows))]
+    public async Task UseBrokerClient_DisposableClientWithLoggingOn_DisposesTheClientOneTimeWithTheProvider_D580(
+        string row, bool enableLogging, bool byType, ProviderDisposal disposal, int expectedSync, int expectedAsync)
+    {
+        // Arrange
+        var count = new DisposeCount();
+        var services = TestHost.CreateServices();
+        services.AddSingleton(count);
+        var builder = services.AddMsgHatch(o => o.EnableLogging = enableLogging).UseInMemoryStores();
+        _ = byType ? builder.UseBrokerClient<DisposableBrokerClient>() : builder.UseBrokerClient(s => new DisposableBrokerClient(s.GetRequiredService<DisposeCount>()));
+        var provider = services.Build();
+        _ = provider.GetRequiredService<IBrokerClient>();
+
+        // Act
+        await DisposeAsync(provider, disposal);
+
+        // Assert
+        Assert.Equal((row, expectedSync, expectedAsync), (row, count.Sync, count.Async));
+    }
+
+    [Theory]
+    [MemberData(nameof(LoggingRows))]
+    public void UseBrokerClient_ClientWithOnlyIAsyncDisposableAndASyncDisposeOfTheProvider_ThrowsInvalidOperationException_D580(string row, bool enableLogging)
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddSingleton(new DisposeCount());
+        services.AddMsgHatch(o => o.EnableLogging = enableLogging).UseInMemoryStores().UseBrokerClient(s => new AsyncOnlyBrokerClient(s.GetRequiredService<DisposeCount>()));
+        var provider = services.Build();
+        _ = provider.GetRequiredService<IBrokerClient>();
+
+        // Act
+        var exception = Record.Exception(provider.Dispose);
+
+        // Assert
+        Assert.Equal((row, typeof(InvalidOperationException)), (row, exception?.GetType()));
+    }
+
+    private static ValueTask DisposeAsync(ServiceProvider provider, ProviderDisposal disposal)
+    {
+        if (disposal == ProviderDisposal.Sync)
+        {
+            provider.Dispose();
+            return ValueTask.CompletedTask;
+        }
+
+        return provider.DisposeAsync();
     }
 }
