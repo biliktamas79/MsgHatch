@@ -23,8 +23,6 @@
     { "benchmark": "PlaceholderTemplateEnginePerfTests.ComposeAsync_OneEmail", "params": "", "limit": 1900 },
     { "benchmark": "LiquidTemplateEnginePerfTests.PrepareAsync_ParsedTemplateCacheHit", "params": "", "limit": 139 },
     { "benchmark": "LiquidTemplateEnginePerfTests.PrepareAsync_ParsedTemplateCacheMiss", "params": "", "limit": 1402 },
-    { "benchmark": "LiquidTemplateEnginePerfTests.RenderAsync_OnePartWithRenderPartial", "params": "", "limit": 1600 },
-    { "benchmark": "LiquidTemplateEnginePerfTests.ComposeAsync_OneEmail", "params": "", "limit": 3860 },
     { "benchmark": "SubscriptionResolverPerfTests.Resolve", "params": "Users=1&EachUserOwnsASubscription=False", "limit": 3264 },
     { "benchmark": "SubscriptionResolverPerfTests.Resolve", "params": "Users=1&EachUserOwnsASubscription=True", "limit": 3354 },
     { "benchmark": "SubscriptionResolverPerfTests.Resolve", "params": "Users=100&EachUserOwnsASubscription=False", "limit": 43746 },
@@ -50,6 +48,14 @@
     {
       "benchmark": "LiquidTemplateEnginePerfTests.RenderAsync_OnePart", "params": "",
       "reason": "The job of the class gives 944 B in one run and 976 B in 4 runs of the gate on the same code, so its bytes differ between the runs by more than 2 % (D588). The short job gives 944 B in each run."
+    },
+    {
+      "benchmark": "LiquidTemplateEnginePerfTests.RenderAsync_OnePartWithRenderPartial", "params": "",
+      "reason": "The job of the class gives 1568 B, 1544 B, and 1601 B in 3 runs of the gate on the same code, so its bytes differ between the runs by more than 2 % (D588). The short job gives 1544 B in each run."
+    },
+    {
+      "benchmark": "LiquidTemplateEnginePerfTests.ComposeAsync_OneEmail", "params": "",
+      "reason": "The job of the class gives 3880 B, 3784 B, and 3817 B in 3 runs of the gate on the same code, so its bytes differ between the runs by more than 2 % (D588). The short job gives 3784 B in each run."
     }
   ]
 }
