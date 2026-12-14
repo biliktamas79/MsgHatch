@@ -7,11 +7,15 @@
 # With the environment variable MsgHatchDependencies=Lowest, the build uses the lowest versions of Directory.Packages.props,
 # and the script also fails when a dependency on a package that is not a MsgHatch package has no Update line there,
 # or another lower bound (D590).
+# As its last check, the script restores and publishes the host tests/PackageSmoke against the packages, and fails when
+# the restore or the publish fails, or when the publish output has no static web asset of MsgHatch.AdminUI.Blazor (D591).
 param([string]$VersionSuffix = '')
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $output = Join-Path $PSScriptRoot 'artifacts/packages'
+$smokeFolder = Join-Path $PSScriptRoot 'artifacts/package-smoke'
+$smokeProject = Join-Path $PSScriptRoot 'tests/PackageSmoke/PackageSmoke.csproj'
 $expectedCopyright = 'Copyright 2025-2026 Tamás Bilik'
 $requiredUpperBounds = @{
     'MassTransit' = [pscustomobject]@{ UpperBound = '9.0.0'; Reason = 'MassTransit 9 and later need a commercial license (D589)' }
@@ -188,6 +192,59 @@ function Get-PackageFailures([string]$file, [string]$expectedVersion, [hashtable
     Get-StaticWebAssetFailures $id $entries
 }
 
+function Format-SourceLine([string]$key, [string]$value) {
+    "    <add key=`"$key`" value=`"$([System.Security.SecurityElement]::Escape($value))`" />"
+}
+
+function Write-PackageSmokeConfig([string]$path) {
+    $dependencySources = @($env:RestoreSources -split ';' | Where-Object { $_ })
+    if ($dependencySources.Count -eq 0) { $dependencySources = @('https://api.nuget.org/v3/index.json') }
+    $keys = @(1..$dependencySources.Count | ForEach-Object { "dependencies$_" })
+    @(
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<configuration>'
+        '  <packageSources>'
+        '    <clear />'
+        Format-SourceLine 'msghatch' $output
+        for ($i = 0; $i -lt $keys.Count; $i++) { Format-SourceLine $keys[$i] $dependencySources[$i] }
+        '  </packageSources>'
+        '  <packageSourceMapping>'
+        '    <packageSource key="msghatch">'
+        '      <package pattern="MsgHatch" />'
+        '      <package pattern="MsgHatch.*" />'
+        '    </packageSource>'
+        $keys | ForEach-Object { "    <packageSource key=`"$_`"><package pattern=`"*`" /></packageSource>" }
+        '  </packageSourceMapping>'
+        '</configuration>'
+    ) | Set-Content $path -Encoding utf8
+}
+
+function Get-SmokeStepFailure([string]$step, [string[]]$arguments) {
+    $lines = @(dotnet $step $smokeProject @arguments '-clp:NoSummary' 2>&1 | ForEach-Object { "$_" })
+    if ($LASTEXITCODE -eq 0) { return }
+    $lines | Where-Object { $_ -match ': error ' } | Select-Object -Unique | ForEach-Object { Write-Host $_ }
+    "tests/PackageSmoke must $step against the packed packages. dotnet $step failed with the exit code $LASTEXITCODE."
+}
+
+function Get-PackageSmokeFailures([string]$version) {
+    $config = Join-Path $smokeFolder 'nuget.config'
+    $publish = Join-Path $smokeFolder 'publish'
+    Remove-Item $smokeFolder -Recurse -Force -ErrorAction Ignore
+    New-Item $smokeFolder -ItemType Directory | Out-Null
+    Write-PackageSmokeConfig $config
+    $restoreSources = $env:RestoreSources
+    Remove-Item Env:RestoreSources -ErrorAction Ignore
+    try {
+        $failure = Get-SmokeStepFailure 'restore' @('--configfile', $config, '--packages', (Join-Path $smokeFolder 'packages'), "-p:MsgHatchVersion=$version")
+        if (-not $failure) { $failure = Get-SmokeStepFailure 'publish' @('--no-restore', '-o', $publish, "-p:MsgHatchVersion=$version") }
+    }
+    finally { if ($restoreSources) { $env:RestoreSources = $restoreSources } }
+    if ($failure) { return $failure }
+    if (-not (Get-ChildItem (Join-Path $publish 'wwwroot/_content/MsgHatch.AdminUI.Blazor') -Recurse -File -ErrorAction Ignore)) {
+        'tests/PackageSmoke must publish the static web assets of MsgHatch.AdminUI.Blazor. The publish output has no file under wwwroot/_content/MsgHatch.AdminUI.Blazor.'
+    }
+}
+
 $versionPrefix = Get-VersionPrefix
 $expectedVersion = if ($VersionSuffix) { "$versionPrefix-$VersionSuffix" } else { $versionPrefix }
 $publicApiFailures = @(Get-PublicApiFileFailures)
@@ -211,6 +268,7 @@ $failures = @(
     $expectedIds | Where-Object { $actualIds -notcontains $_ } | ForEach-Object { "$_ must have a package. The pack made no $_.$expectedVersion.nupkg." }
     $actualIds | Where-Object { $expectedIds -notcontains $_ } | ForEach-Object { "$_ must have a packable project under src/." }
     $packages | ForEach-Object { Get-PackageFailures $_.FullName $expectedVersion $coupledBaseIds }
+    Get-PackageSmokeFailures $expectedVersion
 )
 
 if ($failures.Count -gt 0) {
@@ -218,4 +276,4 @@ if ($failures.Count -gt 0) {
     Write-Error "$($failures.Count) package checks failed."
     exit 1
 }
-Write-Host "$($packages.Count) packages of version $expectedVersion pass the checks, with $exactPairCount exact pairs and the dependencies $dependencyMode. Folder: $output"
+Write-Host "$($packages.Count) packages of version $expectedVersion pass the checks, with $exactPairCount exact pairs and the dependencies $dependencyMode, and tests/PackageSmoke publishes against them. Folder: $output"

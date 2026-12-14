@@ -1,0 +1,3 @@
+<Project>
+  <!-- Stops the upward search of NuGet, so the central versions of the repository do not change this host (D591). -->
+</Project>

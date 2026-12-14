@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup Label="A host of the packed packages, outside MsgHatch.slnx (D591). pack.ps1 sets MsgHatchVersion to the version of the pack">
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MsgHatch.Channels.Email" Version="$(MsgHatchVersion)" />
+    <PackageReference Include="MsgHatch.Subscriptions.Data.Sqlite" Version="$(MsgHatchVersion)" />
+    <PackageReference Include="MsgHatch.Data.EFCore.SqlServer" Version="$(MsgHatchVersion)" />
+    <PackageReference Include="MsgHatch.AdminUI.Blazor" Version="$(MsgHatchVersion)" />
+  </ItemGroup>
+
+</Project>
