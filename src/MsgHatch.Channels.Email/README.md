@@ -102,11 +102,11 @@ The settings of a subscription have no `From`, so a person with the right to wri
 
 ## Performance
 
-The benchmarks of the repository give these figures for version 0.16.1. They ran with BenchmarkDotNet 0.15.8 on .NET 10.0.15 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. The registration uses `AsEmail` with the placeholder engine. The template has a subject with two placeholders, an html body with three placeholders, and no text body. The template store and the payload loader give results that they made before the measurement, so the figure shows only the cost of MsgHatch.
+The benchmarks of the repository give these figures for version 0.28.2. They ran with BenchmarkDotNet 0.15.8 on .NET 10.0.16 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. The registration uses `AsEmail` with the placeholder engine. The template has a subject with two placeholders, an html body with three placeholders, and no text body. The template store and the payload loader give results that they made before the measurement, so the figure shows only the cost of MsgHatch.
 
 | Operation | Mean time | Per second | Allocated |
 |---|---|---|---|
-| The composer of `AsEmail` makes the email of one route, with hits of the parsed template cache | 7.3 µs | 140,000 | 2,336 B |
+| The composer of `AsEmail` makes the email of one route, with hits of the parsed template cache | 7.1 µs | 140,000 | 1,872 B |
 
 The column "Per second" is 1 divided by the mean time, rounded to two significant digits. It is the number of operations that one thread completes in one second. The figure includes no read of a real template store, no write of the outbox, and no send of the email client. A host with these steps gets fewer operations in one second.
 

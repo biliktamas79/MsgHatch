@@ -8,7 +8,7 @@ MsgHatch is a .NET 10 library for message routing, message templates, and delive
 
 The plan has two documents:
 
-- `docs/design.md` is the single source for the requirements, terms, decisions (D1 to D586), architecture, and conventions.
+- `docs/design.md` is the single source for the requirements, terms, decisions (D1 to D588), architecture, and conventions.
 - `docs/roadmap.md` is the single source for the order of the phases, and for the items, tests, and commits of each phase.
 
 Read the current phase in the roadmap, and the design sections that it refers to, before you write code.
@@ -111,6 +111,12 @@ dotnet run -c Release --project tests/MsgHatch.Tests.Performance
 dotnet run -c Release --project tests/MsgHatch.Channels.Email.Tests.Performance
 dotnet run -c Release --project tests/MsgHatch.Subscriptions.Tests.Performance
 dotnet run -c Release --project tests/MsgHatch.Templates.Liquid.Tests.Performance
+```
+
+From phase 82 on, the allocation gate (PowerShell 7). It runs the 4 benchmark projects one at a time in Release with the short job of BenchmarkDotNet and its JSON export into `artifacts/allocation-gate`, and compares the allocated bytes of each benchmark with the limits of `tests/allocation-budget.json` (D583, D588). It fails when a run ends with an exit code that is not 0, when a row of the file has no result, when a figure is above its limit, or when a result has no row and no exclusion. So a new benchmark gets a row with its limit, or an exclusion with its reason. A run takes about 8 minutes. The workflow does not run it:
+
+```bash
+pwsh ./allocation-gate.ps1
 ```
 
 From phase 59 on, a probe measures the bytes that the history of the traffic monitor keeps for an idle and for a busy tenant-second. BenchmarkDotNet counts allocated bytes and not kept bytes, so the probe runs apart from it:

@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using System.Text.Json;
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 
@@ -186,5 +187,25 @@ public sealed class EmailAddressUnitTests
 
         // Assert
         Assert.Equal((row, typeof(JsonException)), (row, exception?.GetType()));
+    }
+
+    [Fact]
+    public void Create_TextThatIsOnlyTheAddress_ReadsTheTextTwoTimes_D587()
+    {
+        // Arrange
+        const string text = "client1@example.com";
+        _ = EmailAddress.Create(text);
+        var beforeRead = GC.GetAllocatedBytesForCurrentThread();
+        MailAddress.TryCreate(text, out var read);
+        _ = read!.Address;
+        var oneRead = GC.GetAllocatedBytesForCurrentThread() - beforeRead;
+
+        // Act
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var address = EmailAddress.Create(text);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Assert
+        Assert.Equal((2L, text, (string?)null), (allocated / oneRead, address.Value.Address, address.Value.Name));
     }
 }

@@ -29,10 +29,14 @@ internal static class EmailAddresses
                 $"An email must have at most {_maxRecipients} addresses in To, Cc, and Bcc together. It has {count}: {toCount} in To, {ccCount} in Cc, and {bccCount} in Bcc.");
         }
 
-        var firstPositions = new Dictionary<string, Position>(count, StringComparer.OrdinalIgnoreCase);
+        var firstPositions = FirstPositionsFor(count);
         return RecipientsError("To", to, firstPositions) ?? RecipientsError("Cc", cc, firstPositions)
             ?? RecipientsError("Bcc", bcc, firstPositions) ?? EmptyError("ReplyTo", replyTo);
     }
+
+    /// <summary>The first position of each address, or null for fewer than 2 addresses, which can have no duplicate.</summary>
+    private static Dictionary<string, Position>? FirstPositionsFor(int count) =>
+        count < 2 ? null : new Dictionary<string, Position>(count, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Reads the address of a route, which is address 1 of To (D351).</summary>
     public static FailureOr<EmailAddress> RouteAddressOf(string text) =>
@@ -42,7 +46,10 @@ internal static class EmailAddresses
 
     public static string? ProblemOf(string? text, out string address, out string? name) =>
         RuleProblemOf(text, out address, out name)
-        ?? (KeepsItsText(address, name) ? null : "must have a display name that reads back unchanged from its text");
+        ?? (IsOnlyTheAddress(text, address, name) || KeepsItsText(address, name) ? null : "must have a display name that reads back unchanged from its text");
+
+    /// <summary>True when the text is the read address with no name, so a second read of the text gives the same address.</summary>
+    private static bool IsOnlyTheAddress(string? text, string address, string? name) => name is null && address == text;
 
     /// <summary>True when the text of the address and the name gives the same address and name.</summary>
     public static bool KeepsItsText(string address, string? name) =>
@@ -71,7 +78,7 @@ internal static class EmailAddresses
             : null;
     }
 
-    private static Failure? RecipientsError(string list, IReadOnlyList<EmailAddress>? addresses, Dictionary<string, Position> firstPositions)
+    private static Failure? RecipientsError(string list, IReadOnlyList<EmailAddress>? addresses, Dictionary<string, Position>? firstPositions)
     {
         for (var index = 0; index < (addresses?.Count ?? 0); index++)
         {
@@ -81,7 +88,7 @@ internal static class EmailAddresses
                 return Invalid($"{position.Subject} must not be null.");
             }
 
-            if (!firstPositions.TryAdd(address.Address, position))
+            if (firstPositions is not null && !firstPositions.TryAdd(address.Address, position))
             {
                 return Invalid(
                     $"Each address of To, Cc, and Bcc must be unique, with no regard to case. {position.Subject} is the same as {firstPositions[address.Address].Object}.");

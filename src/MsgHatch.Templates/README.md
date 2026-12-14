@@ -91,14 +91,14 @@ The template setup methods register the template management API in the process: 
 
 ## Performance
 
-The benchmarks of the repository give these figures for version 0.16.1. They ran with BenchmarkDotNet 0.15.8 on .NET 10.0.15 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. The template is a subject with two placeholders, and the store of the engine gives a template that it made before the measurement. So the figures show only the cost of MsgHatch. A store that reads a file or a database adds the time of that read.
+The benchmarks of the repository give these figures for version 0.28.2. They ran with BenchmarkDotNet 0.15.8 on .NET 10.0.16 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. The template is a subject with two placeholders, and the store of the engine gives a template that it made before the measurement. So the figures show only the cost of MsgHatch. A store that reads a file or a database adds the time of that read.
 
 | Operation | Mean time | Per second | Allocated |
 |---|---|---|---|
-| `PrepareAsync` of the placeholder engine, with a hit of the parsed template cache | 0.69 µs | 1,400,000 | 0 B |
-| `PrepareAsync` of the placeholder engine for a new template version, with one parse | 1.52 µs | 660,000 | 648 B |
-| `RenderAsync` of the prepared subject | 0.28 µs | 3,600,000 | 144 B |
-| `FindAsync` of `EmbeddedResourceTemplateStore`, with a hit of its source cache | 0.03 µs | 33,000,000 | 0 B |
+| `PrepareAsync` of the placeholder engine, with a hit of the parsed template cache | 0.63 µs | 1,600,000 | 0 B |
+| `PrepareAsync` of the placeholder engine for a new template version, with one parse | 14.2 µs | 70,000 | 815 B |
+| `RenderAsync` of the prepared subject | 0.29 µs | 3,500,000 | 144 B |
+| `FindAsync` of `EmbeddedResourceTemplateStore`, with a hit of its source cache | 0.03 µs | 38,000,000 | 0 B |
 
 The column "Per second" is 1 divided by the mean time, rounded to two significant digits. It is the number of operations that one thread completes in one second. The figure includes no read of a real template store. A host with a real template store gets fewer operations in one second.
 

@@ -71,16 +71,16 @@ A default or company subscription with the recipients `SubscriptionRecipients.Ad
 
 ## Performance
 
-The benchmarks of the repository give these figures for version 0.16.1. They ran with BenchmarkDotNet 0.15.8 on .NET 10.0.15 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. The subscriptions and the user profiles are in memory before the measurement, and the store and the cache backend give results that they made before the measurement. So the figures show only the cost of MsgHatch. 1 KB is 1,024 B.
+The benchmarks of the repository give these figures for version 0.28.2. They ran with BenchmarkDotNet 0.15.8 on .NET 10.0.16 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. The subscriptions and the user profiles are in memory before the measurement, and the store and the cache backend give results that they made before the measurement. So the figures show only the cost of MsgHatch. 1 KB is 1,024 B.
 
 | Operation | Mean time | Per second | Allocated |
 |---|---|---|---|
-| `SubscriptionResolver.Resolve` of one event for 1 user of one company | 0.41 µs | 2,400,000 | 3.1 KB |
-| `Resolve` for 100 users | 12.0 µs | 83,000 | 41.9 KB |
-| `Resolve` for 10,000 users | 5,210 µs | 190 | 3,879 KB |
-| `Resolve` for 100 users, each with a subscription of its own | 21.4 µs | 47,000 | 75.7 KB |
-| `Resolve` for 10,000 users, each with a subscription of its own | 11,530 µs | 87 | 7,221 KB |
-| A subscription lookup of one event, with a cache hit for the defaults, the company, and the user | 0.18 µs | 5,600,000 | 288 B |
+| `SubscriptionResolver.Resolve` of one event for 1 user of one company | 0.42 µs | 2,400,000 | 3.1 KB |
+| `Resolve` for 100 users | 10.5 µs | 95,000 | 41.9 KB |
+| `Resolve` for 10,000 users | 5,080 µs | 200 | 3,879 KB |
+| `Resolve` for 100 users, each with a subscription of its own | 19.3 µs | 52,000 | 75.7 KB |
+| `Resolve` for 10,000 users, each with a subscription of its own | 11,550 µs | 87 | 7,221 KB |
+| A subscription lookup of one event, with a cache hit for the defaults, the company, and the user | 0.16 µs | 6,200,000 | 288 B |
 
 The column "Per second" is 1 divided by the mean time, rounded to two significant digits. It is the number of operations that one thread completes in one second. The figure includes no real subscription store and no real cache backend. A host with a real store and a real cache backend gets fewer operations in one second.
 

@@ -460,20 +460,20 @@ The sections of a channel under the root, for example `Retry:Email`, `ChannelDow
 
 ## Performance
 
-The benchmarks of the repository give these figures for version 0.16.1. They ran with BenchmarkDotNet 0.15.8 on .NET 10.0.15 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. Each router, composer, store, and transport of a benchmark gives a result that it made before the measurement. So the figures show only the cost of MsgHatch, and a real store or transport adds its own time and bytes. The allocated bytes include the bytes of all threads.
+The benchmarks of the repository give these figures for version 0.28.2. They ran with BenchmarkDotNet 0.15.8 on .NET 10.0.16 in Release, on an AMD Ryzen AI 7 350 with 8 cores and Windows 11. Each router, composer, store, and transport of a benchmark gives a result that it made before the measurement. So the figures show only the cost of MsgHatch, and a real store or transport adds its own time and bytes. The allocated bytes include the bytes of all threads.
 
 | Operation | Mean time | Per second | Allocated |
 |---|---|---|---|
-| `INotificationService.ProcessAsync` of one event with 1 route, on the in-memory stores | 1.09 µs | 920,000 | 688 B |
-| `ProcessAsync` of one event with 100 routes | 25.6 µs | 39,000 | 30,793 B |
-| `ProcessAsync` of one event with 10,000 routes | 4,520 µs | 220 | 3,004,556 B |
-| One send of `IOutboxDispatcher.DispatchPendingAsync`, in a batch of 100 messages | 0.21 µs | 4,800,000 | 115 B |
-| One send of `DispatchPendingAsync`, with a transport that ends asynchronously | 0.29 µs | 3,400,000 | 303 B |
-| One send of `IOutboxDispatcher.RunAsync`, in a batch of 100 messages that a signal wakes | 0.90 µs | 1,100,000 | 214 B |
-| One claim of the in-memory outbox, next to 10,000 finished messages | 0.19 µs | 5,300,000 | 936 B |
-| One store call through the logging wrapper, with the Debug level off | 0.05 µs | 20,000,000 | 0 B |
-| One count of the traffic monitoring | 0.03 µs | 33,000,000 | 0 B |
-| `DeterministicId.Create` | 0.25 µs | 4,000,000 | 0 B |
+| `INotificationService.ProcessAsync` of one event with 1 route, on the in-memory stores | 1.12 µs | 900,000 | 688 B |
+| `ProcessAsync` of one event with 100 routes | 26.0 µs | 38,000 | 30,793 B |
+| `ProcessAsync` of one event with 10,000 routes | 4,330 µs | 230 | 3,004,467 B |
+| One send of `IOutboxDispatcher.DispatchPendingAsync`, in a batch of 100 messages | 0.21 µs | 4,900,000 | 128 B |
+| One send of `DispatchPendingAsync`, with a transport that ends asynchronously | 0.30 µs | 3,300,000 | 310 B |
+| One send of `IOutboxDispatcher.RunAsync`, in a batch of 100 messages that a signal wakes | 0.94 µs | 1,100,000 | 234 B |
+| One claim of the in-memory outbox, next to 10,000 finished messages | 0.18 µs | 5,600,000 | 936 B |
+| One store call through the logging wrapper, with the Debug level off | 0.06 µs | 17,000,000 | 0 B |
+| One count of the traffic monitoring | 0.04 µs | 28,000,000 | 0 B |
+| `DeterministicId.Create` | 0.25 µs | 3,900,000 | 0 B |
 
 The column "Per second" is 1 divided by the mean time, rounded to two significant digits. It is the number of operations in one second. Each operation runs on one thread, except a send, which runs on the up to 8 workers of the default `MaxDegreeOfParallelism`. The figure includes no real store and no real transport. A host with a real store and a real transport gets fewer operations in one second.
 

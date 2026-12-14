@@ -120,6 +120,27 @@ public sealed class EmailChannelSettingsValidatorUnitTests
         Assert.Equal((row, expectedCode), (row, error?.Type.Code));
     }
 
+    [Fact]
+    public void Validate_SettingsWithOneAddress_AllocatesTheBytesOfSettingsWithNoAddress_D587()
+    {
+        // Arrange
+        var validator = SetupParts.SettingsValidatorOf(static builder => builder.UseEmailClient(static _ => Substitute.For<IEmailClient>()));
+        var noAddress = WithTo();
+        var oneAddress = WithTo("client1@example.com");
+        _ = (validator.Validate(noAddress, _emailFeatures), validator.Validate(oneAddress, _emailFeatures));
+        var beforeNoAddress = GC.GetAllocatedBytesForCurrentThread();
+        _ = validator.Validate(noAddress, _emailFeatures);
+        var bytesOfNoAddress = GC.GetAllocatedBytesForCurrentThread() - beforeNoAddress;
+
+        // Act
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var error = validator.Validate(oneAddress, _emailFeatures);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Assert
+        Assert.Equal((bytesOfNoAddress, (int?)null), (allocated, error?.Type.Code));
+    }
+
     private static EmailChannelSettings WithTo(params string[] to) => new(To: [.. to.Select(An)]);
 
     private static bool NamesAnAddressOf(EmailChannelSettings settings, string? message) =>

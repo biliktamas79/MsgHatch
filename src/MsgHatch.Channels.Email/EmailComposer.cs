@@ -171,7 +171,7 @@ internal sealed class EmailComposer<TEvent, TPayload>(
     private FailureOr<EmailAddressLists> AddressesOf(MessageRoute route)
     {
         var settings = route.Settings as EmailChannelSettings;
-        IReadOnlyList<EmailAddress> to = [.. settings?.To ?? []];
+        IReadOnlyList<EmailAddress> to = settings?.To ?? [];
         if (!string.IsNullOrWhiteSpace(route.Address))
         {
             var routeAddress = EmailAddresses.RouteAddressOf(route.Address);
