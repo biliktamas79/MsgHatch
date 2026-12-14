@@ -18,7 +18,7 @@ namespace MsgHatch.Data.EFCore.Tests.Integration.TestTypes;
 /// </summary>
 public sealed class SqlServerFixture : IAsyncLifetime
 {
-    public const string Image = "mcr.microsoft.com/mssql/server:2025-CU7-ubuntu-24.04";
+    public const string Image = "mcr.microsoft.com/mssql/server:2025-CU7-ubuntu-24.04@sha256:86cc6144ef39bb0fbed2329e1ad79b13ee82e7b2e4739213a0db0800e668a74a";
 
     private const string _testDatabases = """
         SELECT name FROM sys.databases WHERE LEFT(name, LEN(@prefix)) = @prefix COLLATE Latin1_General_100_BIN2

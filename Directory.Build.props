@@ -106,6 +106,8 @@
       Condition="'$(MSBuildProjectName)' == 'MsgHatch.Dispatch.RabbitMq.Tests.Unit' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.EFCore.PostgreSql.Tests.Unit'" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/TcpForwarder.cs" Link="Shared/TcpForwarder.cs"
       Condition="'$(MSBuildProjectName)' == 'MsgHatch.Dispatch.RabbitMq.Tests.Integration' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.EFCore.PostgreSql.Tests.Integration' Or '$(MSBuildProjectName)' == 'MsgHatch.Data.MongoDb.Tests.Integration'" />
+    <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/RabbitMqContainer.cs" Link="Shared/RabbitMqContainer.cs"
+      Condition="'$(MSBuildProjectName)' == 'MsgHatch.Dispatch.RabbitMq.Tests.Integration' Or '$(MSBuildProjectName)' == 'MsgHatch.Channels.Broker.Wolverine.Tests.Integration' Or '$(MSBuildProjectName)' == 'MsgHatch.Inbound.MassTransit.Tests.Integration'" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/DispatchSignalHost.cs" Link="Shared/DispatchSignalHost.cs"
       Condition="$(MSBuildProjectName.StartsWith('MsgHatch.Data.EFCore.PostgreSql.Tests')) Or '$(MSBuildProjectName)' == 'MsgHatch.Data.MongoDb.Tests.Integration'" />
     <Compile Include="$(MSBuildThisFileDirectory)tests/Shared/TestCultures.cs" Link="Shared/TestCultures.cs"

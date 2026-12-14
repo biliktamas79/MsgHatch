@@ -14,7 +14,7 @@ namespace MsgHatch.Data.EFCore.Tests.Integration.TestTypes;
 /// </summary>
 public sealed class MySqlFixture : IAsyncLifetime
 {
-    public const string Image = "mysql:8.4";
+    public const string Image = "mysql:8.4@sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00";
 
     /// <summary>
     /// The provider takes the migration lock <c>__{database}_EFMigrationsLock</c> with <c>GET_LOCK</c>, and MySQL allows at

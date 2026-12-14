@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="WolverineFx.RabbitMQ" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
+    <PackageReference Include="Testcontainers" />
   </ItemGroup>
 
   <ItemGroup>

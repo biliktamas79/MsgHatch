@@ -16,10 +16,10 @@ using Wolverine.Runtime;
 namespace MsgHatch.Channels.Broker.Wolverine.Tests.Integration.TestTypes;
 
 /// <summary>
-/// A started Wolverine host on the RabbitMQ broker of <see cref="RabbitMqBroker"/>, with the required setup of section
-/// 4.7: an inline route for <see cref="TestPayload"/>, the sync retry block, and publisher confirms with tracking. It
-/// declares no queue and no exchange on the broker. A second connection of the test declares the exclusive queues and
-/// reads them, so the broker deletes the queues when the host closes that connection.
+/// A started Wolverine host on a RabbitMQ broker, with the required setup of section 4.7: an inline route for
+/// <see cref="TestPayload"/>, the sync retry block, and publisher confirms with tracking. It declares no queue and no
+/// exchange on the broker. A second connection of the test declares the exclusive queues and reads them, so the broker
+/// deletes the queues when the host closes that connection.
 /// </summary>
 public sealed class RabbitMqTestHost : IAsyncDisposable
 {
@@ -40,11 +40,11 @@ public sealed class RabbitMqTestHost : IAsyncDisposable
 
     public IBrokerClient Client { get; }
 
-    public static Task<RabbitMqTestHost> StartWithQueueAsync(string queue, CancellationToken ct) =>
-        StartAsync(publish => publish.ToRabbitQueue(queue), ct);
+    public static Task<RabbitMqTestHost> StartWithQueueAsync(Uri broker, string queue, CancellationToken ct) =>
+        StartAsync(broker, publish => publish.ToRabbitQueue(queue), ct);
 
-    public static Task<RabbitMqTestHost> StartWithExchangeAsync(string exchange, CancellationToken ct) =>
-        StartAsync(publish => publish.ToRabbitExchange(exchange), ct);
+    public static Task<RabbitMqTestHost> StartWithExchangeAsync(Uri broker, string exchange, CancellationToken ct) =>
+        StartAsync(broker, publish => publish.ToRabbitExchange(exchange), ct);
 
     public async Task DeclareExclusiveQueueAsync(string queue, CancellationToken ct)
     {
@@ -85,7 +85,7 @@ public sealed class RabbitMqTestHost : IAsyncDisposable
     }
 
     private static async Task<RabbitMqTestHost> StartAsync(
-        Func<IPublishToExpression, RabbitMqSubscriberConfiguration> route, CancellationToken ct)
+        Uri broker, Func<IPublishToExpression, RabbitMqSubscriberConfiguration> route, CancellationToken ct)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.ClearProviders();
@@ -94,7 +94,7 @@ public sealed class RabbitMqTestHost : IAsyncDisposable
             options.Discovery.DisableConventionalDiscovery();
             options.CodeGeneration.TypeLoadMode = TypeLoadMode.Static;
             options.Durability.UseSyncRetryBlock = true;
-            options.UseRabbitMq(RabbitMqBroker.Uri)
+            options.UseRabbitMq(broker)
                 .DisableSystemRequestReplyQueueDeclaration()
                 .UseSenderConnectionOnly()
                 .ConfigureChannelCreation(static channel =>
@@ -106,7 +106,7 @@ public sealed class RabbitMqTestHost : IAsyncDisposable
         });
         var host = builder.Build();
         await host.StartAsync(ct);
-        var connection = await new ConnectionFactory { Uri = RabbitMqBroker.Uri }.CreateConnectionAsync(ct);
+        var connection = await new ConnectionFactory { Uri = broker }.CreateConnectionAsync(ct);
         return new RabbitMqTestHost(host, connection);
     }
 }

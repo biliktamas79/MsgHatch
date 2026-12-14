@@ -8,23 +8,24 @@ using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Inbound.MassTransit.DependencyInjection;
 using MsgHatch.Inbound.MassTransit.Tests.Integration.TestTypes;
 using MsgHatch.Inbound.MassTransit.Tests.Unit.TestTypes;
+using MsgHatch.Tests.RabbitMq;
 using NSubstitute;
 
 namespace MsgHatch.Inbound.MassTransit.Tests.Integration;
 
 /// <summary>
-/// The consumer on the RabbitMQ broker of <see cref="RabbitMqBroker"/>, with the real pipeline of MsgHatch on the in-memory
-/// stores (D424). Each test has its own queues and exchanges, and deletes them at its end.
+/// The consumer on the RabbitMQ broker of <see cref="RabbitMqContainer"/>, with the real pipeline of MsgHatch on the
+/// in-memory stores (D424). Each test has its own queues and exchanges, and deletes them at its end.
 /// </summary>
-public sealed class MsgHatchConsumerIntegTests : IAsyncDisposable
+public sealed class MsgHatchConsumerIntegTests(RabbitMqContainer broker) : IAsyncDisposable
 {
-    private readonly RabbitMqTestBus _bus = new();
+    private readonly RabbitMqTestBus _bus = new(broker.Uri);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public ValueTask DisposeAsync() => _bus.DisposeAsync();
 
-    [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
+    [Fact]
     public async Task MsgHatchConsumer_Publish_StoresTheOutgoingMessagesOfTheEvent()
     {
         // Arrange
@@ -40,7 +41,7 @@ public sealed class MsgHatchConsumerIntegTests : IAsyncDisposable
         Assert.Equal([("a1", messageId), ("a2", messageId)], Outgoing());
     }
 
-    [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
+    [Fact]
     public async Task MsgHatchConsumer_SendToTheQueue_StoresTheOutgoingMessagesOfTheEvent()
     {
         // Arrange
@@ -57,7 +58,7 @@ public sealed class MsgHatchConsumerIntegTests : IAsyncDisposable
         Assert.Equal([("a1", messageId), ("a2", messageId)], Outgoing());
     }
 
-    [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
+    [Fact]
     public async Task MsgHatchConsumer_PermanentError_MovesTheMessageToTheErrorQueueWithTheExceptionTypeHeader()
     {
         // Arrange
@@ -76,7 +77,7 @@ public sealed class MsgHatchConsumerIntegTests : IAsyncDisposable
         await router.Received(1).RouteAsync(Arg.Any<ReceivedMessage<OrderPlaced>>(), Arg.Any<CancellationToken>());
     }
 
-    [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
+    [Fact]
     public async Task MsgHatchConsumer_TransientErrorWithTheRetryFilterOfTheReadme_RunsThreeTimesAndMovesTheMessage()
     {
         // Arrange
@@ -101,7 +102,7 @@ public sealed class MsgHatchConsumerIntegTests : IAsyncDisposable
         await router.Received(3).RouteAsync(Arg.Any<ReceivedMessage<OrderPlaced>>(), Arg.Any<CancellationToken>());
     }
 
-    [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
+    [Fact]
     public async Task MsgHatchConsumer_StopOfTheBusDuringACall_ThrowsOperationCanceledExceptionAndMovesNothingToTheErrorQueue()
     {
         // Arrange

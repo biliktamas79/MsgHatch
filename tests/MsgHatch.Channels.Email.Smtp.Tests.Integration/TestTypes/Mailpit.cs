@@ -19,7 +19,7 @@ namespace MsgHatch.Channels.Email.Smtp.Tests.Integration.TestTypes;
 /// <param name="takesTheSettings">Whether the Mailpit of <see cref="MailpitIntegration"/> takes the place of a container.</param>
 public abstract class Mailpit(MailpitCertificate? certificate, Dictionary<string, string> environment, bool takesTheSettings = false) : IAsyncLifetime
 {
-    public const string Image = "axllent/mailpit:v1.34.1";
+    public const string Image = "axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d";
 
     private const ushort _smtpContainerPort = 1025;
     private const ushort _apiContainerPort = 8025;

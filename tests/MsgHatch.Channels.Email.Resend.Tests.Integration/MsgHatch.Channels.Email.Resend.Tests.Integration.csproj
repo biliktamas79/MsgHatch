@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <IntegrationNeedsAccount>true</IntegrationNeedsAccount>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\MsgHatch.Channels.Email.Resend\MsgHatch.Channels.Email.Resend.csproj" />
     <ProjectReference Include="..\MsgHatch.Channels.Email.Tests.Unit\MsgHatch.Channels.Email.Tests.Unit.csproj" />

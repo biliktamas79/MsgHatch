@@ -10,12 +10,12 @@ using RabbitMQ.Client.Exceptions;
 namespace MsgHatch.Inbound.MassTransit.Tests.Integration.TestTypes;
 
 /// <summary>
-/// A MassTransit bus of one test on the broker of <see cref="RabbitMqBroker"/>, with the real pipeline of MsgHatch on the
-/// in-memory stores (D424). The name of each queue and exchange starts with the name of the test project and a run id. The
-/// dispose stops the bus, and deletes the queues and the exchanges through <c>RabbitMQ.Client</c>, also the error queue
-/// that MassTransit makes.
+/// A MassTransit bus of one test on a RabbitMQ broker, with the real pipeline of MsgHatch on the in-memory stores (D424).
+/// The name of each queue and exchange starts with the name of the test project and a run id. The dispose stops the bus,
+/// and deletes the queues and the exchanges through <c>RabbitMQ.Client</c>, also the error queue that MassTransit makes.
 /// </summary>
-public sealed class RabbitMqTestBus : IAsyncDisposable
+/// <param name="broker">The AMQP URI of the broker.</param>
+public sealed class RabbitMqTestBus(Uri broker) : IAsyncDisposable
 {
     private const int _notFound = 404;
     private static readonly TimeSpan _gapBetweenReads = TimeSpan.FromMilliseconds(100);
@@ -50,7 +50,7 @@ public sealed class RabbitMqTestBus : IAsyncDisposable
         services.AddOrderPipeline(MassTransitInboundMode.Process, router);
         services.AddMassTransit(x => x.UsingRabbitMq((context, bus) =>
         {
-            bus.Host(RabbitMqBroker.Uri, static _ => { });
+            bus.Host(broker, static _ => { });
             bus.Message<OrderPlaced>(m => m.SetEntityName(OrderPlacedExchange));
             bus.ReceiveEndpoint(Queue, e =>
             {
@@ -128,8 +128,8 @@ public sealed class RabbitMqTestBus : IAsyncDisposable
         }
     }
 
-    private static Task<IConnection> ConnectAsync(CancellationToken ct) =>
-        new ConnectionFactory { Uri = RabbitMqBroker.Uri }.CreateConnectionAsync(ct);
+    private Task<IConnection> ConnectAsync(CancellationToken ct) =>
+        new ConnectionFactory { Uri = broker }.CreateConnectionAsync(ct);
 
     private static async Task<uint> MessageCountAsync(IConnection connection, string queue, CancellationToken ct)
     {

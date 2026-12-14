@@ -205,7 +205,7 @@ A domain interface with more than one implementation gets its use cases once, in
 
 1. Name the one service that the test covers. Double the other collaborators.
 2. Read the server from the configuration: the key of the project in `appsettings.Local.json`, which git ignores, and `appsettings.json` describes. With no value, a fixture can start the server with Testcontainers. Never write an address or a secret in a test.
-3. When the test needs an account and has none, skip it. Put the reason once, as a constant on the account or fixture type, and use `[Fact(Skip = X.NotConfigured, SkipUnless = nameof(X.IsConfigured), SkipType = typeof(X))]`.
+3. When the test needs an account and has none, skip it. Put the reason once, as a constant on the account or fixture type, and use `[Fact(Skip = X.NotConfigured, SkipUnless = nameof(X.IsConfigured), SkipType = typeof(X))]`. The project file sets `IntegrationNeedsAccount` to `true`, so `coverage.ps1 -IncludeContainerIntegration` never runs it (D592).
 4. Create the fixture in the constructor or in `IAsyncLifetime.InitializeAsync`, never in a field initializer.
 5. Choose the data strategy once for each class:
    - Tests that only read share one scenario, which a class fixture seeds one time.

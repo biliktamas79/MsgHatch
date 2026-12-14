@@ -20,7 +20,7 @@ namespace MsgHatch.Data.MongoDb.Tests.Integration.TestTypes;
 /// </summary>
 public sealed class MongoDbFixture : IAsyncLifetime
 {
-    public const string Image = "mongo:8.3";
+    public const string Image = "mongo:8.3@sha256:a7f5aa200005611166adcec0192c2f11d0acc3bfd9d5eb68e1a998a990412e41";
 
     private readonly string _prefix = $"{Assembly.GetEntryAssembly()!.GetName().Name!.Replace('.', '_')}_";
 

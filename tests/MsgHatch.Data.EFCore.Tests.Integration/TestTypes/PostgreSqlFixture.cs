@@ -16,7 +16,7 @@ namespace MsgHatch.Data.EFCore.Tests.Integration.TestTypes;
 /// </summary>
 public sealed class PostgreSqlFixture : IAsyncLifetime
 {
-    public const string Image = "postgres:18.7";
+    public const string Image = "postgres:18.7@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b";
 
     /// <summary>PostgreSQL keeps at most 63 bytes of a database name, and cuts a longer name with no error.</summary>
     public const int MaxDatabaseNameBytes = 63;

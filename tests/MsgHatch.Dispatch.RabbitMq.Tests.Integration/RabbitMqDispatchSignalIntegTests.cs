@@ -4,16 +4,17 @@ using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Tests.Unit.TestTypes;
+using MsgHatch.Tests.RabbitMq;
 using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Dispatch.RabbitMq.Tests.Integration;
 
 /// <summary>
-/// The RabbitMQ signals of two DI containers on one exchange of the broker of <see cref="RabbitMqBroker"/> (D305), and a
-/// lost connection. A notification that arrives before the queue of the waiting signal is bound is lost, so a test
+/// The RabbitMQ signals of two DI containers on one exchange of the broker of <see cref="RabbitMqContainer"/> (D305), and
+/// a lost connection. A notification that arrives before the queue of the waiting signal is bound is lost, so a test
 /// notifies again until the wait completes, with real time and <see cref="TestHost.HangGuard"/>.
 /// </summary>
-public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
+public sealed class RabbitMqDispatchSignalIntegTests(RabbitMqContainer broker) : IAsyncDisposable
 {
     private const int _defaultAmqpPort = 5672;
 
@@ -30,13 +31,13 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
     /// <summary>A real time in which a signal that ends its connection after the dispose sends its close frames.</summary>
     private static readonly TimeSpan _timeForALateClose = TimeSpan.FromMilliseconds(300);
 
-    private readonly SignalHosts _hosts = new();
+    private readonly SignalHosts _hosts = new(broker.Uri);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public ValueTask DisposeAsync() => _hosts.DisposeAsync();
 
-    [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
+    [Fact]
     public async Task WaitAsync_NotificationOfAnotherSignalOnTheExchange_CompletesTheWait()
     {
         // Arrange
@@ -50,7 +51,7 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
         Assert.Null(error);
     }
 
-    [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
+    [Fact]
     public async Task WaitAsync_InboxNotificationOfAnotherSignal_CompletesOnlyTheInboxWait()
     {
         // Arrange
@@ -67,7 +68,7 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
         Assert.False(channelWait.IsCompleted);
     }
 
-    [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
+    [Fact]
     public async Task WaitAsync_ConnectionToTheBrokerCloses_ReturnsUnavailable()
     {
         // Arrange
@@ -82,7 +83,7 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
         Assert.Equal(FailureTypes.Unavailable, (await CompletedAsync(wait))?.Type);
     }
 
-    [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
+    [Fact]
     public async Task WaitAsync_ConnectionClosedAndThePauseIsOver_CompletesForANotificationOfAnotherSignal()
     {
         // Arrange
@@ -103,7 +104,7 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
         Assert.Equal((FailureTypes.Unavailable, (Failure?)null), (inThePause?.Type, error));
     }
 
-    [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
+    [Fact]
     public async Task DisposeAsync_ConnectedSignal_EndsItsConnectionBeforeItReturns_F13()
     {
         // Arrange
@@ -120,7 +121,7 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
         Assert.Equal(bytesAtTheReturn, network.BytesFromTheClients);
     }
 
-    [Fact(Skip = RabbitMqBroker.NotConfigured, SkipUnless = nameof(RabbitMqBroker.IsConfigured), SkipType = typeof(RabbitMqBroker))]
+    [Fact]
     public async Task DisposeAsync_RightAfterTheNotificationsOfManyChannels_PublishesEachNotificationForTheOtherSignal_D467()
     {
         // Arrange
@@ -147,16 +148,15 @@ public sealed class RabbitMqDispatchSignalIntegTests : IAsyncDisposable
         }
     }
 
-    private static TcpForwarder NetworkToTheBroker()
+    private TcpForwarder NetworkToTheBroker()
     {
-        Assert.SkipWhen(RabbitMqBroker.Uri.Scheme == "amqps", "The forwarder of the test gives the broker another host name, which breaks TLS.");
-        var broker = RabbitMqBroker.Uri;
-        return new TcpForwarder(broker.Host, broker.Port > 0 ? broker.Port : _defaultAmqpPort);
+        Assert.SkipWhen(broker.Uri.Scheme == "amqps", "The forwarder of the test gives the broker another host name, which breaks TLS.");
+        return new TcpForwarder(broker.Uri.Host, broker.Uri.Port > 0 ? broker.Uri.Port : _defaultAmqpPort);
     }
 
     /// <summary>The URI of the broker with the address of the forwarder.</summary>
-    private static Uri ThroughThe(TcpForwarder network) =>
-        new UriBuilder(RabbitMqBroker.Uri) { Host = "127.0.0.1", Port = network.Port }.Uri;
+    private Uri ThroughThe(TcpForwarder network) =>
+        new UriBuilder(broker.Uri) { Host = "127.0.0.1", Port = network.Port }.Uri;
 
     /// <summary>
     /// Gives a signal of a new container that is connected to the broker: an inbox notification of another signal reached

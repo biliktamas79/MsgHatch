@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <IntegrationNeedsAccount>true</IntegrationNeedsAccount>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\MsgHatch.Channels.Email.AmazonSes\MsgHatch.Channels.Email.AmazonSes.csproj" />
     <ProjectReference Include="..\MsgHatch.Channels.Email.AmazonSes.Tests.Unit\MsgHatch.Channels.Email.AmazonSes.Tests.Unit.csproj" />
