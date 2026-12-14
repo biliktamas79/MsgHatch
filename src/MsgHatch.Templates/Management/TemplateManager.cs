@@ -225,7 +225,10 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
     private static Failure? LanguageError(string? language) =>
         language is { Length: > 0 } && CultureNames.IsKnown(language)
             ? null
-            : Invalid($"The language must be the name of a known culture, for example en or hu-HU. The language {language} is not.");
+            : Invalid(
+                language is not null && CultureNames.OtherSpellingOf(language) is { } spelling
+                    ? $"The language {language} must be spelled as the name of its culture: {spelling}."
+                    : $"The language must be the name of a known culture, for example en or hu-HU. The language {language} is not.");
 
     private static Failure NoStore() => new(
         FailureTypes.NotFound,

@@ -209,7 +209,10 @@ internal sealed class SubscriptionManager(
         : (channel.Features & ChannelFeatures.Languages) == 0
             ? Invalid($"The settings must have no language, because the channel {channel.Id.Name} has no feature Languages.")
         : !CultureNames.IsKnown(language)
-            ? Invalid($"The language of the settings must be the name of a known culture, for example en-US. The given language, with {language.Length} characters, is not a known culture.")
+            ? Invalid(
+                CultureNames.OtherSpellingOf(language) is not null
+                    ? $"The language of the settings, with {language.Length} characters, is a known culture in another spelling. Spell it as the name of the culture, for example en-US."
+                    : $"The language of the settings must be the name of a known culture, for example en-US. The given language, with {language.Length} characters, is not a known culture.")
         : null;
 
     private Failure? SettingsValidatorError(ChannelSettings settings, ChannelDescriptor channel) =>

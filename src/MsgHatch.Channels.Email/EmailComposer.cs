@@ -83,7 +83,10 @@ internal sealed class EmailComposer<TEvent, TPayload>(
         if (culture is null)
         {
             return new Failure(
-                FailureTypes.ValidationFailed, $"The language of a route must be the name of a known culture, for example en or hu-HU. The language {language} is not.");
+                FailureTypes.ValidationFailed,
+                CultureNames.OtherSpellingOf(language) is { } spelling
+                    ? $"The language {language} must be spelled as the name of its culture: {spelling}."
+                    : $"The language of a route must be the name of a known culture, for example en or hu-HU. The language {language} is not.");
         }
 
         var subject = await engine.PrepareAsync(new TemplateRequest(type, language, scope, _subjectPart, TemplatePartKind.PlainText), ct);

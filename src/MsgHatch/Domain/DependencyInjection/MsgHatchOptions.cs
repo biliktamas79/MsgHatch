@@ -31,7 +31,9 @@ public sealed class MsgHatchOptions : IValidatableObject
         if (!string.IsNullOrWhiteSpace(DefaultLanguage) && !CultureNames.IsKnown(DefaultLanguage))
         {
             yield return new ValidationResult(
-                $"DefaultLanguage must be the name of a predefined culture of CultureInfo, for example en or de-AT. It is '{DefaultLanguage}'. A host with InvariantGlobalization has no predefined culture, because MsgHatch needs the ICU culture data: set InvariantGlobalization to false in the project of the host.",
+                CultureNames.OtherSpellingOf(DefaultLanguage) is { } spelling
+                    ? $"DefaultLanguage must be spelled as the name of its culture: {spelling}. It is '{DefaultLanguage}'."
+                    : $"DefaultLanguage must be the name of a predefined culture of CultureInfo, for example en or de-AT. It is '{DefaultLanguage}'. A host with InvariantGlobalization has no predefined culture, because MsgHatch needs the ICU culture data: set InvariantGlobalization to false in the project of the host.",
                 [nameof(DefaultLanguage)]);
         }
     }
