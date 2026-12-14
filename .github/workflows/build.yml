@@ -55,7 +55,9 @@ jobs:
 
   integration:
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    # MongoDB 8.3.7 of the fixture exits at its start on a Linux kernel from 6.19 to 7.0.13, the kernel of
+    # ubuntu-24.04 and ubuntu-26.04 (D600).
+    runs-on: ubuntu-22.04
     env:
       MsgHatchDependencies: Lowest
     defaults:

@@ -8930,7 +8930,7 @@ Checked facts of the implementation (2026-12-14), on Windows 11 build 26300 with
 | `pwsh ./allocation-gate.ps1` again, after `49057289`: exit 0, "The allocation gate passes. Rows: 35, exclusions: 5, results: 40." `RenderAsync_OnePartWithRenderPartial` gave 1577 B in the job of the class and 1544 B in the short job (excluded). The 4 benchmark projects ran for 104 s, 146 s, 108 s, and 230 s. | `11-allocation-gate-again.log` |
 
 Open points of phase 83 (2026-12-14), with no change of the code:
-- D589 to D599 are Recommended, and the owner reads them later.
+- D589 to D600 are Recommended, and the owner reads them later.
 - Nit 4 of the final review: `OtherSpellingOf("en_US")` gives `en_us`, because `IsKnown("en_us")` was true before this phase. The owner chooses: change only the text, or the rule of D576.
 - The one-time crash of `MsgHatch.Tests.Unit` with `Lowest`: the cause is not known.
 - The SQLite timing test `SqliteOutboxStoreUnitTests.AddAsync_AnotherConnectionHoldsTheWriteLockFor30Ms_TakesAtMost120MsLongerThanAnAddWithNoLock` fails under load (127.9 ms and 152.3 ms against 120 ms), and passes alone.
@@ -8946,7 +8946,7 @@ Open points of phase 83 (2026-12-14), with no change of the code:
 - The open points of phase 82 that this phase did not close stay.
 
 Steps of the owner after this phase:
-- Read D589 to D599, and the text of `SECURITY.md`. Turn on the private vulnerability reporting of the repository (item 83.5).
+- Read D589 to D600, and the text of `SECURITY.md`. Turn on the private vulnerability reporting of the repository (item 83.5).
 - Decide if the job `integration` becomes a check of each pull request (item 83.4).
 - In the release 1.0.0: push `v1.0.0-rc.1` after its commit 1, approve the publish, check the pages on nuget.org and the build of `tests/PackageSmoke` from nuget.org, and then push `v1.0.0` (item 83.7).
 
