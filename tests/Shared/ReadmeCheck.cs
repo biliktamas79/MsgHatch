@@ -364,7 +364,7 @@ internal static partial class ReadmeCheck
     [GeneratedRegex(@"^[ \t]*#region readme:(?<name>[\w.-]+)[ \t]*\n(?<content>.*?)\n[ \t]*#endregion", RegexOptions.Singleline | RegexOptions.Multiline)]
     private static partial Regex RegionRegex();
 
-    [GeneratedRegex(@"\bD\d{2,3}\b")]
+    [GeneratedRegex(@"\bD\d{1,3}\b")]
     private static partial Regex DecisionIdRegex();
 
     [GeneratedRegex(@"\.Tests\.(Unit|Integration)$")]

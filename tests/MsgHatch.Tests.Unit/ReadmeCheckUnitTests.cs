@@ -195,6 +195,13 @@ public sealed class ReadmeCheckUnitTests
             ["The README has the decision id D595.", "The README has a section Version history."],
             ReadmeCheck.FindStructureFailures(_packageReadme.Replace("Purpose.", "Purpose (D595).", StringComparison.Ordinal) + "\n## Version history\n", isPackage: false));
 
+    [Theory]
+    [InlineData("Purpose (D7).", "The README has the decision id D7.")]
+    [InlineData("Purpose (D59).", "The README has the decision id D59.")]
+    [InlineData("Purpose (D599).", "The README has the decision id D599.")]
+    public void FindStructureFailures_DecisionIdOfEachLength_ReturnsTheId(string purpose, string failure) =>
+        Assert.Equal([failure], ReadmeCheck.FindStructureFailures($"# Generator\n\n{purpose}\n", isPackage: false));
+
     [Fact]
     public void FindStructureFailures_HeadingInACodeBlock_IsNoHeading() =>
         Assert.Equal(
