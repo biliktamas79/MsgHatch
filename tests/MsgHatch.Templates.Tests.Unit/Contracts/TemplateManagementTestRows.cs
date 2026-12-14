@@ -9,6 +9,7 @@ public static class TemplateManagementTestRows
         { "an empty language", "", null, "subject" },
         { "a language in capital letters", "HU", null, "subject" },
         { "a language that is not the name of its culture", "hu-hu", null, "subject" },
+        { "a language with an underscore", "hu_hu", null, "subject" },
         { "a language with a private part", "en-US-x-test", null, "subject" },
         { "an empty company id", "en", "", "subject" },
         { "a company id with a control character", "en", "acme\u0001", "subject" },

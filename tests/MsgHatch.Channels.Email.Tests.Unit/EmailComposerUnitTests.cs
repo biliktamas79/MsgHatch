@@ -384,6 +384,7 @@ public sealed class EmailComposerUnitTests
     [InlineData("xx-unknown")]
     [InlineData("hu-hu")] // D576: a predefined culture in another case
     [InlineData("HU")] // D576
+    [InlineData("hu_hu")] // D576: the name of the culture of the form of ICU, with an underscore
     public async Task ComposeAsync_UnknownLanguage_FailsOnlyTheMessagesOfThatGroupWithValidationFailedAndPreparesNoTemplateForIt(string language)
     {
         // Arrange

@@ -107,7 +107,7 @@ A create or an update returns `FailureTypes.ValidationFailed`, and changes nothi
 3. A subscription names a channel that the message type has not registered. Or a channel subscription has no channel or no settings.
 4. The settings type is not the settings type of the channel.
 5. The settings have a language, and the channel has no feature `Languages`.
-6. The language is not null, and is not the name of a predefined culture. The name must equal the name of its culture, so `HU` and `hu-hu` are invalid, and `hu` and `hu-HU` are valid.
+6. The language is not null, and is not the name of a predefined culture. The name must have no underscore, and must equal the name of its culture, so `HU`, `hu-hu`, and `hu_hu` are invalid, and `hu` and `hu-HU` are valid.
 7. The settings validator of the channel rejects the settings.
 8. An opt-out has settings.
 9. An update changes the owner, the message type, or the recipient kind.
@@ -303,7 +303,7 @@ Each example uses the scenario of section 4, `ISubscriptionQueries`, and `ISubsc
 | M9 | A3 | level `User` | #6, #7, and #12 |
 | M10 | A5 | User 2, A, channel `SignalR` | `FailureTypes.ValidationFailed`, because A has not registered `SignalR` (rule 2.3.3) |
 | M11 | A5 | User 1, C, channel `Email`, `SignalRChannelSettings` | `FailureTypes.ValidationFailed`, because the settings type is wrong (rule 2.3.4) |
-| M12 | A5 | User 1, A, channel `Email`, language `"xx-invalid"`, `"HU"`, or `"hu-hu"` (one input for each case) | `FailureTypes.ValidationFailed` for each input, because the language is not the name of a predefined culture (rule 2.3.6) |
+| M12 | A5 | User 1, A, channel `Email`, language `"xx-invalid"`, `"HU"`, `"hu-hu"`, or `"hu_hu"` (one input for each case) | `FailureTypes.ValidationFailed` for each input, because the language is not the name of a predefined culture (rule 2.3.6) |
 | M13 | A5 | User 1, A, opt-out for the channel `Email`, with `EmailChannelSettings` | `FailureTypes.ValidationFailed` (rule 2.3.8) |
 | M14 | A5 | User 2, C, channel `Email`, language `hu` | A new subscription with revision 1, a version 7 `Guid` id, and the fake time as both times. After it, R5 also gives `u:2 / Email / hu / User`. The delivery `u:2 / SignalR / hu / Default` stays, because the levels merge for each channel. |
 | M15 | A5 | Three rows: company Acme, B, channel `Email` (#4 is an opt-out). User 1, B, opt-out for all channels (#6 is a channel). User 1, B, channel `Email` again (#6 exists). | `FailureTypes.Conflict` for each row (rules 2.4.3, 2.4.2, and 2.4.1) |

@@ -22,6 +22,7 @@ public sealed class MsgHatchOptionsValidatorUnitTests
         { "EN", [_defaultLanguage] }, // not the name of its culture
         { "en-us", [_defaultLanguage] }, // not the name of its culture
         { "EN-US", [_defaultLanguage] }, // not the name of its culture
+        { "en_us", [_defaultLanguage] }, // the name of the culture of the form of ICU, with an underscore
         { "xx-YY", [_defaultLanguage] }, // not a known culture
         { "Ősz", [_defaultLanguage] }, // accented characters
     };

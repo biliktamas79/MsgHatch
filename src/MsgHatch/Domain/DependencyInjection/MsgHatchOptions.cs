@@ -12,7 +12,7 @@ public sealed class MsgHatchOptions : IValidatableObject
     /// </summary>
     public const string DefaultSectionKey = "MsgHatch";
 
-    /// <summary>The language when no other rule gives one. The name must equal the name of a predefined culture of <see cref="CultureInfo"/>, as in <c>en</c> or <c>hu-HU</c> (D576).</summary>
+    /// <summary>The language when no other rule gives one. The name must have no underscore, and must equal the name of a predefined culture of <see cref="CultureInfo"/>, as in <c>en</c> or <c>hu-HU</c> (D576).</summary>
     [Required]
     public string DefaultLanguage { get; set; } = "en";
 
