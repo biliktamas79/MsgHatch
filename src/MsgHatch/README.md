@@ -330,7 +330,7 @@ Each store and each transport returns a `Failure` for a failure, and does not th
 [//]: # (options: MsgHatchOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
-| `DefaultLanguage` | `string` | `en` | Required. A culture that .NET knows. The language when no other rule gives one. |
+| `DefaultLanguage` | `string` | `en` | Required. The name of a predefined culture of .NET, spelled as the culture spells it, for example `hu-HU`. The language when no other rule gives one. |
 | `EnableLogging` | `bool` | `true` | Adds or removes all logging wrappers. |
 | `Roles` | `MsgHatchRoles` | `Consumer, Publisher` | The roles of the host. |
 

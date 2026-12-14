@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
@@ -224,21 +223,9 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
     private static Failure? LookupError(TemplateLookup lookup) => TemplateLookupRules.Check(lookup) ?? LanguageError(lookup.Language);
 
     private static Failure? LanguageError(string? language) =>
-        language is { Length: > 0 } && CultureNameOf(language) == language
+        language is { Length: > 0 } && CultureNames.IsKnown(language)
             ? null
             : Invalid($"The language must be the name of a known culture, for example en or hu-HU. The language {language} is not.");
-
-    private static string? CultureNameOf(string language)
-    {
-        try
-        {
-            return CultureInfo.GetCultureInfo(language, predefinedOnly: true).Name;
-        }
-        catch (CultureNotFoundException)
-        {
-            return null;
-        }
-    }
 
     private static Failure NoStore() => new(
         FailureTypes.NotFound,

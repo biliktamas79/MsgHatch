@@ -12,7 +12,7 @@ public sealed class MsgHatchOptions : IValidatableObject
     /// </summary>
     public const string DefaultSectionKey = "MsgHatch";
 
-    /// <summary>The language when no other rule gives one. The culture must be known to <see cref="CultureInfo"/>.</summary>
+    /// <summary>The language when no other rule gives one. The name must equal the name of a predefined culture of <see cref="CultureInfo"/>, as in <c>en</c> or <c>hu-HU</c> (D576).</summary>
     [Required]
     public string DefaultLanguage { get; set; } = "en";
 
@@ -28,24 +28,11 @@ public sealed class MsgHatchOptions : IValidatableObject
     /// <inheritdoc />
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (!string.IsNullOrWhiteSpace(DefaultLanguage) && !IsKnownCulture(DefaultLanguage))
+        if (!string.IsNullOrWhiteSpace(DefaultLanguage) && !CultureNames.IsKnown(DefaultLanguage))
         {
             yield return new ValidationResult(
                 $"DefaultLanguage must be the name of a predefined culture of CultureInfo, for example en or de-AT. It is '{DefaultLanguage}'. A host with InvariantGlobalization has no predefined culture, because MsgHatch needs the ICU culture data: set InvariantGlobalization to false in the project of the host.",
                 [nameof(DefaultLanguage)]);
-        }
-    }
-
-    private static bool IsKnownCulture(string name)
-    {
-        try
-        {
-            _ = CultureInfo.GetCultureInfo(name, predefinedOnly: true);
-            return true;
-        }
-        catch (CultureNotFoundException)
-        {
-            return false;
         }
     }
 }

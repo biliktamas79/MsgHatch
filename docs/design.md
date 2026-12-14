@@ -993,7 +993,7 @@ Route rules (D95, D98):
 - A route is one delivery target on one channel. A delivery target is a user, a company, all users of the tenant of the message, or the address lists of the channel settings. Its `Id` is the text of the `UserId` or of the `CompanyId`, empty for a tenant target (D315), or the name of the lists for an address target, which can be empty (D352). The subscription router gives an address target the id of the owner company, or an empty id for a default subscription. `DeterministicId` writes the byte `u` for a user, `c` for a company, `a` for a tenant, and `l` for an address target. It throws `ArgumentOutOfRangeException` for another kind, so a later kind cannot get the ids of a company (D518).
 - Channel settings with address lists implement `IAddressListSettings` (D351), so a router reads the lists with no reference to the channel package, as it reads the language through `ILanguageSettings`.
 - The settings have the settings type of the channel (D77).
-- The language is a culture name that `CultureInfo.GetCultureInfo` knows. The composers use it for the template and for the formats.
+- The language is the name of a predefined culture, spelled as the culture spells it (D576), for example `hu-HU`. The composers use it for the template and for the formats.
 - The address is the channel address of the target, or null. An address target has no address, because its addresses are in the settings. The composer of a channel that needs an address, for example email, fails a route with no address and no `To` address in its settings (section 4.8).
 - The template scope is the key of a template override, or null for the templates with no scope.
 - The trace tells why the router gave the route. It holds no address and no payload value, so the logs can contain it (D37). A route with no trace is valid.
@@ -1425,7 +1425,7 @@ The column Section gives the path of the section, with `{root}` for the root of 
 
 | Class | Section | Property | Default | Validation |
 |---|---|---|---|---|
-| `MsgHatchOptions` | `{root}` | `DefaultLanguage` | `"en"` | `[Required]`. The culture must be known to `CultureInfo.GetCultureInfo`. |
+| `MsgHatchOptions` | `{root}` | `DefaultLanguage` | `"en"` | `[Required]`. The name must equal the name of a predefined culture of `CultureInfo` (D576), so `EN` and `en-us` fail. |
 | | | `EnableLogging` | `true` | none |
 | | | `Roles` | `Consumer, Publisher` | `None` only with no message type (D105, D230) |
 | `RetryOptions` (named: `Inbox`, the channel name, or the content type of a channel registration) | `{root}:Retry:{Name}` | `MaxTryCount` | 8 (SignalR: 3) | `[Range(1, 100)]` |
@@ -2978,7 +2978,7 @@ Validation (D234). `CreateAsync` and `UpdateAsync` validate the draft first, and
 - The settings type is not the settings type of the channel.
 - The settings have a language, but the channel has no feature `Languages`.
 - The language is empty or white space. `SubscriptionDraftRules` checks it, so a client also rejects it. An empty language is the invariant culture, which no template has (D385).
-- The language is not null, and `CultureInfo.GetCultureInfo` does not know it.
+- The language is not null, and is not the name of a predefined culture (D576). The name must equal the name of its culture, so `HU` and `hu-hu` are invalid.
 - The settings validator of the channel rejects the settings. Each channel package registers an `IChannelSettingsValidator` for its settings type. For example, `EmailFormat.Html` needs the feature `RichText`.
 - A subscription of the kind `OptOut` has settings.
 - `UpdateAsync` has another owner, another message type, or another recipient kind than the stored subscription.

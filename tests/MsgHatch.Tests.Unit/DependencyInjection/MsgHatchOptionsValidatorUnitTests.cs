@@ -18,6 +18,10 @@ public sealed class MsgHatchOptionsValidatorUnitTests
         { "  ", [_defaultLanguage] },
         { "en", [] },
         { "hu-HU", [] },
+        { "en-US", [] },
+        { "EN", [_defaultLanguage] }, // not the name of its culture
+        { "en-us", [_defaultLanguage] }, // not the name of its culture
+        { "EN-US", [_defaultLanguage] }, // not the name of its culture
         { "xx-YY", [_defaultLanguage] }, // not a known culture
         { "Ősz", [_defaultLanguage] }, // accented characters
     };

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
@@ -209,7 +208,7 @@ internal sealed class SubscriptionManager(
         settings is not ILanguageSettings { Language: { } language } ? null
         : (channel.Features & ChannelFeatures.Languages) == 0
             ? Invalid($"The settings must have no language, because the channel {channel.Id.Name} has no feature Languages.")
-        : !IsKnownCulture(language)
+        : !CultureNames.IsKnown(language)
             ? Invalid($"The language of the settings must be the name of a known culture, for example en-US. The given language, with {language.Length} characters, is not a known culture.")
         : null;
 
@@ -301,19 +300,6 @@ internal sealed class SubscriptionManager(
             || (draft.Owner.Level == SubscriptionLevel.User && stored.Owner.Company is { } owner && owner == companyOfTheUser));
 
     private static bool IsOptOutForAllChannels(SubscriptionKind kind, ChannelId? channel) => kind == SubscriptionKind.OptOut && channel is null;
-
-    private static bool IsKnownCulture(string name)
-    {
-        try
-        {
-            _ = CultureInfo.GetCultureInfo(name, predefinedOnly: true);
-            return true;
-        }
-        catch (CultureNotFoundException)
-        {
-            return false;
-        }
-    }
 
     private static Failure Invalid(string message) => new(FailureTypes.ValidationFailed, message);
 

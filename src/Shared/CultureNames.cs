@@ -1,0 +1,25 @@
+using System.Globalization;
+
+namespace MsgHatch;
+
+/// <summary>
+/// The one rule of a known language (D576): the name is the name of a predefined culture, spelled as the culture
+/// spells it. .NET finds a culture with no regard to case, but the stores and the template selector compare a language
+/// ordinally, so <c>HU</c> and <c>hu-hu</c> are not known. <c>MsgHatch</c>, <c>MsgHatch.Subscriptions</c>, and
+/// <c>MsgHatch.Templates</c> compile this file.
+/// </summary>
+internal static class CultureNames
+{
+    /// <summary>Gives true when the name equals the name of its predefined culture with an ordinal comparison.</summary>
+    public static bool IsKnown(string name)
+    {
+        try
+        {
+            return CultureInfo.GetCultureInfo(name, predefinedOnly: true).Name == name;
+        }
+        catch (CultureNotFoundException)
+        {
+            return false;
+        }
+    }
+}

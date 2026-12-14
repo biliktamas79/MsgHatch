@@ -52,6 +52,8 @@ public static class SubscriptionCommandsTestRows
         { "2.3.3: a channel subscription with no channel", Draft(User("1"), "A", null, new EmailChannelSettings()) },
         { "M11 2.3.4: the settings of another channel", Draft(User("1"), "C", EmailChannel.Id, new SignalRChannelSettings()) },
         { "M12 2.3.6: a language that is not a known culture", Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings("xx-invalid")) },
+        { "M12 2.3.6: the language HU", Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings("HU")) },
+        { "M12 2.3.6: the language hu-hu", Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings("hu-hu")) },
         { "M13 2.3.8: an opt-out with settings", Draft(User("1"), "A", EmailChannel.Id, new EmailChannelSettings(), SubscriptionKind.OptOut) },
         {
             "M21 2.3.10: a user subscription for the company",

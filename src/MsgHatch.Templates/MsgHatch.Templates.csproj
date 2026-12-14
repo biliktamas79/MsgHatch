@@ -12,6 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\CultureNames.cs" Link="Shared\CultureNames.cs" />
     <Compile Include="..\Shared\FileNames.cs" Link="Shared\FileNames.cs" />
   </ItemGroup>
 
