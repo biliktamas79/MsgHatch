@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Templates.DependencyInjection;
+using MsgHatch.Templates.Management;
 using MsgHatch.Templates.Placeholders;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
 using NSubstitute;
@@ -43,6 +44,73 @@ public sealed class TemplateExtensionsUnitTests(TemplateFolder folder) : IClassF
 
         // Assert
         Assert.Equal((row, enableLogging, expectedDisposes), (row, enableLogging, DisposesOf(store)));
+    }
+
+    public static TheoryData<string, bool, int> HostWritableStoreDisposeRows => new()
+    {
+        { "a store with a writer", true, 1 },
+        { "a store with a writer", false, 1 },
+    };
+
+    [Theory]
+    [MemberData(nameof(HostWritableStoreDisposeRows))]
+    public async Task UseTemplateStore_StoreOfTheHostWithAWriterAndLoggingOn_GetsTheDisposesOfLoggingOff_D597(string row, bool enableLogging, int expectedDisposes)
+    {
+        // Arrange
+        var store = (ITemplateStore)Substitute.For([typeof(ITemplateStore), typeof(ITemplateWriter), typeof(IDisposable)], []);
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch(o => o.EnableLogging = enableLogging).UseTemplateStore(_ => store);
+        var provider = services.Build();
+        _ = provider.GetRequiredService<ITemplateStore>();
+
+        // Act
+        await provider.DisposeAsync();
+
+        // Assert
+        Assert.Equal((row, enableLogging, expectedDisposes), (row, enableLogging, DisposesOf(store)));
+    }
+
+    public static TheoryData<string, bool, int> HostManagementDisposeRows => new()
+    {
+        { "UseTemplateQueries", true, 2 },
+        { "UseTemplateQueries", false, 2 },
+        { "UseTemplateCommands", true, 2 },
+        { "UseTemplateCommands", false, 2 },
+    };
+
+    [Theory]
+    [MemberData(nameof(HostManagementDisposeRows))]
+    public async Task Dispose_ManagementServiceOfTheHostWithLoggingOn_GetsTheDisposesOfLoggingOff_D597(string row, bool enableLogging, int expectedDisposes)
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        var builder = services.AddMsgHatch(o => o.EnableLogging = enableLogging);
+        var (host, resolve) = RegisterAManagementService(builder, row);
+        var provider = services.Build();
+        var scope = provider.CreateAsyncScope();
+        _ = resolve(scope.ServiceProvider);
+
+        // Act
+        await scope.DisposeAsync();
+        await provider.DisposeAsync();
+
+        // Assert
+        Assert.Equal((row, enableLogging, expectedDisposes), (row, enableLogging, DisposesOf(host)));
+    }
+
+    private static (object Host, Func<IServiceProvider, object> Resolve) RegisterAManagementService(MsgHatchBuilder builder, string row) => row switch
+    {
+        "UseTemplateQueries" => Registered<ITemplateQueries>(host => builder.UseTemplateQueries((_, _) => host), static p => p.GetRequiredService<ITemplateQueries>()),
+        "UseTemplateCommands" => Registered<ITemplateCommands>(host => builder.UseTemplateCommands((_, _) => host), static p => p.GetRequiredService<ITemplateCommands>()),
+        _ => throw new ArgumentOutOfRangeException(nameof(row), row, "The row has no registration."),
+    };
+
+    private static (object Host, Func<IServiceProvider, object> Resolve) Registered<T>(Action<T> register, Func<IServiceProvider, object> resolve)
+        where T : class
+    {
+        var host = (T)Substitute.For([typeof(T), typeof(IDisposable)], []);
+        register(host);
+        return (host, resolve);
     }
 
     [Theory]

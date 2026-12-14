@@ -4,9 +4,11 @@ using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Inbox;
+using MsgHatch.Domain.Management;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
 using MsgHatch.Domain.Routing;
+using MsgHatch.Domain.Traffic;
 using MsgHatch.Tests.Unit.TestTypes;
 using NSubstitute;
 
@@ -38,6 +40,22 @@ public sealed partial class MsgHatchBuilderUnitTests
         { "UseTenantRegistryStore with its cache", false, 1 },
         { "UseTenantSource", true, 1 },
         { "UseTenantSource", false, 1 },
+        { "UseRegistryQueries", true, 2 },
+        { "UseRegistryQueries", false, 2 },
+        { "UseRegistryCommands", true, 2 },
+        { "UseRegistryCommands", false, 2 },
+        { "UseDeliveryQueries", true, 2 },
+        { "UseDeliveryQueries", false, 2 },
+        { "UseDeliveryCommands", true, 2 },
+        { "UseDeliveryCommands", false, 2 },
+        { "UseTenantQueries", true, 2 },
+        { "UseTenantQueries", false, 2 },
+        { "UseTenantCommands", true, 2 },
+        { "UseTenantCommands", false, 2 },
+        { "UseTrafficQueries", true, 2 },
+        { "UseTrafficQueries", false, 2 },
+        { "UseStorageForEachTenant with the outbox store", true, 2 },
+        { "UseStorageForEachTenant with the outbox store", false, 2 },
     };
 
     [Theory]
@@ -49,9 +67,11 @@ public sealed partial class MsgHatchBuilderUnitTests
         var builder = services.AddMsgHatch(o => o.EnableLogging = enableLogging);
         var (host, resolve) = RegisterAHostObject(builder, row);
         var provider = services.Build();
-        _ = resolve(provider);
+        var scope = provider.CreateAsyncScope();
+        _ = resolve(scope.ServiceProvider);
 
         // Act
+        await scope.DisposeAsync();
         await provider.DisposeAsync();
 
         // Assert
@@ -87,6 +107,22 @@ public sealed partial class MsgHatchBuilderUnitTests
             host => builder.UseTenantRegistryStore(_ => host).UseTenantCache(static _ => Substitute.For<ITenantCacheBackend>()),
             static p => p.GetRequiredService<ITenantRegistryStore>()),
         "UseTenantSource" => Registered(DisposableHost<ITenantSource>(), host => builder.UseTenantSource(_ => host), static p => p.GetRequiredService<ITenantSource>()),
+        "UseStorageForEachTenant with the outbox store" => Registered(
+            DisposableHost<IOutboxStore>(),
+            host => builder.UseStorageForEachTenant(
+                static _ => Substitute.For<ITenantSource>(),
+                static (_, _) => DisposableHost<IInboxStore>(),
+                static (_, _) => DisposableHost<IInboxDispatchStore>(typeof(IInboxHousekeepingStore), typeof(IStoreHealthCheck)),
+                (_, _) => host,
+                static (_, _) => DisposableHost<IOutboxDispatchStore>(typeof(IOutboxHousekeepingStore), typeof(IChannelStateStore), typeof(IStoreHealthCheck))),
+            static p => p.GetRequiredService<IOutboxStore>()),
+        "UseRegistryQueries" => Registered(DisposableHost<IRegistryQueries>(), host => builder.UseRegistryQueries((_, _) => host), static p => p.GetRequiredService<IRegistryQueries>()),
+        "UseRegistryCommands" => Registered(DisposableHost<IRegistryCommands>(), host => builder.UseRegistryCommands((_, _) => host), static p => p.GetRequiredService<IRegistryCommands>()),
+        "UseDeliveryQueries" => Registered(DisposableHost<IDeliveryQueries>(), host => builder.UseDeliveryQueries((_, _) => host), static p => p.GetRequiredService<IDeliveryQueries>()),
+        "UseDeliveryCommands" => Registered(DisposableHost<IDeliveryCommands>(), host => builder.UseDeliveryCommands((_, _) => host), static p => p.GetRequiredService<IDeliveryCommands>()),
+        "UseTenantQueries" => Registered(DisposableHost<ITenantQueries>(), host => builder.UseTenantQueries((_, _) => host), static p => p.GetRequiredService<ITenantQueries>()),
+        "UseTenantCommands" => Registered(DisposableHost<ITenantCommands>(), host => builder.UseTenantCommands((_, _) => host), static p => p.GetRequiredService<ITenantCommands>()),
+        "UseTrafficQueries" => Registered(DisposableHost<ITrafficQueries>(), host => builder.UseTrafficQueries((_, _) => host), static p => p.GetRequiredService<ITrafficQueries>()),
         _ => throw new ArgumentOutOfRangeException(nameof(row), row, "The row has no registration."),
     };
 
