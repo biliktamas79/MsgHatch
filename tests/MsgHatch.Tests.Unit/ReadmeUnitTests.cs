@@ -1,9 +1,12 @@
+using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Caching;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Health;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Inbox;
@@ -13,8 +16,10 @@ using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Domain.Telemetry;
 using MsgHatch.Tests.Unit.TestTypes;
+using MsgHatch.Tests.Unit.TestTypes.ReadmeHost;
 using MsgHatch.Domain.Traffic;
 using MsgHatch.Tests.Shared;
+using NSubstitute;
 
 namespace MsgHatch.Tests.Unit;
 
@@ -23,6 +28,9 @@ public sealed class ReadmeUnitTests
 {
     [Fact]
     public void Readme_Snippets_EqualTheirSources() => ReadmeCheck.AssertSnippets();
+
+    [Fact]
+    public void Readme_RootSnippets_EqualTheirSources() => ReadmeCheck.AssertRootSnippets();
 
     [Fact]
     public void Readme_OptionsTables_NameEachOption() =>
@@ -162,23 +170,68 @@ public sealed class ReadmeUnitTests
         var ct = TestContext.Current.CancellationToken;
         var services = TestHost.CreateServices();
         services.AddMsgHatch()
-            .AddTestChannel()
+            .AddNoticeChannel()
             .UseInMemoryStores()
-            .AddMessage("TestEvent", 2, TestJsonContext.Default.TestEvent, static m => m
-                .WithRouter<TwoRouteTestRouter>()
-                .AsChannel<TestEnvelope, TestEnvelopeComposer>(TestChannel.Id, "TestEnvelope", 1, TestJsonContext.Default.TestEnvelope));
+            .AddMessage("OrderPlaced", 1, AppJsonContext.Default.OrderPlaced, static m => m
+                .WithRouter<OrderPlacedRouter>()
+                .AsChannel<OrderNotice, OrderNoticeComposer>(NoticeChannel.Id, "OrderNotice", 1, AppJsonContext.Default.OrderNotice));
         await using var provider = services.Build();
         await using var scope = provider.CreateAsyncScope();
         var notifications = scope.ServiceProvider.GetRequiredService<INotificationService>();
 
         // Act
         #region readme:accept
-        var accepted = await notifications.AcceptAsync(new TestEvent("order 1001"), new MessageContext(eventId), ct);
+        var accepted = await notifications.AcceptAsync(new OrderPlaced("1001", "u1"), new MessageContext(eventId), ct);
         #endregion
 
         // Assert
-        var stored = Assert.IsType<ReceivedMessage<TestEvent>>(Assert.Single(provider.GetRequiredService<InMemoryInboxStore>().GetMessages()));
+        var stored = Assert.IsType<ReceivedMessage<OrderPlaced>>(Assert.Single(provider.GetRequiredService<InMemoryInboxStore>().GetMessages()));
         Assert.Equal((eventId, eventId), (accepted.Value, stored.Delivery.Id));
+    }
+
+    [Fact]
+    public async Task MsgHatchWorker_FirstMessageOfTheReadme_SendsTheNoticeOfAnAcceptedEventThroughTheTransport()
+    {
+        // Arrange
+        var eventId = new Guid("0b6c1f2a-7d3e-4a5b-8c9d-2e1f0a3b4c5d");
+        var ct = TestContext.Current.CancellationToken;
+        var sent = Channel.CreateUnbounded<OutgoingMessage>();
+        var transport = TestTransports.For(NoticeChannel.Id);
+        transport.SendAsync(default!, default, ct).ReturnsForAnyArgs(call =>
+        {
+            sent.Writer.TryWrite(call.ArgAt<OutgoingMessage>(0));
+            return ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt("provider-1"));
+        });
+        var services = TestHost.CreateServices();
+        #region readme:first-message
+        services.AddMsgHatch()
+            .UseInMemoryStores()
+            .AddMessage("OrderPlaced", 1, AppJsonContext.Default.OrderPlaced, static m => m
+                .WithRouter<OrderPlacedRouter>()
+                .AsChannel<OrderNotice, OrderNoticeComposer>(new ChannelId("Notices"), "OrderNotice", 1, AppJsonContext.Default.OrderNotice));
+        services.AddHostedService<MsgHatchWorker>();
+        #endregion
+        services.AddMsgHatch().AddNoticeChannel().UseTransport(_ => transport);
+        await using var provider = services.Build();
+        provider.GetRequiredService<IStartupValidator>().Validate();
+        var worker = (MsgHatchWorker)provider.GetRequiredService<IHostedService>();
+        await using var running = new RunningLoop(async stop =>
+        {
+            await worker.StartAsync(stop);
+            await worker.ExecuteTask!;
+        });
+        await using var scope = provider.CreateAsyncScope();
+        var notifications = scope.ServiceProvider.GetRequiredService<INotificationService>();
+
+        // Act
+        await notifications.AcceptAsync(new OrderPlaced("1001", "u1"), new MessageContext(eventId), ct);
+
+        // Assert
+        var message = await sent.Reader.ReadAsync(ct).AsTask().WaitAsync(TestHost.HangGuard, TimeProvider.System, ct);
+        Assert.Equal(
+            (new DeliveryTarget(DeliveryTargetKind.User, "u1"), (object)new OrderNotice("Order 1001 is placed.")),
+            (message.Target, message.Content));
+        _ = transport.Received(1).SendAsync(message, null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -201,3 +254,11 @@ public sealed class ReadmeUnitTests
                 provider.GetRequiredService<IOptionsMonitor<RetryOptions>>().Get("Inbox").MaxTryCount));
     }
 }
+
+#region readme:worker
+public sealed class MsgHatchWorker(IInboxProcessor inbox, IOutboxDispatcher outbox) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken) =>
+        await Task.WhenAll(inbox.RunAsync(stoppingToken).AsTask(), outbox.RunAsync(stoppingToken).AsTask());
+}
+#endregion

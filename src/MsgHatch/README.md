@@ -29,6 +29,36 @@ services.AddMsgHatch(o => o.DefaultLanguage = "hu")
 
 `AddMsgHatch` binds `MsgHatchOptions` from the root of the configuration sections of MsgHatch, by default the section `MsgHatch`, and validates all options at the start of the host. A value from code wins over the configuration, also when the host calls `AddMsgHatch` more than one time. The in-memory stores are not durable: a restart loses each message in the inbox or the outbox, so use them only for tests and demos.
 
+A first delivered message needs a message type with a router and a channel, and a worker that runs the dispatch loops. This setup registers the domain event `OrderPlaced` of the host as a message type, and adds the worker:
+
+[//]: # (snippet: first-message)
+```csharp
+services.AddMsgHatch()
+    .UseInMemoryStores()
+    .AddMessage("OrderPlaced", 1, AppJsonContext.Default.OrderPlaced, static m => m
+        .WithRouter<OrderPlacedRouter>()
+        .AsChannel<OrderNotice, OrderNoticeComposer>(new ChannelId("Notices"), "OrderNotice", 1, AppJsonContext.Default.OrderNotice));
+services.AddHostedService<MsgHatchWorker>();
+```
+
+- `OrderPlacedRouter` is the `IMessageRouter<OrderPlaced>` of the message type. It gives one route: the user of the order on the channel `Notices`.
+- `OrderNoticeComposer` is the `IEnvelopeComposer<OrderPlaced, OrderNotice>` of the channel. It composes one `OrderNotice` for each route.
+- `AppJsonContext` is the source-generated JSON context of the host, with the types `OrderPlaced` and `OrderNotice`.
+- The host registers the channel `Notices` with `AddChannelType`, and the `ITransport` of the channel with `UseTransport`. A channel package does these steps in its setup method, and gives a short form of `AsChannel`, for example `AsEmail(name)` of `MsgHatch.Channels.Email`.
+
+The core registers no hosted service. The worker of the host runs the inbox loop and the outbox loops until the stop of the host:
+
+[//]: # (snippet: worker)
+```csharp
+public sealed class MsgHatchWorker(IInboxProcessor inbox, IOutboxDispatcher outbox) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken) =>
+        await Task.WhenAll(inbox.RunAsync(stoppingToken).AsTask(), outbox.RunAsync(stoppingToken).AsTask());
+}
+```
+
+Then `AcceptAsync` of `INotificationService` stores an event in the inbox, as the section Send an event shows. The inbox loop routes the event, and stores one outgoing message for each route in the outbox. The outbox loop of the channel then sends each message through the transport. A host with only one role starts only the loop of its role, as the [worker of the example app](https://github.com/biliktamas79/MsgHatch/blob/main/examples/ExampleApp/MsgHatchWorker.cs) does.
+
 A host that keeps the settings of its parts under its own sections gives another root with `configSectionPath`. Each section of MsgHatch is then under this root, also the sections of the other MsgHatch packages, for example `App:Messaging:Retry:Inbox` and `App:Messaging:Resend`:
 
 [//]: # (snippet: root)
@@ -73,7 +103,7 @@ A host resolves `INotificationService` in its own DI scope, for example the scop
 
 [//]: # (snippet: accept)
 ```csharp
-var accepted = await notifications.AcceptAsync(new TestEvent("order 1001"), new MessageContext(eventId), ct);
+var accepted = await notifications.AcceptAsync(new OrderPlaced("1001", "u1"), new MessageContext(eventId), ct);
 ```
 
 The service has three methods:

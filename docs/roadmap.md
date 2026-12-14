@@ -1129,6 +1129,12 @@ Commits:
 
 Done when: the build has no errors and no warnings, all tests pass, and the SES integration tests pass with an SES account in `appsettings.Local.json`.
 
+Checked facts (2026-11-14) of the run:
+
+| Fact | Source |
+|---|---|
+| The 4 SES integration tests passed against a real SES account, so the client needed no fix and the phase has no fix commit. SES accepted a sender name in the encoded-word syntax of RFC 2047, and section 4.4 of the design records this check. | The run of `tests/MsgHatch.Email.AmazonSES.Tests.Integration`, and the commit `5f1515f0` |
+
 ### Phase 21: dispatch signal between processes
 
 Goal: a publisher in its own process wakes at once when another process of the same OS user on the same machine stores messages for its channel (D188). While a signal does not work, the fallback wait of a dispatch loop obeys a next try time that a worker gives (D103).

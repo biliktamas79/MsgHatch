@@ -31,6 +31,18 @@ internal static partial class ReadmeCheck
         Assert.Empty(FindSnippetFailures(File.ReadAllText(ReadmePath(TestProjectDirectory())), ReadRegions(projects), ReadSnippetFiles(projects)));
     }
 
+    /// <summary>
+    /// Asserts that each snippet of the root <c>README.md</c> of the repository equals its region in a test project of the
+    /// package. A region that the root README does not name is no failure.
+    /// </summary>
+    public static void AssertRootSnippets()
+    {
+        var readme = File.ReadAllText(Path.Combine(TestProjectDirectory(), "..", "..", "README.md"));
+        HashSet<string> names = [.. ReadBlocks(readme).Where(static block => block.Name is not null).Select(static block => block.Name!)];
+        var regions = new Dictionary<string, string>(ReadRegions(TestProjectsOfThePackage()).Where(region => names.Contains(region.Key)), StringComparer.Ordinal);
+        Assert.Empty(FindSnippetFailures(readme, regions, new Dictionary<string, SnippetFile>(StringComparer.Ordinal)));
+    }
+
     /// <summary>Asserts that the README has one options table for each given type, and each table names each option.</summary>
     public static void AssertOptionsTables(params Type[] optionsTypes) =>
         Assert.Empty(FindOptionsFailures(File.ReadAllText(ReadmePath(TestProjectDirectory())), optionsTypes));
