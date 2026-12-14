@@ -8701,16 +8701,16 @@ Checked facts of the implementation (2026-12-13 and 2026-12-14), on Windows 11 b
 
 Open points of phase 82 (2026-12-14), with no change of the code:
 - D570 to D588 are Recommended, and the owner reads them later.
-- Nit 2 of the final review: `TransportLoggingWrapper` and the logging wrappers of the stores of a host do not forward `Dispose` or `DisposeAsync`. So with logging on, the provider does not dispose a host transport or store that has a dispose. A later phase decides it, because it changes the order of a stop.
+- Nit 2 of the final review: `TransportLoggingWrapper` and the logging wrappers of the stores of a host do not forward `Dispose` or `DisposeAsync`. So with logging on, the provider does not dispose a host transport or store that has a dispose. Phase 83 decides it, because it changes the order of a stop (item 83.11 of the fix plan).
 - The nit of review round 1 about the exact ratio of the allocation test stays.
 - UI-1 has no automated guard (bUnit cannot tell the 2 bindings apart). The owner checks the editor in a browser (answer 44).
 - The size texts of D585 come from a read of the source of ASP.NET Core, not from a browser run.
-- `TrafficMonitor` calls the resolver through an async lambda of `Boundary.RunAsync`, which allocates a closure for each tenant and second. The overload of `Boundary.RunAsync` with a state could avoid it.
-- The close of an expired SMTP connection runs in the background, and the pool does not track it.
-- The error text of the email composer and of `TemplateManager` says "must be the name of a known culture" also for a known culture in another spelling, for example `hu-hu` (a note of the delta review on Fable).
-- The row of the placeholder engine with no cache hit varies from 751 B to 857 B in the job of its class, and its time grew from 1.52 µs (phase 34) to 14.2 µs. The cause is not found.
+- `TrafficMonitor` calls the resolver through an async lambda of `Boundary.RunAsync`, which allocates a closure for each tenant and second. The overload of `Boundary.RunAsync` with a state could avoid it. Phase 83 fixes it (item 83.8 of the fix plan).
+- The close of an expired SMTP connection runs in the background, and the pool does not track it. Phase 83 fixes it (item 83.10 of the fix plan).
+- The error text of the email composer and of `TemplateManager` says "must be the name of a known culture" also for a known culture in another spelling, for example `hu-hu` (a note of the delta review on Fable). Phase 83 fixes it (item 83.9 of the fix plan).
+- The row of the placeholder engine with no cache hit varies from 751 B to 857 B in the job of its class, and its time grew from 1.52 µs (phase 34) to 14.2 µs. The cause is not found. Phase 83 looks for it (item 83.12 of the fix plan).
 - `RunAsync` still does not hold its target of 190 B (234 B in the default job), so the decision on the target stays open.
-- The figures of the traffic history in the README of `MsgHatch` (53 B and 453 B, from phase 59) were not measured again.
+- The figures of the traffic history in the README of `MsgHatch` (53 B and 453 B, from phase 59) were not measured again. Phase 83 measures them (item 83.13 of the fix plan).
 - The list "Not in this phase" stays: the step of the workflow of the gate (phase 83), the Warning 1010 of the PostgreSQL and MongoDB signals for each notify during an outage, the highlight in the JavaScript module, the `MessageRejectedException` of SES, and the other items of that list.
 - `MsgHatch.Inbound.MassTransit.Tests.Integration` and `MsgHatch.Channels.Broker.AmazonSns.Tests.Integration` skipped all their tests, because they have no settings.
 
