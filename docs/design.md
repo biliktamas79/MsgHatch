@@ -1252,7 +1252,7 @@ Pipeline results (`MsgHatch.Domain.Pipeline` and `MsgHatch.Domain.Dispatch`):
 
 ```csharp
 public sealed record NotificationResult(
-    int Stored, int Failed, IReadOnlyList<Failure> FailureTypes, int Skipped = 0);
+    int Stored, int Failed, IReadOnlyList<Failure> Failures, int Skipped = 0);
 
 public readonly record struct DispatchSummary(int Claimed, int Succeeded, int Retried, int Failed);
 
@@ -1260,7 +1260,7 @@ public readonly record struct RouteResult(MessageRoute Route, OutgoingMessage? M
 
 public sealed record ClaimResult<T>(IReadOnlyList<T> Messages, DateTime? NextDueAtUtc, ChannelDown? Down = null);
 
-public enum ChannelDownReason { FailureTypes, Operator }
+public enum ChannelDownReason { Errors, Operator }
 
 public sealed record ChannelDown
 {
@@ -1286,7 +1286,7 @@ public enum MsgHatchRoles { None = 0, Consumer = 1, Publisher = 2 }
 `DispatchTopic.Inbox` has the name `inbox`, and `ForChannel` gives the name `outbox:{Channel}`, for example `outbox:Email` (D102). `MsgHatchRoles` is in `MsgHatch.Domain.DependencyInjection` (D105).
 
 `ChannelDown` is the down state of one channel in the outbox dispatch store, for all publisher instances of the channel (D106):
-- `Reason` is `FailureTypes` when a dispatch loop found transient errors in a row, and `Operator` when a person paused the channel.
+- `Reason` is `Errors` when a dispatch loop found transient errors in a row, and `Operator` when a person paused the channel.
 - `SinceUtc` is the start of the down state. `NextCheckAtUtc` is the time of the next health check, only for the reason `Errors`.
 - `ErrorCode` and `ErrorName` belong to the last transient error, only for the reason `Errors`. `Note` is the text of the person, at most 500 characters, only for the reason `Operator`.
 - A channel with no down state is up. `ClaimResult.Down` is the down state of the claimed channel, or null.
@@ -1607,7 +1607,7 @@ SQLite store rules:
 - `RETURNING` gives each row as one `json_object` document, which `MsgHatchJson` reads (D143). SQLite gives the rows of `RETURNING` in an arbitrary order, and `RETURNING` has no `ORDER BY`. So the store returns the documents in the order of the first statement. The document puts a column with invalid JSON in as a JSON string, so one edited row cannot fail the whole claim.
 - A claimed row that the code cannot read stays out of the result. A transient error, for example a newer version, keeps the row pending with the end of the lease as its next try time, so a newer instance reads it after the lease (section 4.13). A permanent error, for example invalid JSON, sets its status to `Failed`, ends its lease, and writes `{ErrorName}: {message}` into `LastError`.
 - When the first statement reads fewer than `maxCount` rows, a third statement in the same transaction reads `MIN(NextTryAtUtc)` of the pending rows as `NextDueAtUtc`. When it reads `maxCount` rows, `NextDueAtUtc` is now, because more rows can be due.
-- `SetChannelDownAsync` and `SetChannelUpAsync` read the latest row of the channel, and add the next row of `ChannelState.AfterDown` or `AfterUp` with `INSERT OR IGNORE`. A changed row count of 0 means that another caller added the version first, so the store reads the latest row again (D277). `TryStartChannelCheckAsync` uses `UPDATE ... SET NextCheckAtUtc = @next WHERE Channel = @channel AND Kind = 'Down' AND Reason = 'FailureTypes' AND NextCheckAtUtc <= @now` on the latest version, and a changed row count of 1 means that this caller runs the check.
+- `SetChannelDownAsync` and `SetChannelUpAsync` read the latest row of the channel, and add the next row of `ChannelState.AfterDown` or `AfterUp` with `INSERT OR IGNORE`. A changed row count of 0 means that another caller added the version first, so the store reads the latest row again (D277). `TryStartChannelCheckAsync` uses `UPDATE ... SET NextCheckAtUtc = @next WHERE Channel = @channel AND Kind = 'Down' AND Reason = 'Errors' AND NextCheckAtUtc <= @now` on the latest version, and a changed row count of 1 means that this caller runs the check.
 - `RecordTryAsync` is one statement: `UPDATE MsgHatchOutbox SET Tries = json_insert(Tries, '$[#]', json_object('tryNumber', @tryNumber, ...)), TryCount = @tryNumber, ... WHERE Id = @id AND TryCount = @tryNumber - 1`. A changed row count of 0 means that the try is already recorded (D27), or that the message is not stored. Only then a second statement reads whether the id is stored, and an id that is not stored gives `FailureTypes.NotFound`.
 - The tables have no `NOT NULL` constraint, because `INSERT OR IGNORE` also skips a row that breaks a `NOT NULL` constraint, with no error. The one exception is `ClaimCount`, because the upgrade step needs its default for the rows of a file of the version 1.
 - A SQLite failure, for example a busy database after the command timeout, gives `FailureTypes.Unavailable`. A down row with an invalid value gives `FailureTypes.SerializationFailed`.
@@ -2473,7 +2473,7 @@ A dispatch loop has three parts, and an outbox loop has a fourth part, the down 
    - A `TransientError` try adds 1 to the count. A `Succeeded` or `PermanentError` try sets the count to 0, because the provider answered. An `Expired` or `Suppressed` try and a `TransientError` try with `FailureTypes.UnsupportedVersion` send nothing, so they do not change the count. The `TransientError` try of a transport or an upgrade function that throws does not change the count either, because a throw is a fault of the code, not an outage (D137). A cancelled send records no try and does not change it.
    - When the count reaches `ErrorThreshold` of the `ChannelDownOptions` of the channel, the loop calls `SetChannelDownAsync` with the reason `Errors`, the error of the last try, and a next check time of `CheckInterval` later. The loop whose call wrote the state logs it at the Error level, with the channel and the error code. The other loops change nothing, because the first loop wins.
    - A claim of a down channel claims nothing, and returns the down state. A worker does not send a message that it claimed before the channel went down, and records no try for it. It releases the message with one call of `ReleaseAsync` of the store for that message, with the record token of D383, no notify, and no log event (D516). So the claim does not count for the claim limit, and the message is due at once when the channel comes up again. After a failed release, the lease of the message ends by itself.
-   - While the reason is `FailureTypes`, the loop waits until `NextCheckAtUtc`, and then calls `TryStartChannelCheckAsync` with a next check time of `CheckInterval` later. Only the loop that gets true calls `CheckHealthAsync` of its transport, so one publisher instance at a time checks the channel.
+   - While the reason is `Errors`, the loop waits until `NextCheckAtUtc`, and then calls `TryStartChannelCheckAsync` with a next check time of `CheckInterval` later. Only the loop that gets true calls `CheckHealthAsync` of its transport, so one publisher instance at a time checks the channel.
    - A check with no error calls `SetChannelUpAsync` with the reason `Errors`. The loop logs the end at the Information level, with the down time. A check with an error changes nothing more. The next check comes at the moved `NextCheckAtUtc`.
    - While the reason is `Operator`, no loop checks the channel. Only a person ends this state, through `IDeliveryCommands.ResumeChannelAsync` (section 4.19). A resume also notifies the topic of the channel, so that a waiting loop claims again at once.
    - When a loop finds its channel up again after a down state, its count starts at `ErrorThreshold` minus 1, so the first transient error marks the channel down again.
