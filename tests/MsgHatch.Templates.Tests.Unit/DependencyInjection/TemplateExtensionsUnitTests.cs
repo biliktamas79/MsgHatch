@@ -17,6 +17,34 @@ public sealed class TemplateExtensionsUnitTests(TemplateFolder folder) : IClassF
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    public static TheoryData<string, bool, bool, int> HostStoreDisposeRows => new()
+    {
+        { "UseTemplateStore", true, false, 1 },
+        { "UseTemplateStore", false, false, 1 },
+        { "UseTenantTemplateStore", true, true, 1 },
+        { "UseTenantTemplateStore", false, true, 1 },
+    };
+
+    [Theory]
+    [MemberData(nameof(HostStoreDisposeRows))]
+    public async Task UseTemplateStore_StoreOfTheHostWithLoggingOn_GetsTheDisposesOfLoggingOff_D597(
+        string row, bool enableLogging, bool storeOfEachTenant, int expectedDisposes)
+    {
+        // Arrange
+        var store = (ITemplateStore)Substitute.For([typeof(ITemplateStore), typeof(IDisposable)], []);
+        var services = TestHost.CreateServices();
+        var builder = services.AddMsgHatch(o => o.EnableLogging = enableLogging);
+        _ = storeOfEachTenant ? builder.UseTenantTemplateStore((_, _) => store) : builder.UseTemplateStore(_ => store);
+        var provider = services.Build();
+        _ = storeOfEachTenant ? provider.GetRequiredKeyedService<ITemplateStore>(TenantKey.None) : provider.GetRequiredService<ITemplateStore>();
+
+        // Act
+        await provider.DisposeAsync();
+
+        // Assert
+        Assert.Equal((row, enableLogging, expectedDisposes), (row, enableLogging, DisposesOf(store)));
+    }
+
     [Theory]
     [InlineData("..", "%2E%2E")] // a tenant id that names the folder above the root
     [InlineData("/var/www/site", "%2^fvar%2^fwww%2^fsite")] // a tenant id that is a rooted path
@@ -108,4 +136,7 @@ public sealed class TemplateExtensionsUnitTests(TemplateFolder folder) : IClassF
         // Assert
         Assert.Equal(rootPath, options.RootPath);
     }
+
+    private static int DisposesOf(object host) =>
+        host.ReceivedCalls().Count(static call => call.GetMethodInfo().Name == nameof(IDisposable.Dispose));
 }

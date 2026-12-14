@@ -22,7 +22,7 @@ internal sealed class SubscriptionStoreCachingWrapper(
     TimeSpan expiration,
     TenantKey key,
     ILogger<SubscriptionStoreCachingWrapper> logger)
-    : ISubscriptionStore, IUncachedSubscriptionReads
+    : DisposeForwarding(inner), ISubscriptionStore, IUncachedSubscriptionReads
 {
     private const int _generationCount = 256;
 

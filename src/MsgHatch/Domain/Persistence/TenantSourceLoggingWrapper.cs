@@ -11,7 +11,7 @@ namespace MsgHatch.Domain.Persistence;
 /// the default of the interface.
 /// </summary>
 internal sealed class TenantSourceLoggingWrapper(
-    ITenantSource inner, ILogger<TenantSourceLoggingWrapper> logger, TimeProvider time) : ITenantSource
+    ITenantSource inner, ILogger<TenantSourceLoggingWrapper> logger, TimeProvider time) : DisposeForwarding(inner), ITenantSource
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<FailureOr<IReadOnlyList<TenantId>>> GetTenantsAsync(CancellationToken ct)

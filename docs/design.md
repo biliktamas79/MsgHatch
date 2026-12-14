@@ -2868,7 +2868,7 @@ What a logging wrapper logs:
 Wiring (D35 and D40):
 - The registration methods register each implementation and its wrappers. No decorator package is necessary.
 - `MsgHatchOptions.EnableLogging` adds or removes all logging wrappers.
-- `EmailClientLoggingWrapper` and `BrokerClientLoggingWrapper` implement `IDisposable` and `IAsyncDisposable`, and forward the dispose to their client, so the container disposes the client of a host one time with logging on and with logging off (D580).
+- Each wrapper between the container and an object of a host derives from the internal class `DisposeForwarding` of `src/Shared/DisposeForwarding.cs`, and forwards `Dispose` and `DisposeAsync` to the object that it wraps: the logging wrappers, the caching wrappers, the traffic wrappers, and the tellers of `UseStorageForEachTenant`. So the container disposes an object of a host as often, and at the same place in the order of the stop, as with logging, caching, and traffic monitoring off (D580, D597). The 5 logging wrappers of the services of a message scope, of the notification service, the router, the payload loader, the template engine, and the recipient directory, forward no dispose, so the scope of each received message keeps no list of disposables for them.
 - The order from outside to inside is: the logging wrapper, the caching wrapper, the implementation.
 
 Subscription cache (D38 and D39). `SubscriptionStoreCachingWrapper` is opt-in. One setup call of a cache package adds it, for example `UseFusionSubscriptionCache`:

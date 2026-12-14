@@ -15,7 +15,7 @@ namespace MsgHatch.Domain.Management;
 /// the error, and never a display name or a description.
 /// </summary>
 internal sealed class RegistryCommandsLoggingWrapper(
-    IRegistryCommands inner, TenantKey key, ILogger<RegistryCommandsLoggingWrapper> logger, TimeProvider time) : IRegistryCommands
+    IRegistryCommands inner, TenantKey key, ILogger<RegistryCommandsLoggingWrapper> logger, TimeProvider time) : DisposeForwarding(inner), IRegistryCommands
 {
     public static IRegistryCommands Wrap(IServiceProvider tenantServices, TenantKey key, IRegistryCommands inner) =>
         new RegistryCommandsLoggingWrapper(

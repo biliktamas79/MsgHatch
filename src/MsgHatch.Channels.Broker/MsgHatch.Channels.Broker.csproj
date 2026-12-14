@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\ReadOnlyDictionaryComparer.cs" Link="Shared\ReadOnlyDictionaryComparer.cs" />
+    <Compile Include="..\Shared\DisposeForwarding.cs" Link="Shared\DisposeForwarding.cs" />
   </ItemGroup>
 
 </Project>

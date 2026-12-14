@@ -11,7 +11,7 @@ namespace MsgHatch.Templates.Management;
 /// </summary>
 internal sealed class TemplateCommandsLoggingWrapper(
     ITemplateCommands inner, TenantKey key, ILogger<TemplateCommandsLoggingWrapper> logger, TimeProvider time)
-    : ITemplateCommands
+    : DisposeForwarding(inner), ITemplateCommands
 {
     private string? Tenant => key.Tenant?.Value;
 

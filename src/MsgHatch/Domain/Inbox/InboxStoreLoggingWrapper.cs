@@ -12,7 +12,7 @@ namespace MsgHatch.Domain.Inbox;
 /// of a call (D37), and never the event.
 /// </summary>
 internal sealed class InboxStoreLoggingWrapper(
-    IInboxStore inner, TenantKey key, ILogger<InboxStoreLoggingWrapper> logger, TimeProvider time) : IInboxStore
+    IInboxStore inner, TenantKey key, ILogger<InboxStoreLoggingWrapper> logger, TimeProvider time) : DisposeForwarding(inner), IInboxStore
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<Failure?> AddAsync(ReceivedMessage message, CancellationToken ct)

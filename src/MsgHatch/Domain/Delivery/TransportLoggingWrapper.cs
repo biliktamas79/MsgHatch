@@ -11,7 +11,7 @@ namespace MsgHatch.Domain.Delivery;
 /// the redirect address.
 /// </summary>
 internal sealed class TransportLoggingWrapper(ITransport inner, ILogger<TransportLoggingWrapper> logger, TimeProvider time)
-    : ITransport
+    : DisposeForwarding(inner), ITransport
 {
     public ChannelId Channel => inner.Channel;
 

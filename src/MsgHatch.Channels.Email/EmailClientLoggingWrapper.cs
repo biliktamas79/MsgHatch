@@ -10,7 +10,7 @@ namespace MsgHatch.Channels.Email;
 /// subject, or a body of the email.
 /// </summary>
 internal sealed class EmailClientLoggingWrapper(IEmailClient inner, ILogger<EmailClientLoggingWrapper> logger, TimeProvider time)
-    : IEmailClient, IDisposable, IAsyncDisposable
+    : DisposeForwarding(inner), IEmailClient
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
@@ -55,35 +55,5 @@ internal sealed class EmailClientLoggingWrapper(IEmailClient inner, ILogger<Emai
             var level = FailureLogLevels.For(error);
             logger.CheckHealthFailed(level, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
         }
-    }
-
-    /// <summary>Disposes the client when it has <see cref="IDisposable"/>, so the container disposes a client of a host one time (D580).</summary>
-    public void Dispose()
-    {
-        switch (inner)
-        {
-            case IDisposable disposable:
-                disposable.Dispose();
-                break;
-            case IAsyncDisposable:
-                throw new InvalidOperationException(
-                    $"The email client type {inner.GetType().Name} implements only IAsyncDisposable, so the service provider must be disposed with DisposeAsync.");
-        }
-    }
-
-    /// <summary>Disposes the client with <see cref="IAsyncDisposable"/>, or else with <see cref="IDisposable"/> (D580).</summary>
-    /// <returns>A task that completes when the client is disposed.</returns>
-    public ValueTask DisposeAsync()
-    {
-        switch (inner)
-        {
-            case IAsyncDisposable asyncDisposable:
-                return asyncDisposable.DisposeAsync();
-            case IDisposable disposable:
-                disposable.Dispose();
-                break;
-        }
-
-        return ValueTask.CompletedTask;
     }
 }

@@ -10,7 +10,7 @@ namespace MsgHatch.Domain.Routing;
 /// and never its display name or its description.
 /// </summary>
 internal sealed class RegistrySettingsStoreLoggingWrapper(
-    IRegistrySettingsStore inner, ILogger<RegistrySettingsStoreLoggingWrapper> logger, TimeProvider time) : IRegistrySettingsStore
+    IRegistrySettingsStore inner, ILogger<RegistrySettingsStoreLoggingWrapper> logger, TimeProvider time) : DisposeForwarding(inner), IRegistrySettingsStore
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<FailureOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct)

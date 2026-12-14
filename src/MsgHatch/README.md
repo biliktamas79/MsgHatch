@@ -325,6 +325,8 @@ A host or a package replaces a part of MsgHatch through one interface and its se
 
 Each store and each transport returns a `Failure` for a failure, and does not throw. A second selection of a store or of the dispatch signal gives a setup error at the start of the host.
 
+The container disposes an object of the host that a factory of these setup methods returns as it does with no wrapper: the logging, caching, and traffic wrappers forward `Dispose` and `DisposeAsync` to it, with logging on and with logging off. A sync dispose of the provider throws `InvalidOperationException` for an object with only `IAsyncDisposable`. The router, the payload loader, and the template engine are services of the scope of each received message, and their logging wrappers forward no dispose. So such an object of the host takes its disposable parts from the scope, for example a `DbContext` that the host registers.
+
 ## Options
 
 [//]: # (options: MsgHatchOptions)

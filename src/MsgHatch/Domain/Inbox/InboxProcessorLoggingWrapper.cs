@@ -10,7 +10,7 @@ namespace MsgHatch.Domain.Inbox;
 /// Information level. The wrappers of the store and the routers log each claim and each event.
 /// </summary>
 internal sealed class InboxProcessorLoggingWrapper(
-    IInboxProcessor inner, ILogger<InboxProcessorLoggingWrapper> logger, TimeProvider time) : IInboxProcessor
+    IInboxProcessor inner, ILogger<InboxProcessorLoggingWrapper> logger, TimeProvider time) : DisposeForwarding(inner), IInboxProcessor
 {
     public async ValueTask RunAsync(CancellationToken ct)
     {

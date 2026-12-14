@@ -11,7 +11,7 @@ namespace MsgHatch.Templates;
 /// </summary>
 internal sealed class TemplateStoreLoggingWrapper(
     ITemplateStore inner, TenantKey key, ILogger<TemplateStoreLoggingWrapper> logger, TimeProvider time)
-    : ITemplateStore
+    : DisposeForwarding(inner), ITemplateStore
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<FailureOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct)

@@ -84,7 +84,7 @@ internal sealed class TenantInboxDispatchStore : IInboxDispatchStore, IInboxHous
 
     private static IStoreHealthCheck HealthOf(IInboxDispatchStore store) => (IStoreHealthCheck)store;
 
-    private sealed class NewMessagesTeller(IInboxStore inner, TenantKey key, TenantDispatch<IInboxDispatchStore> dispatch) : IInboxStore
+    private sealed class NewMessagesTeller(IInboxStore inner, TenantKey key, TenantDispatch<IInboxDispatchStore> dispatch) : DisposeForwarding(inner), IInboxStore
     {
         [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
         public async ValueTask<Failure?> AddAsync(ReceivedMessage message, CancellationToken ct)

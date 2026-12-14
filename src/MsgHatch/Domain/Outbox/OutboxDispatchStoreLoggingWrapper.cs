@@ -12,7 +12,7 @@ namespace MsgHatch.Domain.Outbox;
 /// <summary>The logging wrapper of the outbox dispatch store (section 4.15). It never logs the note of a person.</summary>
 internal sealed class OutboxDispatchStoreLoggingWrapper(
     IOutboxDispatchStore inner, ILogger<OutboxDispatchStoreLoggingWrapper> logger, TimeProvider time)
-    : IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck
+    : DisposeForwarding(inner), IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck
 {
     private IOutboxHousekeepingStore Housekeeping => (IOutboxHousekeepingStore)inner;
 

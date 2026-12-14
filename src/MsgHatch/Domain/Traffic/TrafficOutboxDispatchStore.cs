@@ -15,7 +15,7 @@ namespace MsgHatch.Domain.Traffic;
 /// loop records them with no call of the transport.
 /// </summary>
 internal sealed class TrafficOutboxDispatchStore(IOutboxDispatchStore inner, TrafficCounter counter)
-    : IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck
+    : DisposeForwarding(inner), IOutboxDispatchStore, IOutboxHousekeepingStore, IChannelStateStore, IStoreHealthCheck
 {
     private IOutboxHousekeepingStore Housekeeping => (IOutboxHousekeepingStore)inner;
 

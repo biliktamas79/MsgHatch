@@ -13,7 +13,7 @@ namespace MsgHatch.Domain.Management;
 /// the count or the error, and the duration, and never a display name or a description.
 /// </summary>
 internal sealed class RegistryQueriesLoggingWrapper(
-    IRegistryQueries inner, TenantKey key, ILogger<RegistryQueriesLoggingWrapper> logger, TimeProvider time) : IRegistryQueries
+    IRegistryQueries inner, TenantKey key, ILogger<RegistryQueriesLoggingWrapper> logger, TimeProvider time) : DisposeForwarding(inner), IRegistryQueries
 {
     private string? Tenant => key.Tenant?.Value;
 

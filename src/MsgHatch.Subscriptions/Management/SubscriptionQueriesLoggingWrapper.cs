@@ -12,7 +12,7 @@ namespace MsgHatch.Subscriptions.Management;
 /// </summary>
 internal sealed class SubscriptionQueriesLoggingWrapper(
     ISubscriptionQueries inner, TenantKey key, ILogger<SubscriptionQueriesLoggingWrapper> logger, TimeProvider time)
-    : ISubscriptionQueries
+    : DisposeForwarding(inner), ISubscriptionQueries
 {
     private string? Tenant => key.Tenant?.Value;
 

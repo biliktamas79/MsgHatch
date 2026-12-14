@@ -10,7 +10,7 @@ namespace MsgHatch.Domain.Routing;
 /// name of the entry and its revision (section 4.20), and never a display name or a description.
 /// </summary>
 internal sealed class RegistryWriterLoggingWrapper(
-    IRegistryWriter inner, ILogger<RegistryWriterLoggingWrapper> logger, TimeProvider time) : IRegistryWriter
+    IRegistryWriter inner, ILogger<RegistryWriterLoggingWrapper> logger, TimeProvider time) : DisposeForwarding(inner), IRegistryWriter
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<FailureOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct)

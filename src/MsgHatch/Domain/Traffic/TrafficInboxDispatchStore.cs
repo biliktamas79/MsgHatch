@@ -12,7 +12,7 @@ namespace MsgHatch.Domain.Traffic;
 /// no change. A completed message and a failed try count after the inner store returns no error.
 /// </summary>
 internal sealed class TrafficInboxDispatchStore(IInboxDispatchStore inner, TrafficCounter counter)
-    : IInboxDispatchStore, IInboxHousekeepingStore, IStoreHealthCheck
+    : DisposeForwarding(inner), IInboxDispatchStore, IInboxHousekeepingStore, IStoreHealthCheck
 {
     private IInboxHousekeepingStore Housekeeping => (IInboxHousekeepingStore)inner;
 

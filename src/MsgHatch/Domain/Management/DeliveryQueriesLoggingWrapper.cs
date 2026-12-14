@@ -13,7 +13,7 @@ namespace MsgHatch.Domain.Management;
 /// an event, an envelope, an address, or the JSON text of a content or a trace.
 /// </summary>
 internal sealed class DeliveryQueriesLoggingWrapper(
-    IDeliveryQueries inner, TenantKey key, ILogger<DeliveryQueriesLoggingWrapper> logger, TimeProvider time) : IDeliveryQueries
+    IDeliveryQueries inner, TenantKey key, ILogger<DeliveryQueriesLoggingWrapper> logger, TimeProvider time) : DisposeForwarding(inner), IDeliveryQueries
 {
     public static IDeliveryQueries Wrap(IServiceProvider tenantServices, TenantKey key, IDeliveryQueries inner) =>
         new DeliveryQueriesLoggingWrapper(

@@ -12,7 +12,7 @@ namespace MsgHatch.Domain.Outbox;
 /// ids of a call (D37).
 /// </summary>
 internal sealed class OutboxStoreLoggingWrapper(
-    IOutboxStore inner, TenantKey key, ILogger<OutboxStoreLoggingWrapper> logger, TimeProvider time) : IOutboxStore
+    IOutboxStore inner, TenantKey key, ILogger<OutboxStoreLoggingWrapper> logger, TimeProvider time) : DisposeForwarding(inner), IOutboxStore
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<Failure?> AddAsync(IReadOnlyList<OutgoingMessage> messages, CancellationToken ct)

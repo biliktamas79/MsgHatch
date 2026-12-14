@@ -11,7 +11,7 @@ namespace MsgHatch.Domain.Caching;
 /// loads the new tenant. A save and a delete go to the store and then remove the list, also after an error, because a
 /// <see cref="FailureTypes.Conflict"/> shows that the cached list is old.
 /// </summary>
-internal sealed class TenantRegistryStoreCachingWrapper(ITenantRegistryStore inner, TenantCache cache) : ITenantRegistryStore
+internal sealed class TenantRegistryStoreCachingWrapper(ITenantRegistryStore inner, TenantCache cache) : DisposeForwarding(inner), ITenantRegistryStore
 {
     public async ValueTask<FailureOr<IReadOnlyList<TenantEntry>>> GetTenantsAsync(CancellationToken ct)
     {

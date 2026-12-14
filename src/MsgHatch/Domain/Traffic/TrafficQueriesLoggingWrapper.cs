@@ -12,7 +12,7 @@ namespace MsgHatch.Domain.Traffic;
 /// and the end of each watch at the Debug level, and each error item. It never logs a second.
 /// </summary>
 internal sealed class TrafficQueriesLoggingWrapper(
-    ITrafficQueries inner, TenantKey key, ILogger<TrafficQueriesLoggingWrapper> logger, TimeProvider time) : ITrafficQueries
+    ITrafficQueries inner, TenantKey key, ILogger<TrafficQueriesLoggingWrapper> logger, TimeProvider time) : DisposeForwarding(inner), ITrafficQueries
 {
     public static ITrafficQueries Wrap(IServiceProvider tenantServices, TenantKey key, ITrafficQueries inner) =>
         new TrafficQueriesLoggingWrapper(

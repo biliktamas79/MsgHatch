@@ -14,7 +14,7 @@ namespace MsgHatch.Domain.Management;
 /// name or a description.
 /// </summary>
 internal sealed class TenantCommandsLoggingWrapper(
-    ITenantCommands inner, TenantKey key, ILogger<TenantCommandsLoggingWrapper> logger, TimeProvider time) : ITenantCommands
+    ITenantCommands inner, TenantKey key, ILogger<TenantCommandsLoggingWrapper> logger, TimeProvider time) : DisposeForwarding(inner), ITenantCommands
 {
     private string? Tenant => key.Tenant?.Value;
 

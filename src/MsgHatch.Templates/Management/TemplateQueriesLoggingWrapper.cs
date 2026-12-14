@@ -12,7 +12,7 @@ namespace MsgHatch.Templates.Management;
 /// </summary>
 internal sealed class TemplateQueriesLoggingWrapper(
     ITemplateQueries inner, TenantKey key, ILogger<TemplateQueriesLoggingWrapper> logger, TimeProvider time)
-    : ITemplateQueries
+    : DisposeForwarding(inner), ITemplateQueries
 {
     private string? Tenant => key.Tenant?.Value;
 

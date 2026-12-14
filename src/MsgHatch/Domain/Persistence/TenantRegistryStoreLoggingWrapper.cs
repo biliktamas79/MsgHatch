@@ -10,7 +10,7 @@ namespace MsgHatch.Domain.Persistence;
 /// the revision of an entry, and never its display name or its description.
 /// </summary>
 internal sealed class TenantRegistryStoreLoggingWrapper(
-    ITenantRegistryStore inner, ILogger<TenantRegistryStoreLoggingWrapper> logger, TimeProvider time) : ITenantRegistryStore
+    ITenantRegistryStore inner, ILogger<TenantRegistryStoreLoggingWrapper> logger, TimeProvider time) : DisposeForwarding(inner), ITenantRegistryStore
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<FailureOr<IReadOnlyList<TenantEntry>>> GetTenantsAsync(CancellationToken ct)

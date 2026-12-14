@@ -13,7 +13,7 @@ namespace MsgHatch.Domain.Management;
 /// tenant of its key, the count or the tenant id, or the error, and the duration, and never a display name or a description.
 /// </summary>
 internal sealed class TenantQueriesLoggingWrapper(
-    ITenantQueries inner, TenantKey key, ILogger<TenantQueriesLoggingWrapper> logger, TimeProvider time) : ITenantQueries
+    ITenantQueries inner, TenantKey key, ILogger<TenantQueriesLoggingWrapper> logger, TimeProvider time) : DisposeForwarding(inner), ITenantQueries
 {
     private string? Tenant => key.Tenant?.Value;
 

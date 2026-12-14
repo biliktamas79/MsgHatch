@@ -10,7 +10,7 @@ namespace MsgHatch.Domain.Outbox;
 /// Information level. The wrappers of the store and the transports log each claim and each send.
 /// </summary>
 internal sealed class OutboxDispatcherLoggingWrapper(
-    IOutboxDispatcher inner, ILogger<OutboxDispatcherLoggingWrapper> logger, TimeProvider time) : IOutboxDispatcher
+    IOutboxDispatcher inner, ILogger<OutboxDispatcherLoggingWrapper> logger, TimeProvider time) : DisposeForwarding(inner), IOutboxDispatcher
 {
     public async ValueTask RunAsync(CancellationToken ct)
     {

@@ -38,7 +38,7 @@ Other stores:
 - `UseTenantTemplateStore<TStore>()` selects a template store for each tenant.
 - `UseTenantFileTemplates(rootPath)` selects a file store for each tenant, on the folder of the escaped tenant id under the root, for example `^north` for the tenant `North`. No tenant id leads out of the root, also `..` or `/var/www/site`. A name that Windows reads as a device, `con`, `prn`, `aux`, `nul`, `com0` to `com9`, or `lpt0` to `lpt9`, gets its first letter as the percent escape of the scheme: for example `%63on` for `con`, `%6^eul` for `nul`, and `%6^cpt1` for `lpt1` (D481, D493). The folder of a company gets the same escape.
 
-A store of the host implements `ITemplateStore`. When it also implements `ITemplateWriter`, the template commands can list, save, and delete its templates. A read-only store, for example the embedded store, needs no change. A save gives a new version, so the engines parse the new text.
+A store of the host implements `ITemplateStore`. When it also implements `ITemplateWriter`, the template commands can list, save, and delete its templates. The container disposes a store of the host with a dispose at the stop of the host, also through the logging wrapper. A read-only store, for example the embedded store, needs no change. A save gives a new version, so the engines parse the new text.
 
 ## Options
 

@@ -11,7 +11,7 @@ namespace MsgHatch.Subscriptions.Verification;
 /// </summary>
 internal sealed class RoutingVerifierLoggingWrapper(
     IRoutingVerifier inner, TenantKey key, ILogger<RoutingVerifierLoggingWrapper> logger, TimeProvider time)
-    : IRoutingVerifier
+    : DisposeForwarding(inner), IRoutingVerifier
 {
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<FailureOr<RoutingVerificationReport>> VerifyAsync(RoutingVerificationRequest request, CancellationToken ct)

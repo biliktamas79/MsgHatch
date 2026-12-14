@@ -9,7 +9,7 @@ namespace MsgHatch.Domain.Inbox;
 /// <summary>The logging wrapper of the inbox dispatch store (section 4.15). It logs the tenant of each message, and never the event.</summary>
 internal sealed class InboxDispatchStoreLoggingWrapper(
     IInboxDispatchStore inner, ILogger<InboxDispatchStoreLoggingWrapper> logger, TimeProvider time)
-    : IInboxDispatchStore, IInboxHousekeepingStore, IStoreHealthCheck
+    : DisposeForwarding(inner), IInboxDispatchStore, IInboxHousekeepingStore, IStoreHealthCheck
 {
     private IInboxHousekeepingStore Housekeeping => (IInboxHousekeepingStore)inner;
 

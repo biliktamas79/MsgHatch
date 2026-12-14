@@ -11,7 +11,7 @@ namespace MsgHatch.Subscriptions;
 /// </summary>
 internal sealed class SubscriptionStoreLoggingWrapper(
     ISubscriptionStore inner, TenantKey key, ILogger<SubscriptionStoreLoggingWrapper> logger, TimeProvider time)
-    : ISubscriptionStore, IUncachedSubscriptionReads
+    : DisposeForwarding(inner), ISubscriptionStore, IUncachedSubscriptionReads
 {
     private string? Tenant => key.Tenant?.Value;
 

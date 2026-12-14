@@ -16,7 +16,7 @@ namespace MsgHatch.Domain.Management;
 /// (section 4.19), with the event ids of the delivery management. It never logs an event, an envelope, an address, or a note.
 /// </summary>
 internal sealed class DeliveryCommandsLoggingWrapper(
-    IDeliveryCommands inner, TenantKey key, ILogger<DeliveryCommandsLoggingWrapper> logger, TimeProvider time) : IDeliveryCommands
+    IDeliveryCommands inner, TenantKey key, ILogger<DeliveryCommandsLoggingWrapper> logger, TimeProvider time) : DisposeForwarding(inner), IDeliveryCommands
 {
     public static IDeliveryCommands Wrap(IServiceProvider tenantServices, TenantKey key, IDeliveryCommands inner) =>
         new DeliveryCommandsLoggingWrapper(

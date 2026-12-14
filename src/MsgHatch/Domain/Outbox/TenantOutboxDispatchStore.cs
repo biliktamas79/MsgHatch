@@ -125,7 +125,7 @@ internal sealed class TenantOutboxDispatchStore
             }),
     ];
 
-    private sealed class NewMessagesTeller(IOutboxStore inner, TenantKey key, TenantDispatch<IOutboxDispatchStore> dispatch) : IOutboxStore
+    private sealed class NewMessagesTeller(IOutboxStore inner, TenantKey key, TenantDispatch<IOutboxDispatchStore> dispatch) : DisposeForwarding(inner), IOutboxStore
     {
         [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
         public async ValueTask<Failure?> AddAsync(IReadOnlyList<OutgoingMessage> messages, CancellationToken ct)
