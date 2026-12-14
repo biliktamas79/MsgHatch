@@ -2697,6 +2697,18 @@ Measured performance fixes of phase 65 (D382), on 2026-12-03 with the machine, t
 - A-17: the in-memory outbox keeps the pending messages of each channel in an index in the claim order of D144. A claim reads only the due messages of its channel, and the next due time is the first entry of the index, so the finished messages cost nothing. The benchmark `InMemoryOutboxStorePerfTests` of `tests/MsgHatch.Tests.Performance` measures one claim.
 - I-5: a probe in `MsgHatch.Templates.Liquid.AdminUI.Blazor.Tests.Unit` rendered the editor again with one more character at the end of a text of 2,000 lines of HTML and Liquid, 20 times, as one keystroke each. One keystroke took 20,706 ms before the fix, and 175, 164, and 164 ms after it. Before the fix, the segments read each HTML span for each text span, and the issues of the text were found again for each render. The probe is not in the repository.
 
+Measured linear work of the subscription router (phase 82, D582), on 2026-12-14. The project is `tests/MsgHatch.Subscriptions.Tests.Performance`, run with `--filter "*SubscriptionRouterPerfTests*"`. It used BenchmarkDotNet 0.15.8 with `MemoryDiagnoser` and the default job, .NET 10.0.16 (SDK 10.0.405), Release, X64 RyuJIT x86-64-v4, on an AMD Ryzen AI 7 350 with 8 physical and 16 logical cores, Windows 11 build 26300. The column "Before" ran with the router of version 0.28.1, and the column "After" with the sets of D582. `RouteAsync_UserScope` routes an event whose scope names `Users` users, with a directory that gives the profile of each, and a store that gives the 3 subscriptions of `PerfSubscriptions`. The opt-out of the company stops each user but user 1, so the result has one route. `RouteAsync_CompanyScope` has one user, so its rows for the two `Users` values are the same case. `Allocated` is the figure of BenchmarkDotNet in KB, so the bytes are exact to about 10 B:
+
+| Benchmark | Before | After |
+|---|---|---|
+| `RouteAsync_UserScope`, 100 users | 33.6 µs, 46.11 KB | 17.8 µs, 55.44 KB |
+| `RouteAsync_UserScope`, 10,000 users | 188.9 ms, 4,294.31 KB | 5.82 ms, 5,148.33 KB |
+| `RouteAsync_CompanyScope`, 1 user | 832 ns and 844 ns, 3.29 KB | 948 ns and 856 ns, 3.53 KB |
+
+- The time of a scope of 10,000 users falls by a factor of about 32, and the time of 100 users by a factor of about 2. The time before the fix grew by a factor of about 5,600 for a factor of 100 in users, so the work was quadratic. After the fix, it grows by a factor of about 330.
+- The sets cost bytes: about 90 B for each user of the user scope (the 100 users allocate 9.3 KB more, and the 10,000 users 854 KB more), because the router now makes a `HashSet<UserId>` for the check of the duplicate users, a second one for the scope users, and a `HashSet<CompanyId>` for the companies of the profiles.
+- `RouteAsync_CompanyScope` allocates about 240 B more with the sets (3.53 KB against 3.29 KB): the empty set of the scope users that a new `LoadedProfiles` holds, and the set of the one scope user. The time of the two runs is the same within the error, so the extra bytes cost no measurable time.
+
 ### 4.12 Error handling
 
 **Confirmed rule:** MsgHatch defines no custom exception types. Each expected failure is a value, because `FailureOr<T>` and `Failure?` cost less than exceptions and make each failure case explicit:

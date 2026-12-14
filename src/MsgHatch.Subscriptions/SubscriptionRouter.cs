@@ -161,19 +161,21 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
         IReadOnlyList<Subscription> subscriptions, List<ChannelDescriptor> channels, List<CompanyId> companies, LoadedProfiles profiles)
     {
         var toLoad = new List<UserId>();
+        HashSet<UserId>? loading = null;
+        HashSet<CompanyId>? companySet = null;
         foreach (var subscription in subscriptions)
         {
             if (subscription.Recipients.Kind != RecipientKind.NamedUsers
                 || !IsDeliveredOn(subscription, channels)
                 || !(subscription.Owner.Level == SubscriptionLevel.Default
-                    || (subscription.Owner.Company is { } owner && companies.Contains(owner))))
+                    || (subscription.Owner.Company is { } owner && (companySet ??= [.. companies]).Contains(owner))))
             {
                 continue;
             }
 
             foreach (var user in subscription.Recipients.Users)
             {
-                if (!profiles.WasAskedFor(user) && !toLoad.Contains(user))
+                if (!profiles.WasAskedFor(user) && (loading ??= []).Add(user))
                 {
                     toLoad.Add(user);
                 }
@@ -183,15 +185,31 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
         return [.. toLoad];
     }
 
-    private static bool IsDeliveredOn(Subscription subscription, List<ChannelDescriptor> channels) =>
-        subscription.Kind == SubscriptionKind.Channel && channels.Exists(channel => channel.Id == subscription.Channel);
+    private static bool IsDeliveredOn(Subscription subscription, List<ChannelDescriptor> channels)
+    {
+        if (subscription.Kind != SubscriptionKind.Channel)
+        {
+            return false;
+        }
+
+        foreach (var channel in channels)
+        {
+            if (channel.Id == subscription.Channel)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static UserId[] Distinct(ReadOnlySpan<UserId> users)
     {
+        var seen = new HashSet<UserId>(users.Length);
         var distinct = new List<UserId>(users.Length);
         foreach (var user in users)
         {
-            if (!distinct.Contains(user))
+            if (seen.Add(user))
             {
                 distinct.Add(user);
             }
@@ -217,13 +235,24 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
     /// <summary>The profiles that the router loaded for one event. The directory was asked for each scope user.</summary>
     private sealed class LoadedProfiles
     {
-        public UserId[] ScopeUsers { get; set; } = [];
+        private HashSet<UserId> _scopeUserSet = [];
+        private UserId[] _scopeUsers = [];
+
+        public UserId[] ScopeUsers
+        {
+            get => _scopeUsers;
+            set
+            {
+                _scopeUsers = value;
+                _scopeUserSet = [.. value];
+            }
+        }
 
         public List<UserProfile> Users { get; } = [];
 
         public List<CompanyProfile> CompanyProfiles { get; } = [];
 
-        public bool WasAskedFor(UserId user) => ScopeUsers.Contains(user);
+        public bool WasAskedFor(UserId user) => _scopeUserSet.Contains(user);
 
         public UserId[] UserIds() => [.. Users.ConvertAll(static user => user.Id)];
 
@@ -238,9 +267,10 @@ internal sealed class SubscriptionRouter<TEvent> : IMessageRouter<TEvent>
             }
 
             var companies = new List<CompanyId>();
+            var seen = new HashSet<CompanyId>();
             foreach (var user in Users)
             {
-                if (user.Company is { } userCompany && ScopeUsers.Contains(user.Id) && !companies.Contains(userCompany))
+                if (user.Company is { } userCompany && _scopeUserSet.Contains(user.Id) && seen.Add(userCompany))
                 {
                     companies.Add(userCompany);
                 }
