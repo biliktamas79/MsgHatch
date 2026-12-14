@@ -8860,26 +8860,90 @@ Tests, each one fails first:
 - The `ReadmeUnitTests` of each changed package check its regions and its options table.
 - A test that passes before the fix gets a break run of the line of production code that it covers, and the checked facts record it.
 
-Commits, one for each concern, with its tests and its README:
-1. "Plan phase 83 with D589 to D598 of the packages, the release path, and the documents" (this text, the decisions, and the range of `AGENTS.md`)
-2. "Name the spelling of its culture in the error text of a language" (item 83.9)
-3. "Wait for the background close of an expired SMTP connection at the dispose" (item 83.10)
-4. "Forward the dispose through each wrapper of an object of the host" (item 83.11)
-5. "Resolve the companies of the traffic monitor with no closure" (item 83.8)
-6. "Measure the traffic history again" (item 83.13)
-7. "Find the cause of the spread of the cache-miss rows" (item 83.12)
-8. "Give the MassTransit dependency an upper bound" (item 83.1)
-9. "Pack a release with the lowest versions of its dependencies" (item 83.2)
-10. "Build a host against the packed packages" (item 83.3)
-11. "Run the integration tests with containers in the workflow, with a floor for each assembly" (item 83.4)
-12. "Publish a release candidate from a tag with a suffix" (item 83.7)
-13. "Raise the version to 0.28.3" (the version item)
-14. "Add the security policy" (item 83.5)
-15. "Give each package README one structure with no decision id" (item 83.6)
-16. "Lead a new host from the root README to a first delivered message" (item 83.6)
-17. The records of the phase end: the commits and the checked facts in this text, and phase 83 as done in `README.md` and `AGENTS.md` (the docs item)
+Commits, one for each concern, with its tests and its README (status: done, version 0.28.3):
+1. `e8bdfb8d` "Plan phase 83 with D589 to D598 of the packages, the release path, and the documents" (this text, the decisions, and the range of `AGENTS.md`)
+2. `026621bb` "Name the spelling of its culture in the error text of a language" (item 83.9)
+3. `1141de01` "Wait for the background close of an expired SMTP connection at the dispose" (item 83.10)
+4. `0a178667` "Forward the dispose through each wrapper of an object of the host" (item 83.11)
+5. `e7b420aa` "Resolve the companies of the traffic monitor with no closure" (item 83.8)
+6. `f60b4600` "Measure the traffic history again" (item 83.13)
+7. `d0957224` "Find the cause of the spread of the cache-miss rows, and fix the lock count of the parse caches" (item 83.12)
+8. `a22b9a1d` "Give the MassTransit dependency an upper bound" (item 83.1)
+9. `6960b7eb` "Pack a release with the lowest versions of its dependencies" (item 83.2)
+10. `487e0475` "Build a host against the packed packages" (item 83.3)
+11. `a935e73c` "Run the integration tests with containers in the workflow, with a floor for each assembly" (item 83.4)
+12. `64fa923f` "Publish a release candidate from a tag with a suffix" (item 83.7)
+13. `b5ea4eb7` "Raise the version to 0.28.3" (the version item)
+14. `73bb5b5e` "Add the security policy" (item 83.5)
+15. `f3926291` "Give each package README one structure with no decision id" (item 83.6)
+16. `8e029400` "Lead a new host from the root README to a first delivered message" (item 83.6)
+17. The records of the phase end: the commits and the checked facts in this text, phase 83 as done in `AGENTS.md`, and the version of the phase in the status line of `README.md` (the docs item)
+
+The status line of the root `README.md` already says 0.28.3 (`b5ea4eb7` and `8e029400`), so the records commit does not change it. This phase changes no public API, and the diff of the `PublicAPI` files since `9b7e9c62` is empty.
+
+Commits outside the list, in their order on `main`:
+- `9e9081a7` "Name the channel and the transport in the quick start of the root README": should-fix 2 of the final review on Fable at `8e029400`. A host that copies only the 2 snippets of the root quick start stopped at the startup validation with no transport. The quick start now names `AddChannelType` and `UseTransport`.
+- `12cb37cb` "Find a decision id with one digit in a README": nit 3 of the final review. The check of the READMEs found only ids with 2 or 3 digits, so "(D7)" passed. The new rows failed first for D7.
+- `47630067` "Exclude the render row of the Liquid engine from the allocation gate": the job of the class of `LiquidTemplateEnginePerfTests.RenderAsync_OnePart` gave 944 B in 1 run and 976 B in 4 runs on the same code, so the gate failed against its limit of 963 B. The row goes into the excluded rows (D588).
+- `f281e304` "Count the disposes of each wrapper of an object of the host": should-fix 1 of the final review. The D597 theories had no row for 12 setup methods, the template store that is also a writer, and the outbox teller of `UseStorageForEachTenant`.
+- `49057289` "Exclude 2 more rows of the Liquid engine from the allocation gate": the gate of the phase end gave 1601 B for `RenderAsync_OnePartWithRenderPartial` against its limit of 1600 B. The class job spreads by more than 2 % for this row and for `ComposeAsync_OneEmail`, so D588 excludes both rows.
+
+The phase-end runs of the checked facts ran on `f281e304`. The 2 reruns of the `Lowest` coverage and of the allocation gate ran after `49057289`.
 
 Done when: the build has no errors and no warnings. Each unit test project passes, one project at a time, with `Latest`, and the unit tests pass one time with `Lowest`. `MsgHatch.Inbound.MassTransit.Tests.Integration` passes with its container, `MsgHatch.Dispatch.RabbitMq.Tests.Integration` and `MsgHatch.Channels.Broker.Wolverine.Tests.Integration` pass on `dev-rabbit`, and `MsgHatch.Channels.Email.Smtp.Tests.Integration` passes, each with `--no-build`. `pwsh ./coverage.ps1`, `pwsh ./pack.ps1` with 46 packages of 0.28.3 and the publish of `tests/PackageSmoke`, `pwsh ./aot-check.ps1` with 34 packages, and `pwsh ./allocation-gate.ps1` pass. The diff of the `PublicAPI` files since `9b7e9c62` is empty. The README tests pass. The checked facts record each probe, each break run, and each project that did not run. The last session pushes `main`. The jobs `build` and `integration` of that push pass, and the checked facts record the time of `integration`. Then the session adds the annotated tag `phase-83`.
+
+Checked facts of the implementation (2026-12-14), on Windows 11 build 26300 with the .NET SDK 10.0.405 (runtime 10.0.16), BenchmarkDotNet 0.15.8, and an AMD Ryzen AI 7 350. Each fact names its source. A log is named by its file name.
+
+| Fact | Source |
+|---|---|
+| Item 83.9: no new test, because the test would assert a text, and the tests use only the public API. The build had 0 warnings. MsgHatch 2,822, Subscriptions 639, Templates 518, Email 225, and ExampleApp 130 passed. | Item 83.9 (`026621bb`) |
+| Item 83.10: the new `DisposeAsync` test failed first, with `(True, True)`, because `DisposeAsync` ended in the call. The unit project of the SMTP package had 151 passed. Gap: the sync `Dispose` has no test of its wait, because a test sees the wait only in real time. | Item 83.10 (`1141de01`) |
+| Item 83.11: the new Theory of the core failed first, 13 of 18 rows with 0 disposes. A break run of 3 wrappers failed 3 of 4 subscription rows and 2 of 4 template rows. The files came back with `cp` and `touch`, and `cmp` showed them equal. The full unit run after the item: 58 projects, 11,317 passed, 0 failed, 2 skipped (NamedPipes), build with 0 warnings. | Item 83.11 (`0a178667`) |
+| Item 83.8: the benchmark `CloseSecond_OneTenantWithAResolver` gave 5,564 B before the fix and 5,444 B after it, with a spread below 0.1 % in 3 short runs. The limit of its gate row is 5,553 B. | Item 83.8 (`e7b420aa`) |
+| Item 83.13: the probe of the traffic history ran 2 times, and gave 53 B and 453 B each time, so the figures stay. | Item 83.13 (`f60b4600`) |
+| Item 83.12: `ConcurrentDictionary.Count` takes each lock, and the default constructor grows to 1,024 locks, which `Clear` keeps. A miss of a parse cache at its limit took about 1,024 locks. The fixed lock count is `new(Environment.ProcessorCount, 31)` (D599) in 3 parse caches. The gate failed first with both rows (854 B against 772 B, and 1,414 B against 1,402 B), and 2 runs set the limits 776 B and 1,402 B. A placeholder miss takes 1.63 µs in place of 14.2 µs. | Item 83.12 (`d0957224`) |
+| Item 83.1: the check of the upper bounds of `pack.ps1` failed first on the old nuspec (`MassTransit` 8.5.12 with no upper bound). The pack passes with 46 packages, and the nuspec says `[8.5.12, 9.0.0)`. | Item 83.1 (`a22b9a1d`) |
+| Item 83.2: `pack.ps1` with `Lowest` failed first with 30 FAIL lines on the old props file. 2 packs with `Lowest` made equal nuspec files, 46 packages. The restore with `Lowest` offline gave exit 0 and no NU line. `coverage.ps1` with `Lowest`: 11,317 passed, 0 failed, 2 skipped, 96.9 %. The Latest Debug build had 0 warnings. | Item 83.2 (`6960b7eb`) |
+| Item 83.2, the download of the owner: the restore with `Lowest` also wrote 36 package folders outside its scope (the floating test and example packages, for example MassTransit 8.5.13, WolverineFx 6.68.4, OpenTelemetry 1.22.0, and 15 `Microsoft.Extensions.*` packages at 10.0.16). The session told the owner. The cause: the brief did not pin the floating test packages. The owner then allowed a second download of only `Components.Web` 10.0.16 and its exact dependencies, 8 new cache folders. | The status file of the session, 2 updates of item 83.2 |
+| Item 83.2, advisories and raised bounds: `Components.Web` 10.0.16 (GHSA-rqwp-67g9-2w53), `SignalR.Client` 10.0.14 (GHSA-334f-vvp4-7g6p), `Data.Sqlite` 10.0.14 (GHSA-2m69-gcr7-jv3q), and EF Core `SqlServer` 10.0.15 (GHSA-846f-f764-76mx and GHSA-2fmv-rv2c-59x7). Test only: EF Core `Sqlite` 10.0.14, EF Core `Design` 10.0.2, and `Microsoft.Extensions.DependencyInjection` 10.0.15 (NU1605 of Npgsql 10.0.4). The audit still hits `Microsoft.Bcl.Cryptography` 10.0.2 through the floating `JwtBearer` of the examples, also in the `Latest` graph. | Item 83.2, the audit of the restore |
+| Item 83.3: `tests/PackageSmoke` is outside `MsgHatch.slnx`. Break runs: a pack with no generator failed with CS0311 at `AsEmail`, an exact range `[x.1]` failed the restore with NU1102, and `StaticWebAssetsEnabled=false` failed the check of `wwwroot/_content`. The pack passed with `Latest` and with `Lowest`. | Item 83.3 (`487e0475`) |
+| Item 83.4: fail-first run of the floor, `pwsh ./coverage.ps1 -MinimumAssemblyLineCoverage 80` on the unit projects: exit 1, total 96.9 %, and "2 assemblies have less: MsgHatch.Dispatch.RabbitMq 70.6 %, MsgHatch.Data.MongoDb 73.6 %". `MsgHatch.Inbound.MassTransit.Tests.Integration` gave 5 skipped on the old code and 5 passed with the new fixture. Break runs: no `IntegrationNeedsAccount` in SES gave 16 projects, and port 1 in `RabbitMqContainer` made Wolverine fail 2 tests. | Item 83.4 (`a935e73c`), its fail-first and break runs |
+| Item 83.4, the merged local run (`Lowest`, the dev servers through the lease tool, all released): 15 integration projects, 4,538 passed, 0 failed, 0 skipped, merged line coverage 98.7 %, lowest assembly `MsgHatch.Dispatch.NamedPipes` 80.9 %, `MsgHatch.Dispatch.RabbitMq` 96.2 %, `MsgHatch.Data.MongoDb` 99.6 %. The unit stage failed 2 times on `SqliteOutboxStoreUnitTests.AddAsync_AnotherConnectionHoldsTheWriteLockFor30Ms_TakesAtMost120MsLongerThanAnAddWithNoLock` (127.9 ms and 152.3 ms against 120 ms). It passed alone 3 of 3 times and with its project 5 of 5 times. The agent of the item resumed the run with a script for the other 46 projects, and the session accepted this as the local run. | Item 83.4, the local run |
+| Item 83.4, deviation: the agent of the item ran `dotnet build-server shutdown` one time. The session did not check whose processes it stopped. The phase then forbade the command. | The status file of the session, item 83.4 |
+| Item 83.7: with the `VersionPrefix` 0.28.2, `-Tag v0.28.2-rc.1` with `origin/main` gave `rc.1`, and `v0.28.2` gave an empty suffix with exit 0. `v9.9.9`, `v0.28.2-`, `v0.28.2-rc.1;x`, `v0.28.2-rc..1`, `v0.28.2+build`, `V0.28.2`, and a tag with a line break gave exit 1. `-Commit HEAD`, which `origin/main` does not hold, and a text that is not a commit gave exit 1. `GITHUB_OUTPUT` held `suffix=rc.1`, `suffix=`, and nothing after a failure. The step text, run as GitHub runs it, failed for an injected tag and printed no injected word. `pack.ps1` with an empty suffix packs 0.28.2 as before. With 0.28.3, `-Tag v0.28.3-rc.1 -Commit origin/main` gave `rc.1`. | Item 83.7 (`64fa923f`, `b5ea4eb7`) |
+| Item 83.7, deviations: the script throws in place of `Write-Error` and exit 1, the text says "pushes main" before each tag, the text of section 5.6 says "after the first publish of a version with no suffix", and the script uses `-Commit HEAD` in place of `git commit-tree`. Known limit: the pattern accepts a numeric part with a leading zero. | Item 83.7 |
+| Item 83.5: `SECURITY.md` asks for a private report and names the versions that get a fix. The session wrote it, because the file is short. | Item 83.5 (`73bb5b5e`) |
+| Item 83.6, part 1: `ReadmeStructureUnitTests` (48 rows) failed first for each of the 48 READMEs (34 for ids, 14 for the order only). The ids under `src/*/README.md` went from 153 to 0. The full unit run: exit 0, 11,373 passed, 0 failed, 2 skipped, 96.9 %. | Item 83.6, part 1 (`f3926291`) |
+| Item 83.6, part 1: a hook refused the edit of `.claude/skills/writing-tests/SKILL.md` (a new point 6 in section 11, about `ReadmeStructureUnitTests`, and a rule 6 for the check of the root README). The session did not make the edit. The owner decides. | The status file of the session, item 83.6 |
+| Item 83.6, part 2: the snippet check failed first (regions with no snippet), and the root check failed first (Notices changed to Notice). Break run: with no outbox loop, the new test gave a `TimeoutException` at `HangGuard`. The full unit run: exit 0, 11,375 passed, 0 failed, 2 skipped, 96.9 %. A first try gave CS0104 in the MassTransit tests, so the host types are in the namespace `TestTypes.ReadmeHost`. | Item 83.6, part 2 (`8e029400`) |
+| Review 1: 2 blind reviewers on Sonnet (sets A and B) at `8e029400`. Result: `Blind review @8e029400: CLEAN`. Set A built in Release with 0 warnings, ran 7 unit projects, and reverted all production hunks, which made the dispose rows and the SMTP dispose test red. | Review 1 and the ledger |
+| Review 2, the final review on Fable at `8e029400`: `Blind review @8e029400: 4 findings (0 blocker, 2 should-fix, 2 nit)`. Fixes: finding 1 in `f281e304`, finding 2 in `9e9081a7`, and finding 3 in `12cb37cb`. Nit 4 stays (see the open points). It ran 54 unit projects with 11,375 passed and 0 failed, and the allocation gate failed with exit 1 on `RenderAsync_OnePart`, which `47630067` fixed. | Review 2 and the ledger |
+| `f281e304`, fail first: with the old base class of the 14 wrappers, MsgHatch gave 9 failed of 2,917, Subscriptions 3 of 649, and Templates 3 of 528, only the new rows. The files came back with `cp` and `touch`, and `cmp` showed them equal. The fixer also left a background `python` call of the Store alias, which the session stopped. The file did not change. | `f281e304` |
+| Review 3, a delta review on Sonnet at `f281e304`: `Blind review @f281e304: CLEAN`. | Review 3 and the ledger |
+| Review 4, a delta review on Fable at `f281e304`: `Blind review @f281e304: CLEAN`. It ran 54 unit projects (11,406 passed, 0 failed, 2 skipped), a break run of the 14 wrappers and the regex (each new row red), and `allocation-gate.ps1` with exit 0, 37 rows, 3 exclusions, and 40 results. | Review 4 and the ledger |
+| Phase end on `f281e304`: `pwsh ./coverage.ps1` exit 0, 54 projects, 11,406 passed, 0 failed, 2 skipped (NamedPipes), line coverage 96.9 % (`1-coverage.log`). `pwsh ./pack.ps1` exit 0: "46 packages of version 0.28.3 pass the checks, with 13 exact pairs and the dependencies Latest, and tests/PackageSmoke publishes against them" (`3-pack.log`). `pwsh ./aot-check.ps1` exit 0 with 34 packages (`4-aot.log`). The diff of the `PublicAPI` files since `9b7e9c62` is empty (`6-publicapi-diff.log`). | The runs of the scripts on `f281e304` |
+| Integration projects on `f281e304`, each one time with `--no-build` after a Debug build with `Latest`: `MsgHatch.Inbound.MassTransit.Tests.Integration` 5 passed (its container from the local image), `MsgHatch.Channels.Email.Smtp.Tests.Integration` 12 passed (Testcontainers), `MsgHatch.Dispatch.RabbitMq.Tests.Integration` 12 passed, and `MsgHatch.Channels.Broker.Wolverine.Tests.Integration` 3 passed (both on `dev-rabbit` through the lease tool, released after the run). No container stayed after the runs. | `7c-it-masstransit.log`, `7d-it-smtp.log`, `7e-it-rabbitmq-signal.log`, `7f-it-wolverine.log` |
+| The first Debug build of the phase end failed with MSB3021 and MSB3027, because an orphan test host of the `Lowest` run locked the files. The runner stopped its own test hosts, and the second build passed with 0 warnings and 0 errors. | `7a-build-debug.log`, `7b-build-debug-retry.log` |
+| The `Lowest` crash: in `2-coverage-lowest.log`, the test host of `MsgHatch.Tests.Unit` crashed at 33 s with `[FATAL ERROR] System.InvalidOperationException`, with no message and no stack in the log. The run gave no coverage figure. The Windows event log had only the later crash of the coverlet collector. 5 runs of the exe and 2 runs with the coverage collector, all with `Lowest`, passed with 2,917 tests each in about 4 s (`9c-lowest-exe-1.log` to `9c-lowest-exe-5.log`, `9d-lowest-cov-1.log`, and `9d-lowest-cov-2.log`). The cause is not known. | `2-coverage-lowest.log` and the 7 reruns |
+| `pwsh ./coverage.ps1` with `Lowest` again, after `49057289`: exit 0, 54 projects, 11,406 passed, 0 failed, 2 skipped, "Line coverage: 96.9 %". | `10-coverage-lowest-again.log` |
+| The gate of the phase end failed with 1 failure: `LiquidTemplateEnginePerfTests.RenderAsync_OnePartWithRenderPartial` gave 1601 B against 1600 B ("Rows: 37, exclusions: 3, results: 40"). The 4 benchmark projects ran for 87 s, 160 s, 108 s, and 214 s. In 3 runs on the same code, the class job gave 1568 B, 1544 B, and 1601 B for this row, and 3880 B, 3784 B, and 3817 B for `ComposeAsync_OneEmail`. `49057289` excluded both rows (D588). | `5-allocation-gate.log` and `49057289` |
+| `pwsh ./allocation-gate.ps1` again, after `49057289`: exit 0, "The allocation gate passes. Rows: 35, exclusions: 5, results: 40." `RenderAsync_OnePartWithRenderPartial` gave 1577 B in the job of the class and 1544 B in the short job (excluded). The 4 benchmark projects ran for 104 s, 146 s, 108 s, and 230 s. | `11-allocation-gate-again.log` |
+
+Open points of phase 83 (2026-12-14), with no change of the code:
+- D589 to D599 are Recommended, and the owner reads them later.
+- Nit 4 of the final review: `OtherSpellingOf("en_US")` gives `en_us`, because `IsKnown("en_us")` was true before this phase. The owner chooses: change only the text, or the rule of D576.
+- The one-time crash of `MsgHatch.Tests.Unit` with `Lowest`: the cause is not known.
+- The SQLite timing test `SqliteOutboxStoreUnitTests.AddAsync_AnotherConnectionHoldsTheWriteLockFor30Ms_TakesAtMost120MsLongerThanAnAddWithNoLock` fails under load (127.9 ms and 152.3 ms against 120 ms), and passes alone.
+- The job of the class of the Liquid benchmarks gives bytes that differ between the runs, so 3 of its 5 rows are excluded. The cause is not confirmed.
+- The job `integration` on GitHub: the figure of `MsgHatch.Dispatch.NamedPipes` on Linux against the floor of 80 % is not known (80.9 % on Windows), and the containers of SQL Server, PostgreSQL, MySQL, and MongoDB start there for the first time.
+- Item 83.10: the sync `Dispose` of the SMTP pool has no test of its wait.
+- D597: the stores of each key inside `TenantInboxDispatchStore` and `TenantOutboxDispatchStore` get no dispose.
+- `release-tag.ps1` accepts a numeric part of a prerelease with a leading zero, for example `rc.01`, and the suffix `-` (`v0.28.3--`). SemVer 2.0 forbids a leading zero. Not checked against NuGet.
+- 7 READMEs under `src/` hold ids of review findings, for example `(I-9, I-10)`, and the structure test finds only decision ids.
+- `coverage.ps1`: PowerShell gives `$null -lt 0` as true, so an assembly with a null figure in `Summary.json` would fail the floor also at its default of 0. No run of this phase had such an assembly.
+- The audit hit of `Microsoft.Bcl.Cryptography` 10.0.2 in the examples.
+- Point 6 of the test guide (and a rule 6 for the root check) waits for the owner.
+- The open points of phase 82 that this phase did not close stay.
 
 Steps of the owner after this phase:
 - Read D589 to D598, and the text of `SECURITY.md`. Turn on the private vulnerability reporting of the repository (item 83.5).
