@@ -452,7 +452,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         await using var provider = BuildWith(store, backend);
 
         // Act
-        var error = await ChangeAsync(StoreOf(provider), operation);
+        var error = await ChangeAsync(StoreOf(provider), operation, Ct);
 
         // Assert
         Assert.Equal((operation, (Failure?)null, $"{_t1}:u:1"), (operation, error, string.Join(", ", RemovedTags(backend))));
@@ -470,7 +470,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         await using var provider = BuildWith(store, backend);
 
         // Act
-        var result = await ChangeAsync(StoreOf(provider), operation);
+        var result = await ChangeAsync(StoreOf(provider), operation, Ct);
 
         // Assert
         Assert.Equal((operation, true, $"{_t1}:u:1"), (operation, ReferenceEquals(error, result), string.Join(", ", RemovedTags(backend))));
@@ -487,7 +487,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         await using var provider = BuildWith(store, backend);
 
         // Act
-        var exception = await Record.ExceptionAsync(() => ChangeAsync(StoreOf(provider), operation));
+        var exception = await Record.ExceptionAsync(() => ChangeAsync(StoreOf(provider), operation, Ct));
 
         // Assert
         Assert.Equal((operation, typeof(InvalidOperationException), $"{_t1}:u:1"), (operation, exception?.GetType(), string.Join(", ", RemovedTags(backend))));
@@ -520,7 +520,7 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         var store = AStore(_user1);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource<FailureOr<IReadOnlyList<Subscription>>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        store.FindForDeliveryAsync(default, default!, default!, default).ReturnsForAnyArgs(_ =>
+        store.FindForDeliveryAsync(default, default!, default!, Ct).ReturnsForAnyArgs(_ =>
         {
             started.SetResult();
             return new ValueTask<FailureOr<IReadOnlyList<Subscription>>>(release.Task);
@@ -770,8 +770,6 @@ public sealed class SubscriptionStoreCachingWrapperUnitTests
         "Query" => Names((await store.QueryAsync(new SubscriptionQuery(), Ct)).Value.Items),
         _ => Names([(await store.GetAsync(_user1.Id, Ct)).Value!]),
     };
-
-    private static Task<Failure?> ChangeAsync(ISubscriptionStore store, string operation) => ChangeAsync(store, operation, Ct);
 
     private static async Task<Failure?> ChangeAsync(ISubscriptionStore store, string operation, CancellationToken ct) => operation switch
     {
