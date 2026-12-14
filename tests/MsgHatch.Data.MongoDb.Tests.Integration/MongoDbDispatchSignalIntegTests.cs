@@ -217,7 +217,7 @@ public sealed class MongoDbDispatchSignalIntegTests : DispatchSignalTestsBase<ID
         var url = new MongoUrlBuilder(_connectionString);
         using var forwarder = new TcpForwarder(url.Server.Host, url.Server.Port);
         (url.Server, url.DirectConnection, url.ReplicaSetName) = (new MongoServerAddress("127.0.0.1", forwarder.Port), true, null);
-        var relayed = url.ToMongoUrl().Url; // ToString of MongoDB.Driver 3 writes <redacted> for the user and the password
+        var relayed = url.ToMongoUrl().Url; // ToString of MongoDB.Driver 3.14.1 or later writes <redacted> for the user and the password
         await using var host = new DispatchSignalHost(TestHost.CreateServices(TimeProvider.System), builder => builder
             .UseMongoDbStores(options => (options.ConnectionString, options.DatabaseName) = (relayed, _database.Database.DatabaseNamespace.DatabaseName))
             .UseMongoDbDispatchSignal());
