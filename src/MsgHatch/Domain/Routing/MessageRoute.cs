@@ -6,7 +6,7 @@ namespace MsgHatch.Domain.Routing;
 /// <param name="Target">The delivery target.</param>
 /// <param name="Channel">The channel.</param>
 /// <param name="Settings">The settings, of the settings type of the channel.</param>
-/// <param name="Language">The name of a predefined culture, spelled as the culture spells it (D576), for example <c>hu-HU</c>.</param>
+/// <param name="Language">The name of a predefined culture, spelled as the culture spells it with no underscore (D576), for example <c>hu-HU</c>. It is not empty.</param>
 /// <param name="Address">The channel address of the target, or null.</param>
 /// <param name="TemplateScope">The key of a template override, or null.</param>
 /// <param name="Trace">The trace that tells why the router gave the route, or null.</param>

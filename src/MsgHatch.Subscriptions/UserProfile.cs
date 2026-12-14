@@ -14,7 +14,8 @@ public sealed partial record UserProfile
 
     /// <summary>
     /// The UI language of the user, or null. It is the name of a predefined culture, spelled as the culture spells it
-    /// (D576), for example <c>hu-HU</c>.
+    /// with no underscore (D576), for example <c>hu-HU</c>. Give null, not an empty name, for no language: the email
+    /// composer fails the route of an empty name with <c>ValidationFailed</c>.
     /// </summary>
     public required string? UiLanguage { get; init; }
 

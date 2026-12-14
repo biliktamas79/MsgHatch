@@ -84,7 +84,9 @@ internal sealed class EmailComposer<TEvent, TPayload>(
         {
             return new Failure(
                 FailureTypes.ValidationFailed,
-                CultureNames.OtherSpellingOf(language) is { } spelling
+                language.Length == 0
+                    ? "The language of a route must be the name of a known culture, for example en or hu-HU. It is empty. A directory gives null for no language."
+                : CultureNames.OtherSpellingOf(language) is { } spelling
                     ? $"The language {language} must be spelled as the name of its culture: {spelling}."
                     : $"The language of a route must be the name of a known culture, for example en or hu-HU. The language {language} is not.");
         }

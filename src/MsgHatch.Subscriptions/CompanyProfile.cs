@@ -11,7 +11,8 @@ public sealed partial record CompanyProfile
 
     /// <summary>
     /// The default language of the company, or null. It is the name of a predefined culture, spelled as the culture
-    /// spells it (D576), for example <c>hu-HU</c>.
+    /// spells it with no underscore (D576), for example <c>hu-HU</c>. Give null, not an empty name, for no language:
+    /// the email composer fails the route of an empty name with <c>ValidationFailed</c>.
     /// </summary>
     public required string? DefaultLanguage { get; init; }
 
