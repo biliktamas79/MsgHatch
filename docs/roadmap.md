@@ -8947,7 +8947,7 @@ Checked facts of the implementation (2026-12-14), on Windows 11 build 26300 with
 
 Open points of phase 83 (2026-12-14), with no change of the code:
 - D589 to D600 are Recommended, and the owner reads them later.
-- Nit 4 of the final review: `OtherSpellingOf("en_US")` gives `en_us`, because `IsKnown("en_us")` was true before this phase. The owner chooses: change only the text, or the rule of D576.
+- Nit 4 of the final review: `OtherSpellingOf("en_US")` gives `en_us`, because `IsKnown("en_us")` was true before this phase. The owner chose a change of the rule of D576, and phase 84 made it.
 - The one-time crash of `MsgHatch.Tests.Unit` with `Lowest`: the cause is not known.
 - The SQLite timing test `SqliteOutboxStoreUnitTests.AddAsync_AnotherConnectionHoldsTheWriteLockFor30Ms_TakesAtMost120MsLongerThanAnAddWithNoLock` fails under load (127.9 ms and 152.3 ms against 120 ms), and passes alone.
 - The job of the class of the Liquid benchmarks gives bytes that differ between the runs, so 3 of its 5 rows are excluded. The cause is not confirmed.
@@ -8995,13 +8995,30 @@ Tests, each one fails first:
 - `EmailComposerUnitTests`: the row `hu_hu` of the unknown languages.
 - On the old code each row is accepted, so each test fails. No test asserts a text.
 
-Commits, one for each concern:
-1. "Plan phase 84 with a known language that has no underscore" (this text)
-2. "Refuse a language with an underscore" (item 84.1)
-3. "Raise the version to 0.28.4" (the version item)
+Commits, one for each concern (status: done, version 0.28.4):
+1. `ffaad1fe` "Plan phase 84 with a known language that has no underscore" (this text)
+2. `e3479e67` "Refuse a language with an underscore" (item 84.1)
+3. `3365791b` "Raise the version to 0.28.4" (the version item)
 4. The records of the phase end (the docs item)
 
 Done when: the build has no errors and no warnings. Each unit test project passes, one project at a time, with `pwsh ./coverage.ps1`. `pwsh ./pack.ps1` passes with 46 packages of 0.28.4. The diff of the `PublicAPI` files since `f1fb8a5c` is empty. The README tests pass. The push of `main` and the tag `phase-84` wait until the owner asks.
+
+Checked facts of the implementation (2026-12-14), on Windows 11 build 26300 with the .NET SDK 10.0.405 (runtime 10.0.16) in ICU mode. Each restore used only the local package cache.
+
+| Fact | Source |
+|---|---|
+| The probe of the old rule: `CultureInfo.GetCultureInfo(name, predefinedOnly: true).Name` gives `en_us` for `en_US`, `en_us`, and `EN_US`, `hu_hu` for `hu_HU`, `en-US` for `en-us`, `de-DE` for `de-DE-u-co-phonebk`, and an empty name for `""`. It throws `CultureNotFoundException` for `zh_Hant_TW`, `sr_latn_rs`, `i-klingon`, and `en-GB-oed`. So the old rule knew `en_us`, `hu_hu`, and `""`. | A probe in PowerShell 7 on .NET 10.0.16 |
+| Item 84.1, fail first: on the old rule, each new row was accepted, so `Validate_DefaultLanguage_FailsForAMissingOrUnknownCulture` failed for `en_us` (1 of 18), `CreateAsync_InvalidDraft_GivesValidationFailedAndChangesNothing` for "M12 2.3.6: the language hu_hu" (1 of 650), the 3 tests of `InvalidLookupRows` for "a language with an underscore" (3 of 531), and `ComposeAsync_UnknownLanguage_FailsOnlyTheMessagesOfThatGroupWithValidationFailedAndPreparesNoTemplateForIt` for `hu_hu` (1 of 45). Only the new rows failed. | The runs of the 4 unit projects on `ffaad1fe` with the new rows |
+| Item 84.1, after the change: `MsgHatch.Tests.Unit` 2,918, `MsgHatch.Subscriptions.Tests.Unit` 650, `MsgHatch.Templates.Tests.Unit` 531, and `MsgHatch.Channels.Email.Tests.Unit` 226 passed, with 0 warnings. | The runs of the 4 unit projects on `e3479e67` |
+| Item 84.1, the probe of `CultureNames` on the built `MsgHatch.dll` through reflection, because no test asserts a text: `en_US`, `en_us`, and `EN_US` are not known, and `OtherSpellingOf` gives `en-US` for each. `hu_hu` and `hu-hu` give `hu-HU`, and `zh_Hant_TW` gives `zh-Hant-TW`. `en-US`, `zh-Hant-TW`, and `en` are known, and `OtherSpellingOf` gives null for them and for `xx_YY`. | The probe on `e3479e67` |
+| No code, test, example, or template folder of the repository uses a language with an underscore. | A search of `git grep` and `git ls-files` |
+| Phase end on `3365791b`: `pwsh ./coverage.ps1` exit 0, build with 0 warnings, 54 unit test projects, 11,416 passed, 0 failed, 2 skipped (NamedPipes), line coverage 96.9 %. `pwsh ./pack.ps1` exit 0: "46 packages of version 0.28.4 pass the checks, with 13 exact pairs and the dependencies Latest, and tests/PackageSmoke publishes against them". The diff of the `PublicAPI` files since `f1fb8a5c` is empty. | The runs of the scripts on `3365791b` |
+
+Not run in this phase: the integration projects, `aot-check.ps1`, and `allocation-gate.ps1`. The change is a check of a string in a shared source, and no integration project, AOT package list, or benchmark changes. No review ran, and the owner decides on a review before the push.
+
+Open points of phase 84 (2026-12-14), with no change of the code:
+- An empty language: `IsKnown("")` is true. `TemplateManager` and `MsgHatchOptions` refuse an empty name before they use the rule. `SubscriptionManager` and the email composer are not checked.
+- A subscription or a directory entry that a version before 0.28.4 stored with a language with an underscore gives `ValidationFailed` until a person corrects it.
 
 ### Later phases
 
