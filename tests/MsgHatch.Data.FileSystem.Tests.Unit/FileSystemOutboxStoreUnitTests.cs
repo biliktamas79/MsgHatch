@@ -866,20 +866,22 @@ public sealed class FileSystemOutboxStoreUnitTests()
         Assert.Equal((2, 0), (delivery.ClaimCount, delivery.TryCount));
     }
 
-    [Fact]
-    public async Task ClaimDueAsync_FileOfAnEarlierVersionWithNoClaimCount_GivesTheClaimCount1()
+    [Theory]
+    [InlineData("tryCount")]
+    [InlineData("claimCount")]
+    public async Task ClaimDueAsync_FileWithNoCount_MovesItToTheFailedFolderAndClaimsTheOtherMessage_D602(string count)
     {
         // Arrange
-        await AddAsync(AMessage(T1));
-        var path = Assert.Single(StoreFolders.MessageFiles(Store.RootPath, "outbox"));
-        var withNoClaimCount = File.ReadAllText(path).Replace(",\"claimCount\":0", string.Empty, StringComparison.Ordinal);
-        File.WriteAllText(path, withNoClaimCount);
+        var unreadable = await AddAsync(AMessage(T1));
+        var other = await AddAsync(AMessage(T1));
+        StoreFolders.RemoveDeliveryMember(MessageFileOf(unreadable), count); // a required count is missing
 
         // Act
-        var claimed = Assert.Single((await ClaimAsync()).Value.Messages);
+        var result = await ClaimAsync();
 
         // Assert
-        Assert.DoesNotContain("claimCount", withNoClaimCount, StringComparison.Ordinal);
-        Assert.Equal(1, claimed.Delivery.ClaimCount);
+        Assert.Equal(
+            (count, other.Delivery.Id, Path.Combine("outbox", "^test", "failed")),
+            (count, Assert.Single(result.Value.Messages).Delivery.Id, StoreFolders.RelativeFolderOf(Store.RootPath, MessageFileOf(unreadable))));
     }
 }

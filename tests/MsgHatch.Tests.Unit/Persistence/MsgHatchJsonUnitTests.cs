@@ -101,32 +101,36 @@ public sealed class MsgHatchJsonUnitTests
         Assert.Equal(4, delivery.GetProperty("claimCount").GetInt32());
     }
 
-    [Fact]
-    public void DeserializeOutgoing_DeliveryWithNoClaimCountOfAnEarlierVersion_ReadsTheClaimCount0_D515()
+    [Theory]
+    [InlineData("tryCount")]
+    [InlineData("claimCount")]
+    public void DeserializeOutgoing_DeliveryWithNoCount_GivesSerializationFailed_D602(string count)
     {
         // Arrange
         var message = TestMessages.AnOutgoingMessage(delivery: AFullDeliveryState());
-        var json = WithNoClaimCount(_json.Serialize(message).Value);
+        var json = WithNoDeliveryMember(_json.Serialize(message).Value, count); // a required count is missing
 
         // Act
         var read = _json.DeserializeOutgoing(json);
 
         // Assert
-        Assert.Equal(message.Delivery with { ClaimCount = 0 }, read.Value.Delivery);
+        Assert.Equal((count, (FailureType?)FailureTypes.SerializationFailed), (count, read.Failure?.Type));
     }
 
-    [Fact]
-    public void DeserializeReceived_DeliveryWithNoClaimCountOfAnEarlierVersion_ReadsTheClaimCount0_D515()
+    [Theory]
+    [InlineData("tryCount")]
+    [InlineData("claimCount")]
+    public void DeserializeReceived_DeliveryWithNoCount_GivesSerializationFailed_D602(string count)
     {
         // Arrange
         var message = TestMessages.AReceivedMessage(new TestEvent("x"), delivery: AFullDeliveryState());
-        var json = WithNoClaimCount(_json.Serialize(message).Value);
+        var json = WithNoDeliveryMember(_json.Serialize(message).Value, count); // a required count is missing
 
         // Act
         var read = _json.DeserializeReceived(json);
 
         // Assert
-        Assert.Equal(message.Delivery with { ClaimCount = 0 }, read.Value.Delivery);
+        Assert.Equal((count, (FailureType?)FailureTypes.SerializationFailed), (count, read.Failure?.Type));
     }
 
     [Fact]
@@ -638,10 +642,10 @@ public sealed class MsgHatchJsonUnitTests
             ClaimCount = 4,
         };
 
-    private static byte[] WithNoClaimCount(byte[] json)
+    private static byte[] WithNoDeliveryMember(byte[] json, string member)
     {
         var root = JsonNode.Parse(json)!;
-        root["delivery"]!.AsObject().Remove("claimCount");
+        root["delivery"]!.AsObject().Remove(member);
         return JsonSerializer.SerializeToUtf8Bytes(root);
     }
 

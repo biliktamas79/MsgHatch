@@ -141,6 +141,19 @@ public sealed class SqliteInboxStoreUnitTests()
     }
 
     [Fact]
+    public async Task AddAsync_DatabaseOfTheSchemaVersion2_ReturnsUnsupportedVersion_D602()
+    {
+        // Arrange
+        TestDatabases.Execute(Store.ConnectionString, "CREATE TABLE MsgHatchSchema (Version INTEGER); INSERT INTO MsgHatchSchema (Version) VALUES (2);"); // the version 2 of 0.27.0 to 0.28.4 is newer than the code
+
+        // Act
+        var error = await TenantStore(T1).AddAsync(AMessage(T1), Ct);
+
+        // Assert
+        Assert.Equal(FailureTypes.UnsupportedVersion, error?.Type);
+    }
+
+    [Fact]
     public async Task AddAsync_SchemaVersionThatIsNewerThanTheCode_KeepsTheTextOfTheInvalidDataException_D490()
     {
         // Arrange
@@ -213,26 +226,5 @@ public sealed class SqliteInboxStoreUnitTests()
         // Assert
         var delivery = Assert.Single(claimed.Value.Messages).Delivery;
         Assert.Equal((2, 0), (delivery.ClaimCount, delivery.TryCount));
-    }
-
-    [Fact]
-    public async Task Open_FileOfTheSchemaVersion1WithAStoredMessage_AddsTheColumnAndWritesTheVersion2()
-    {
-        // Arrange
-        var message = await AddAsync(AMessage(T1));
-        using var folder = new TenantDatabaseFolder();
-        var version1 = folder.ConnectionStringOf("version1.db");
-        TestDatabases.Execute(version1, TestDatabases.SchemaVersion1);
-        TestDatabases.CopyRows(Store.ConnectionString, version1, "MsgHatchInbox", TestDatabases.InboxColumnsOfVersion1);
-        var store = new SqliteInboxStore(version1, new MsgHatchJson(TestContentTypes.ARegistry()));
-
-        // Act
-        var claimed = await store.ClaimDueAsync(10, Now, TimeSpan.FromSeconds(30), Ct);
-
-        // Assert
-        var versions = TestDatabases.Rows(version1, "SELECT Version FROM MsgHatchSchema ORDER BY Version");
-        var delivery = Assert.Single(claimed.Value.Messages).Delivery;
-        Assert.Equal([["1"], ["2"]], versions);
-        Assert.Equal((message.Delivery.Id, 1), (delivery.Id, delivery.ClaimCount));
     }
 }

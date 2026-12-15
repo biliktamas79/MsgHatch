@@ -84,6 +84,25 @@ public sealed class MongoDbOutboxStoreUnitTests
         Assert.Equal((row, BsonDocument.Parse(expected).ToJson()), (row, DoubledDatabase.Rendered(find.Filter).ToJson()));
     }
 
+    [Theory]
+    [InlineData("tryCount")]
+    [InlineData("claimCount")]
+    public async Task QueryAsync_DocumentWithNoCount_GivesSerializationFailed_D602(string count)
+    {
+        // Arrange
+        var store = Store();
+        await store.For(_t1).AddAsync([TestMessages.AnOutgoingMessage(tenant: _t1.Tenant)], Ct);
+        var document = Assert.Single(Assert.Single(_database.InsertsOf(_outbox)));
+        document["delivery"].AsBsonDocument.Remove(count); // a required count is missing
+        _database.Finds(_outbox, document);
+
+        // Act
+        var page = await store.For(_t1).QueryAsync(new OutboxQuery(), Ct);
+
+        // Assert
+        Assert.Equal((count, (FailureType?)FailureTypes.SerializationFailed), (count, page.Failure?.Type));
+    }
+
     [Fact]
     public async Task AddAsync_EmptyBatch_ReturnsNoErrorAndInsertsNothing()
     {

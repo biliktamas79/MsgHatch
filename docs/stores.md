@@ -115,7 +115,7 @@ Each persisted contract is backward compatible and has a version number (D24, se
 - A store reads an old version as the old closed type. The library upgrades it after the claim, and does not write the upgraded record back.
 - A version that is newer than the code gives `FailureTypes.UnsupportedVersion`. This error is transient, so a newer instance reads the record during a rolling deployment.
 - A person can edit a stored record. The edit must obey the same rules. An invalid edit fails at read time with `FailureTypes.SerializationFailed`.
-- A new optional property of a message comes with no new `SchemaVersion`: `providerResponse` of a try (D409), and `claimCount` of the delivery state (D515). A stored message with no `claimCount` reads as the count 0 in each store, so its first claim gives the count 1. No store has a step for a message that an earlier version claimed.
+- A new optional property of a message comes with no new `SchemaVersion`, for example `providerResponse` of a try (D409). `claimCount` of the delivery state (D515) is required: each stored format starts at the version 1 with the release 1.0.0, so a stored message with no `claimCount` gives `FailureTypes.SerializationFailed`, as a message with no `tryCount` does (D602).
 - A golden-file test keeps one JSON sample for each released version of each persisted type. `tests/MsgHatch.Tests.Unit/Samples/` holds the samples of the library, and `tests/ExampleApp.Tests.Unit/Samples/` shows the same pattern for consumer types.
 
 ### 1.9 Registry settings
@@ -242,7 +242,7 @@ A file name is `{dueAtUtc:yyyyMMddHHmmssfff}_{sequence:D10}_{key}.json`:
 - A store finds the file of a key with the search pattern `*_{key}.json`, and takes only a file whose name has exactly the key after the time and the sequence. The pattern alone also finds the file of a tenant whose name is the id of a received message with no tenant, because the key of that file ends with `_{id}`.
 - The name of a tenant or another id in a name is escaped with `Uri.EscapeDataString`. Then each capital letter A to Z becomes `^` and the small letter, because Windows and macOS ignore the case of a name, but an id is case-sensitive. Each `.` becomes `%2E`, so that no id names the folder `.` or `..`, and Windows cannot remove a final dot (D359). A name that Windows reads as a device, `con`, `prn`, `aux`, `nul`, `com0` to `com9`, or `lpt0` to `lpt9`, gets its first letter as the percent escape of the scheme: for example `%63on` for `con`, `%6^eul` for `nul`, and `%6^cpt1` for `lpt1` (D481, D493). Windows gives a device, not a file, for such a name, also with an extension, for example `nul.json`. An id such as `CON`, `con.x`, or `console` keeps its name. From phase 79 (version 0.25.0), the stored name of such an id changes. On Windows, no working store has a file or a folder with one of the 24 names. On Linux and macOS, a store with such a name needs a rename before the start of version 0.25.0, for example of the folder `outbox/con` to `outbox/%63on`, or of the file `registry/tenants/nul.json` to `registry/tenants/%6^eul.json`. This applies also to the files of a tenant of the SQLite stores, the folders of the subscription store, and the scope and tenant folders of the file template store.
 
-The file holds the message as `MsgHatchJson` writes it. Section 4.5 of the design shows a whole outgoing message file with one failed try. The object `delivery` has `claimCount` (D515), and a file of an earlier version with no such property reads as the count 0.
+The file holds the message as `MsgHatchJson` writes it. Section 4.5 of the design shows a whole outgoing message file with one failed try. The object `delivery` has the required `claimCount` (D515, D602). A claim moves a file with no such property to `failed`, as a file with no `tryCount`.
 
 ### 2.3 Publish tries
 
@@ -342,7 +342,7 @@ The table and column names are the C# property names (D56):
 
 | Table | Columns |
 |---|---|
-| `MsgHatchSchema` | `Version`: the schema version 2 (section 3.8) |
+| `MsgHatchSchema` | `Version`: the schema version 1 (section 3.8) |
 | `MsgHatchInbox` | `Sequence INTEGER PRIMARY KEY`, `TenantId`, `Id`, with `UNIQUE (TenantId, Id)`, the columns of `DeliveryState`, `SchemaVersion`, `ContentType`, `ContentVersion`, `Flags`, `TraceParent`, `Content` (the event as JSON), and `ClaimCount` |
 | `MsgHatchOutbox` | `Sequence INTEGER PRIMARY KEY`, `Id TEXT UNIQUE`, `TenantId`, the columns of `DeliveryState`, `SchemaVersion`, `SourceMessageId`, `MessageType`, `Channel`, `TargetKind`, `TargetId`, `ContentType`, `ContentVersion`, `Flags`, `TraceParent`, `TraceType`, `Trace`, `Content` (the envelope as JSON), `Tries` (a JSON array), and `ClaimCount` |
 | `MsgHatchChannelState` | `Channel`, `Version`, `Kind`, `SinceUtc`, `PreviousKind`, `PreviousDurationMs` (an integer), `Reason`, `NextCheckAtUtc`, `ErrorCode`, `ErrorName`, and `Note`, with `PRIMARY KEY (Channel, Version)`: one row for each state of a channel (D277) |
@@ -358,7 +358,7 @@ The table and column names are the C# property names (D56):
 - A purge is one `DELETE` of the finished rows, in the order of their finish time, with `LIMIT @maxCount`. A count is one `SELECT` with `GROUP BY MessageType, Channel, Status, (Flags & 1) <> 0`.
 - `Sequence` keeps the add order. The SQLite documentation says that `VACUUM` can change the `rowid` of a table with no `INTEGER PRIMARY KEY` (D144).
 - Enum values are text, and `Flags` is an integer (D375). Times are ISO 8601 text in UTC, for example `2026-10-31T08:00:00.0000000Z` (D57).
-- The tables have no `NOT NULL` constraint, because `INSERT OR IGNORE` also skips a row that breaks a `NOT NULL` constraint, with no error. The one exception is `ClaimCount INTEGER NOT NULL DEFAULT 0`, the last column of each message table from the schema version 2 (D515). The store writes a number into it at each add, and the upgrade step of section 3.8 needs the default for the rows of a file of the version 1.
+- The tables have no `NOT NULL` constraint, because `INSERT OR IGNORE` also skips a row that breaks a `NOT NULL` constraint, with no error. This includes `ClaimCount INTEGER`, the last column of each message table, which the store writes at each add (D515, D602).
 - The registry tables of phase 16 come with `CREATE TABLE IF NOT EXISTS`, so a database of an earlier phase gets them at its first open, and they changed no schema version.
 
 ### 3.2 Message format
@@ -432,14 +432,13 @@ A state row is one `INSERT OR IGNORE`, and a changed row count of 0 means that a
 ### 3.8 Connections, versioning, and limits
 
 - Each operation opens its own connection. `Microsoft.Data.Sqlite` pools the connections.
-- The first operation in the process sets `PRAGMA journal_mode = WAL`, upgrades a file of an earlier schema version, and creates the tables with `CREATE TABLE IF NOT EXISTS`, one time for each connection string.
+- The first operation in the process sets `PRAGMA journal_mode = WAL`, reads the schema version, and creates the tables with `CREATE TABLE IF NOT EXISTS`, one time for each connection string.
 - A busy database waits through the command timeout, the `Default Timeout` of the connection string, 30 seconds by default (checked fact of phase 8). Each open of a connection sets `PRAGMA busy_timeout` to the command timeout, so SQLite waits for the lock with sleeps of 1 to 100 ms, and a writer gets the lock soon after it is free (D342). Without the pragma, `Microsoft.Data.Sqlite` sleeps 150 ms before each new try, and a writer can lose the lock many times in a row. After the command timeout, the store gives `FailureTypes.Unavailable`.
 - A SQLite error gives an error type by its primary result code (D-14 of D385). `SQLITE_READONLY`, `SQLITE_PERM`, and `SQLITE_AUTH` give `FailureTypes.Rejected`. `SQLITE_CORRUPT` and `SQLITE_NOTADB` give `FailureTypes.SerializationFailed`. Each other code, for example `SQLITE_BUSY`, gives `FailureTypes.Unavailable`. So a sender does not try again an error that a retry cannot fix.
 - A null query or a null list of ids throws `ArgumentNullException` before the store opens a connection (D-14 of D385).
 - The version of the store schema is in `MsgHatchSchema`. The first connection of the process to a database reads its highest version before it creates the tables. A version that is newer than the code gives `FailureTypes.UnsupportedVersion` for each operation, and the next operation reads the version again (D376). The subscription store reads `MsgHatchSubscriptionSchema` in the same way.
-- `SqliteSchema` gets the version of its schema and the upgrade script of each earlier version from its owner (D515). The schema of the core stores has the version 2, with one upgrade script for the version 1: `ALTER TABLE MsgHatchInbox ADD COLUMN ClaimCount INTEGER NOT NULL DEFAULT 0; ALTER TABLE MsgHatchOutbox ADD COLUMN ClaimCount INTEGER NOT NULL DEFAULT 0;`. The statement keeps each row, and gives it the count 0 (checked fact of phase 80). The subscription schema keeps the version 1, and has no upgrade script.
-- The first connection reads the stored version, runs the upgrade script of each version from the stored one to the version of the code, and writes the version of the code, in one transaction that starts with `BEGIN IMMEDIATE`. A new version table gets the version of the code, and no script runs. Of 2 instances that open a file of the version 1 at the same time, only one upgrades: the other one waits for the write lock, reads the version 2, and runs no script. The read is in the same transaction as the upgrade, so no instance decides on a version that another instance changes.
-- The upgrade script of the version 1 expects the 2 message tables. Each store of the version 1 ran the whole create script at its first open, so a file with the stored version 1 has them. The version of each message is in the columns `SchemaVersion` and `ContentVersion`, and the version of a route trace is in `TraceType`.
+- `SqliteSchema` gets the version of its schema from its owner. The schema of the core stores and the subscription schema have the version 1, and no upgrade script, because each stored format starts at the version 1 with the release 1.0.0 (D602). A database of 0.27.0 to 0.28.4 has the version 2, so it gives `FailureTypes.UnsupportedVersion`. The first change of a SQLite schema after 1.0.0 brings back the upgrade loop of D515 and its 3 tests from the commit `bfd5a624`.
+- The first connection reads the stored version in one transaction that starts with `BEGIN IMMEDIATE`, so no instance decides on a version that another instance changes. A new version table gets the version of the code. The version of each message is in the columns `SchemaVersion` and `ContentVersion`, and the version of a route trace is in `TraceType`.
 - The database file must be on a local disk. The stores do not create the folder of the file. SQLite works only for processes on one machine.
 
 ### 3.9 A file for each tenant
@@ -787,7 +786,7 @@ An outgoing message with one failed try, in the shell syntax of MongoDB:
 }
 ```
 
-`delivery.claimCount` is a 32-bit integer (D515). An add writes the count of the message, 0 for a new message. A document of an earlier version has no such field, and reads as the count 0.
+`delivery.claimCount` is a 32-bit integer (D515). An add writes the count of the message, 0 for a new message. A read of a document with no such field gives `FailureTypes.SerializationFailed`, as a document with no `delivery.tryCount` does (D602).
 
 `delivery.finishedAtUtc` is the finish time of a document with a final status, as `{ d, t }`: `lastTryAtUtc`, or `createdAtUtc` for a message with no try, as `DeliveryState.FinishedAtUtc()` gives it. It is null for a pending document (D507, D520). It is a field of the store only: `MsgHatchJson` does not write it, and a read of a message ignores it. Each write of a status writes it: an add from the state of the message, a recorded try, a complete, a fail, a cancel, the set-aside of a claim, and a retry.
 
@@ -820,7 +819,7 @@ db.MsgHatchOutbox.findOneAndUpdate(
 ```
 
 1. The outbox claim first reads the latest state document of its channel. With a down document, it claims nothing, and returns its down state as `ClaimResult.Down` (D106).
-2. Each call takes the due message with the earliest due time, and of these the one with the lowest `_id` (D144, D187). It sets the due time and the lease end to the end of the lease (D103), and adds 1 to `delivery.claimCount` (D515). `$inc` makes the field with the value 1 in a document of an earlier version, and `returnDocument: "after"` gives the document with the new count. Each call is atomic, so two parallel claims get different messages. The outbox claim reads no `tries`, because the claim does not use the history of the tries (F-11 of D385).
+2. Each call takes the due message with the earliest due time, and of these the one with the lowest `_id` (D144, D187). It sets the due time and the lease end to the end of the lease (D103), and adds 1 to `delivery.claimCount` (D515). `$inc` makes the field with the value 1 in a document with no such field, and `returnDocument: "after"` gives the document with the new count. Each call is atomic, so two parallel claims get different messages. The outbox claim reads no `tries`, because the claim does not use the history of the tries (F-11 of D385).
 3. A stop between two calls leaves only the messages that the store already claimed leased, so no message waits for more than one lease.
 4. A claimed document that the code cannot read stays out of the result. A transient error, for example a newer version, keeps it leased for a newer instance. A permanent error sets the status `Failed`, ends the lease, and writes `{ErrorName}: {message}` into `lastError`, with one pipeline update that gives `delivery.finishedAtUtc` the value `$ifNull` of `lastTryAtUtc` and `createdAtUtc` (D520).
 5. When the claim takes fewer than `maxCount` documents, a query reads the earliest due time of the pending documents as `NextDueAtUtc`. Else `NextDueAtUtc` is now.
@@ -828,7 +827,7 @@ db.MsgHatchOutbox.findOneAndUpdate(
 
 A release (D457) is one unordered `bulkWrite` with one `updateOne` for each message with a lease end. Its filter has the key of the message and the lease end, as the filter of `CompleteAsync`. Its update also has `$inc: { "delivery.claimCount": -1 }` (D515). The count is the number of the changed documents.
 
-The retry of the delivery management is one `updateMany` with an aggregation pipeline. It sets `delivery.claimCount` to `$delivery.tryCount` for a failed document, and keeps the count of a pending document, with `$ifNull` for a document that has no such field (D515). It sets `delivery.finishedAtUtc` to null (D520).
+The retry of the delivery management is one `updateMany` with an aggregation pipeline. It sets `delivery.claimCount` to `$delivery.tryCount` for a failed document, and keeps the count of a pending document (D515, D602). It sets `delivery.finishedAtUtc` to null (D520).
 
 A state row is one `insertOne`, and a duplicate key of the unique index means that another caller added the version first. So no change needs a transaction, also on a server with no replica set (D277). `TryStartChannelCheckAsync` is one `updateOne` of the latest version with the condition `nextCheckAtUtc.t <= now`. The collection `MsgHatchChannelDown` of an earlier phase stays unused.
 

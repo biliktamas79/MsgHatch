@@ -112,13 +112,9 @@ internal static class MessageOperations
             LeaseUntilUtc = BsonDocuments.NullableTimeOf(delivery["leaseUntilUtc"]),
             ExpiresAtUtc = BsonDocuments.NullableTimeOf(delivery["expiresAtUtc"]),
             LastError = BsonDocuments.NullableTextOf(delivery["lastError"]),
-            ClaimCount = ClaimCountOf(delivery),
+            ClaimCount = delivery["claimCount"].AsInt32,
         };
     }
-
-    /// <summary>A document of an earlier version has no claim count, and reads as 0 (D515).</summary>
-    private static int ClaimCountOf(BsonDocument delivery) =>
-        delivery.TryGetValue("claimCount", out var claimCount) ? claimCount.ToInt32() : 0;
 
     /// <summary>
     /// Writes the times of a delivery state into the delivery document of a converted message as <c>{ d, t }</c>
@@ -343,7 +339,7 @@ internal static class MessageOperations
                 {
                     new BsonDocument("$eq", new BsonArray { "$delivery.status", _failed }),
                     "$delivery.tryCount",
-                    new BsonDocument("$ifNull", new BsonArray { "$delivery.claimCount", 0 }),
+                    "$delivery.claimCount",
                 })
             },
         });

@@ -1,5 +1,6 @@
 using MongoDB.Bson;
 using MsgHatch.Domain.Delivery;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Management;
 using MsgHatch.Tests.Unit.TestTypes;
@@ -113,6 +114,25 @@ public sealed partial class MongoDbInboxStoreUnitTests
 
         // Assert
         Assert.Equal((1, (MessageCursor?)null), (page.Value.Items.Count, page.Value.Next));
+    }
+
+    [Theory]
+    [InlineData("tryCount")]
+    [InlineData("claimCount")]
+    public async Task QueryAsync_DocumentWithNoCount_GivesSerializationFailed_D602(string count)
+    {
+        // Arrange
+        var store = Store();
+        await store.For(_t1).AddAsync(AMessage(), Ct);
+        var document = Assert.Single(Assert.Single(_database.InsertsOf(_inbox)));
+        document["delivery"].AsBsonDocument.Remove(count); // a required count is missing
+        _database.Finds(_inbox, document);
+
+        // Act
+        var page = await store.For(_t1).QueryAsync(new InboxQuery(), Ct);
+
+        // Assert
+        Assert.Equal((count, (FailureType?)FailureTypes.SerializationFailed), (count, page.Failure?.Type));
     }
 
     [Theory]

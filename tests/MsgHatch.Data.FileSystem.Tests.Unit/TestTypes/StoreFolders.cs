@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 
 /// <summary>Shared by the file store tests: a new temporary root folder, and the message files under it.</summary>
@@ -18,6 +20,14 @@ public static class StoreFolders
         new(
             MessageFiles(rootPath, store).Single(path => path.Contains(id.ToString("D"), StringComparison.Ordinal)),
             FileMode.Open, FileAccess.Read, share);
+
+    /// <summary>Removes one member of the object <c>delivery</c> from the JSON of a message file.</summary>
+    public static void RemoveDeliveryMember(string path, string member)
+    {
+        var root = JsonNode.Parse(File.ReadAllText(path))!;
+        root["delivery"]!.AsObject().Remove(member);
+        File.WriteAllText(path, root.ToJsonString());
+    }
 
     /// <summary>The folder of a file, relative to the root folder, for example <c>inbox/pending</c>.</summary>
     public static string RelativeFolderOf(string rootPath, string path) => Path.GetRelativePath(rootPath, Path.GetDirectoryName(path)!);

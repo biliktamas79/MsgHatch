@@ -10,7 +10,8 @@
     "nextTryAtUtc": "2030-01-01T00:00:00Z",
     "leaseUntilUtc": null,
     "expiresAtUtc": null,
-    "lastError": null
+    "lastError": null,
+    "claimCount": 0
   },
   "tenant": "t1",
   "type": "TestEvent",

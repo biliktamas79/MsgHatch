@@ -463,37 +463,6 @@ public sealed class MongoDbOutboxStoreIntegTests(MongoDbFixture server)
     }
 
     [Fact]
-    public async Task ClaimDueAsync_DocumentOfAnEarlierVersionWithNoClaimCount_GivesTheClaimCount1()
-    {
-        // Arrange
-        var message = await AddAsync(AMessage(T1));
-        await ChangeAsync(message, new BsonDocument("$unset", new BsonDocument("delivery.claimCount", string.Empty)));
-        var fieldsBefore = Assert.Single(await DocumentsAsync())["delivery"].AsBsonDocument.Names.Contains("claimCount");
-
-        // Act
-        var claimed = Assert.Single((await ClaimAsync()).Value.Messages);
-
-        // Assert
-        var stored = Assert.Single(await DocumentsAsync())["delivery"]["claimCount"];
-        Assert.Equal((false, 1, (BsonValue)new BsonInt32(1)), (fieldsBefore, claimed.Delivery.ClaimCount, stored));
-    }
-
-    [Fact]
-    public async Task QueryAsync_DocumentOfAnEarlierVersionWithNoClaimCount_GivesTheClaimCount0()
-    {
-        // Arrange
-        var message = await AddAsync(AMessage(T1));
-        await ChangeAsync(message, new BsonDocument("$unset", new BsonDocument("delivery.claimCount", string.Empty)));
-
-        // Act
-        var page = await TenantStore(T1).QueryAsync(new OutboxQuery(), Ct);
-
-        // Assert
-        var delivery = Assert.Single(page.Value.Items).Delivery;
-        Assert.Equal((message.Delivery.Id, 0), (delivery.Id, delivery.ClaimCount));
-    }
-
-    [Fact]
     public async Task PurgeAsync_1000FinishedDocuments_ReadsThroughTheIndexOfTheFinishTime()
     {
         // Arrange

@@ -10,7 +10,8 @@
     "nextTryAtUtc": "2030-01-01T00:00:00Z",
     "leaseUntilUtc": null,
     "expiresAtUtc": null,
-    "lastError": null
+    "lastError": null,
+    "claimCount": 0
   },
   "sourceMessageId": "0b6c1f7e-2a44-4d8e-9a3b-61c0f5e2d7a9",
   "tenant": "t1",

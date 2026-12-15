@@ -106,22 +106,6 @@ public sealed class SqliteRegistrySettingsStoreUnitTests()
     }
 
     [Fact]
-    public async Task GetEntriesAsync_DatabaseOfAnEarlierPhaseWithNoRegistryTables_CreatesTheTablesAndGivesNoEntries()
-    {
-        // Arrange
-        using var folder = new TenantDatabaseFolder();
-        var connectionString = folder.ConnectionStringOf("version1.db");
-        TestDatabases.Execute(connectionString, TestDatabases.SchemaVersion1);
-        var store = new SqliteRegistrySettingsStore(connectionString);
-
-        // Act
-        var entries = await store.GetEntriesAsync(Ct);
-
-        // Assert
-        Assert.Equal((0, 0), (entries.Value.Channels.Count, entries.Value.MessageTypes.Count));
-    }
-
-    [Fact]
     public async Task SaveChannelEntryAsync_DatabaseInAMissingFolder_GivesUnavailable()
     {
         // Arrange

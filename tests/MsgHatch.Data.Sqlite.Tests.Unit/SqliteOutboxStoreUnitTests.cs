@@ -21,8 +21,6 @@ public sealed class SqliteOutboxStoreUnitTests()
 
     private const string _firstWriterChange = "UPDATE MsgHatchOutbox SET LastError = 'first writer'";
 
-    public static TheoryData<int> UpgradeRounds => [.. Enumerable.Range(1, 20)];
-
     public static TheoryData<string, Func<IOutboxStore, CancellationToken, Task>> NullArgumentRows => new()
     {
         { "query", static (store, ct) => store.QueryAsync(null!, ct).AsTask() },
@@ -222,38 +220,6 @@ public sealed class SqliteOutboxStoreUnitTests()
             [["2", "Up", "Down", "5400000", null, null]],
             TestDatabases.Rows(
                 Store.ConnectionString, "SELECT Version, Kind, PreviousKind, PreviousDurationMs, Reason, NextCheckAtUtc FROM MsgHatchChannelState WHERE Version = 2"));
-    }
-
-    [Fact]
-    public async Task SetChannelDownAsync_DatabaseWithADownRowOfPhase31_AddsTheStateTableAndReadsNoDownState()
-    {
-        // Arrange
-        const string note = "new";
-        TestDatabases.Execute(Store.ConnectionString, $"""
-            {TestDatabases.SchemaVersion1}
-            CREATE TABLE MsgHatchChannelDown (
-                Channel TEXT PRIMARY KEY, Reason TEXT, SinceUtc TEXT, NextCheckAtUtc TEXT, ErrorCode INTEGER, ErrorName TEXT, Note TEXT);
-            INSERT INTO MsgHatchChannelDown VALUES ('{TestChannel.Id.Name}', 'Operator', '{_isoTime}', NULL, NULL, NULL, 'maintenance');
-            """);
-        var down = new ChannelDown
-        {
-            Channel = TestChannel.Id,
-            Reason = ChannelDownReason.Operator,
-            SinceUtc = Now,
-            NextCheckAtUtc = null,
-            ErrorCode = null,
-            ErrorName = null,
-            Note = note,
-        };
-
-        // Act
-        var before = await Store.GetDownChannelsAsync(Ct);
-        var added = await Store.SetChannelDownAsync(down, Ct);
-
-        // Assert
-        Assert.Empty(before.Value);
-        Assert.True(added.Value);
-        Assert.Equal(note, Assert.Single((await Store.GetDownChannelsAsync(Ct)).Value).Note);
     }
 
     [Fact]
@@ -506,14 +472,14 @@ public sealed class SqliteOutboxStoreUnitTests()
     }
 
     [Fact]
-    public async Task ClaimDueAsync_FirstOperationOnADatabase_SetsTheWalJournalAndTheSchemaVersion2()
+    public async Task ClaimDueAsync_FirstOperationOnADatabase_SetsTheWalJournalAndTheSchemaVersion1_D602()
     {
         // Act
         await ClaimAsync();
 
         // Assert
         Assert.Equal(
-            [["wal"], ["2"]],
+            [["wal"], ["1"]],
             [.. TestDatabases.Rows(Store.ConnectionString, "PRAGMA journal_mode"), .. TestDatabases.Rows(Store.ConnectionString, "SELECT Version FROM MsgHatchSchema")]);
     }
 
@@ -586,50 +552,5 @@ public sealed class SqliteOutboxStoreUnitTests()
         // Assert
         var delivery = Assert.Single(claimed.Value.Messages).Delivery;
         Assert.Equal((2, 0), (delivery.ClaimCount, delivery.TryCount));
-    }
-
-    [Fact]
-    public async Task Open_FileOfTheSchemaVersion1WithAStoredMessage_AddsTheColumnAndWritesTheVersion2()
-    {
-        // Arrange
-        var message = await AddAsync(AMessage(T1));
-        using var folder = new TenantDatabaseFolder();
-        var version1 = folder.ConnectionStringOf("version1.db");
-        TestDatabases.Execute(version1, TestDatabases.SchemaVersion1);
-        TestDatabases.CopyRows(Store.ConnectionString, version1, "MsgHatchOutbox", TestDatabases.OutboxColumnsOfVersion1);
-        var store = new SqliteOutboxStore(version1, new MsgHatchJson(TestContentTypes.ARegistry()));
-
-        // Act
-        var claimed = await store.ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct);
-
-        // Assert
-        var versions = TestDatabases.Rows(version1, "SELECT Version FROM MsgHatchSchema ORDER BY Version");
-        var columns = (TestDatabases.ColumnCount(version1, "MsgHatchInbox", "ClaimCount"), TestDatabases.ColumnCount(version1, "MsgHatchOutbox", "ClaimCount"));
-        var delivery = Assert.Single(claimed.Value.Messages).Delivery;
-        Assert.Equal([["1"], ["2"]], versions);
-        Assert.Equal((("1", "1"), message.Delivery.Id, 1), (columns, delivery.Id, delivery.ClaimCount));
-    }
-
-    [Theory]
-    [MemberData(nameof(UpgradeRounds))]
-    public async Task Open_TwoStoresOnAFileOfTheVersion1AtTheSameTime_UpgradeItOneTime(int round)
-    {
-        // Arrange
-        using var folder = new TenantDatabaseFolder();
-        var version1 = folder.ConnectionStringOf("version1.db");
-        TestDatabases.Execute(version1, TestDatabases.SchemaVersion1);
-        var json = new MsgHatchJson(TestContentTypes.ARegistry());
-        var secondConnectionString = $"{version1};Pooling=True";
-        SqliteOutboxStore[] stores = [new(version1, json), new(secondConnectionString, json)]; // 2 connection strings of one file, as 2 processes share no schema state
-
-        // Act
-        var claims = await Task.WhenAll(stores.Select(store =>
-            Task.Run(() => store.ClaimDueAsync(TestChannel.Id, 10, Now, TimeSpan.FromSeconds(30), Ct).AsTask(), Ct)));
-
-        // Assert
-        var versions = TestDatabases.Rows(version1, "SELECT Version FROM MsgHatchSchema ORDER BY Version");
-        var columns = (TestDatabases.ColumnCount(version1, "MsgHatchInbox", "ClaimCount"), TestDatabases.ColumnCount(version1, "MsgHatchOutbox", "ClaimCount"));
-        Assert.Equal((round, (Failure?)null, (Failure?)null, ("1", "1")), (round, claims[0].Failure, claims[1].Failure, columns));
-        Assert.Equal([["1"], ["2"]], versions);
     }
 }
