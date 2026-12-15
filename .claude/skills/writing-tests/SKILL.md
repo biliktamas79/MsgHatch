@@ -222,7 +222,7 @@ A domain interface with more than one implementation gets its use cases once, in
 3. The check `Readme_Snippets_EqualTheirSources` runs in the unit test project, so each pull request checks each snippet.
 4. A README example that needs a server, for example a migration step, stays with its region in the integration test project.
 5. Test the options table with `ReadmeCheck.AssertOptionsTables(typeof(...))`.
-6. `ReadmeStructureUnitTests` of `tests/MsgHatch.Tests.Unit` checks the README of each project under `src/`: no decision id, no section `Version history`, and in a package README the headings `Install`, `Quick start`, and `Links` in this order. `Links` is the last heading. A new package README gets this structure, and a new README snippet goes into `## Quick start` or into a section of its topic.
+6. `ReadmeStructureUnitTests` of `tests/MsgHatch.Tests.Unit` checks the README of each project under `src/`: no decision id or review id, no section `Version history`, and in a package README the headings `Install`, `Quick start`, and `Links` in this order. `Links` is the last heading. A new package README gets this structure, and a new README snippet goes into `## Quick start` or into a section of its topic.
 7. The csharp blocks of the root `README.md` that have a snippet marker equal regions of `tests/MsgHatch.Tests.Unit`. `Readme_RootSnippets_EqualTheirSources` checks them with `ReadmeCheck.AssertRootSnippets()`. A region that the root README does not name is no failure.
 
 ## 12. Run the test and prove that it can fail
