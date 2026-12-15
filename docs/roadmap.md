@@ -8959,7 +8959,7 @@ Open points of phase 83 (2026-12-14), with no change of the code:
 - 7 READMEs under `src/` hold ids of review findings, for example `(I-9, I-10)`, and the structure test finds only decision ids.
 - `coverage.ps1`: PowerShell gives `$null -lt 0` as true, so an assembly with a null figure in `Summary.json` would fail the floor also at its default of 0. No run of this phase had such an assembly.
 - The audit hit of `Microsoft.Bcl.Cryptography` 10.0.2 in the examples.
-- Point 6 of the test guide (and a rule 6 for the root check) waits for the owner.
+- Point 6 of the test guide (and a rule 6 for the root check) waits for the owner. The owner added both as points 6 and 7 of section 11 of the test guide in `f6ddf7fe`, after the tag `phase-83`.
 - The open points of phase 82 that this phase did not close stay.
 
 Steps of the owner after this phase:
@@ -9033,6 +9033,78 @@ The reviews, on the owner's word "Review, then push" (blind `core:pr-review`, ea
 Open points of phase 84 (2026-12-14), with no change of the code:
 - A subscription or a directory entry that a version before 0.28.4 stored with a language with an underscore gives `ValidationFailed` until a person corrects it. So does a directory entry with an empty language, which a version before 0.28.4 sent with the template of the default language.
 - A template that a version before 0.28.4 saved under a language with an underscore can no longer be read, saved, or deleted through the template management, because each of these calls refuses the lookup (the row "a language with an underscore" of the 3 tests of `InvalidLookupRows`). A person changes such a template in the store itself, outside the template management.
+
+### Phase 85: The last changes of the stored formats and the READMEs before 1.0.0
+
+Goal: version 0.29.0 makes the changes that are free before the first publish, and need a new migration or a new version after it. From 1.0.0 on, a change of a stored schema needs a new migration in each provider package (D335), and nuget.org keeps the README of each published version. The owner asked for this phase on 2026-12-15, after a sort of the open points and the later phases by one question: does the item change the public API, a configuration key, an HTTP route, a stored format, or a published README? This phase has the items with a yes. Each other item can come in a 1.x version.
+
+Starting point: `main` at `bfd5a624`, the tag `phase-84`, at the version 0.28.4. No MsgHatch version is on nuget.org: `git tag --list "v*"` gives no tag. The owner decided on 2026-12-07 that the data of each version before 1.0.0 is wiped before the release (the checked facts of phase 80). Facts of the code on `bfd5a624`:
+- The EF Core model gives `TraceParent` and `LastError` of the inbox and the outbox no length. So each `Initial` of the 3 core provider packages has the widest text type, for example `nvarchar(max)` on SQL Server (`src/MsgHatch.Data.EFCore.SqlServer/Migrations/20261207184039_Initial.cs:75`, `:83`, `:134`, and `:142`). This is the later finding EF-27 of the library review.
+- The library writes only the W3C form of `Activity.Id`, or null, as the trace parent of a message (`TraceParents.Of`, `src/MsgHatch/Domain/Telemetry/TraceParents.cs:13`, through `ProcessSpan`). The W3C form of version `00` has 55 characters.
+- `SqliteSchema.Core` has the schema version 2, and one upgrade script that adds the column `ClaimCount` to a database of the version 1 (D515). Each other stored format has the version 1: the files of the file stores, the messages of `MsgHatchJson`, and the schema of the SQLite subscription store.
+- `MsgHatchJson` and the MongoDB stores read a missing `claimCount` as 0 (`src/MsgHatch/Domain/Persistence/MsgHatchJson.cs:447`, and `src/MsgHatch.Data.MongoDb/MessageOperations.cs:120` and `:346`). They read each other member of the delivery state with no default, for example `tryCount`. The decision of 2026-12-07 makes the read of a missing `claimCount` and the upgrade script unneeded (the open points of phase 80).
+- 7 READMEs under `src/` hold ids of review findings: `B-14` and `G-15` in `MsgHatch`, `G-15` in `MsgHatch.Channels.Email`, `I-3` in `MsgHatch.Api.Client`, `I-9` and `I-10` in `MsgHatch.AdminUI.Blazor`, `MsgHatch.Subscriptions.AdminUI.Blazor`, and `MsgHatch.Templates.AdminUI.Blazor`, and `I-10` in `MsgHatch.Templates.Liquid.AdminUI.Blazor`. The structure test finds only a decision id (`\bD\d{1,3}\b`, `tests/Shared/ReadmeCheck.cs:367`). The other tokens of capital letters, a dash, and a number in the READMEs under `src/` have 3 or more letters: `UTF-8`, `SHA-256`, and `GPL-2`.
+
+1. Item 85.1: The last changes of the EF Core model (D601):
+    - `MessageModel` gives `TraceParent` of the inbox and of the outbox the type of a name with `IsName()`: `varchar(256)`, as `TraceType` has. The W3C form of version `00` has 55 characters, so a later version of W3C also has room. The file, SQLite, and MongoDB stores keep no length.
+    - A host that calls `AddAsync` of `IInboxStore` or `IOutboxStore` itself can give a longer trace parent, and a stored trace parent goes on to the outgoing messages of its received message (`ProcessSpan.cs:56`). A longer value then gives `FailureTypes.ValidationFailed` with the dialects of SQL Server, PostgreSQL, and MySQL, and `FailureTypes.Unavailable` with no dialect, as a longer name does. The library itself writes only the W3C form (`NotificationPipeline.cs:62`, `:92`, and `:253`, and `ProcessSpan.cs:25`), and the MassTransit adapter calls only `INotificationService`.
+    - `LastError` keeps no length. The text of a failure has no upper limit, for example the reply of a provider, and a length needs new code that cuts the text and loses a part of it.
+    - `ClaimCount` loses `HasDefaultValue(0)` (`MessageModel.cs:42`). Each add writes the count, and the default was for the column of an upgrade (D515). The change is in this item, so each `Initial` is made one time.
+    - Each of the 3 core provider packages gets a new `Initial`, as item 12 of phase 80 made it: the session deletes the migration, its designer file, and the snapshot of the folder `Migrations`, keeps the `.editorconfig`, and makes `Initial` with the EF Core tools and the commands of section 4.9 of `docs/stores.md`. The SQLite mirror `tests/MsgHatch.Data.EFCore.Tests.Unit/SqliteMigrations` gets a new `Initial` in the same way, and `EntityFrameworkMigrationExtensionsUnitTests` names its new id. The 3 subscription provider packages have no such column, and do not change.
+    - The session compares each new `Initial` with the old one: the only differences are the id, the type of `TraceParent` in the 2 tables, and no default of `ClaimCount`.
+    - The table of the column types in section 4.1 of `docs/stores.md` names the trace parent in the row of the names, and the row of the claim count has no default.
+    - `dotnet-ef` 10.0.2 is a global tool on the machine of the owner, so the item needs no download.
+2. Item 85.2: Each stored format starts at the version 1 (D602, which replaces the upgrade script and the read of a missing count of D515):
+    - `SqliteSchema.Core` gets the schema version 1. Its create script already has the column `ClaimCount`, which becomes `ClaimCount INTEGER`, as `TryCount` is: no `NOT NULL` and no `DEFAULT 0`. The tables of the SQLite stores have no `NOT NULL`, because `INSERT OR IGNORE` also skips a row that breaks it, with no error (`docs/stores.md`), and the reason of the one exception was the upgrade. The store writes the count at each add (`SqliteValues.cs:19` and `:94`), and reads it as it reads `TryCount`.
+    - No schema needs an upgrade script now, so the loop of the upgrade scripts, the write of the new version, and the parameter `upgrades` of `SqliteSchema` go away. The read of the version in its transaction (`BEGIN IMMEDIATE`) and the refusal of a newer version stay. The first change of a SQLite schema in 1.x brings the loop and its 3 tests back from `bfd5a624`.
+    - `MsgHatchJson` and the MongoDB stores read `claimCount` as they read `tryCount`, with no default. The retry of the MongoDB stores reads `$delivery.claimCount` with no `$ifNull`.
+    - Each golden sample of a message with a `delivery` object gets `"claimCount": 0`: `ReceivedMessage.v1.json` and `OutgoingMessage.v1.json` of `tests/MsgHatch.Tests.Unit/Samples`, `OutgoingEmailMessage.v1.json` of `tests/MsgHatch.Channels.Email.Tests.Unit/Samples`, and `OutgoingSignalRMessage.v1.json` of `tests/MsgHatch.Channels.SignalR.Tests.Unit/Samples`.
+    - A SQLite database of 0.27.0 to 0.28.4 has the schema version 2, so it gives `UnsupportedVersion` with the text of a version that is newer than the code. A SQLite database of 0.26.0 or older has the version 1 and no column `ClaimCount`, so it passes the check of the version, and each claim then fails with an error of SQLite (an inference of the review, not a test). The owner wipes each such database before the release (the steps of the owner below).
+    - D602 removes only the 2 reads that the open points of phase 80 name. The reads of an earlier version of D409 (a try with no `providerResponse`), D519 (an empty marker of the file store), and D520 (a MongoDB document with no finish time) stay. Each one reads a missing member as an empty value, and adds no failure.
+    - The texts that name the old state change: D515 and the lines of the claim count and the schema version in `docs/design.md` (lines 1603 and 1609 on `bfd5a624`), `docs/stores.md` (the schema table of the SQLite stores, section 3.8, and the sentences about a missing `claimCount` and the `DEFAULT 0`), the comment of `SqliteSchema`, and the README of `MsgHatch.Data.Sqlite`.
+3. Item 85.3: No README under `src/` has a review id (D603):
+    - `ReadmeCheck.FindStructureFailures` also fails for 1 or 2 capital letters, a dash, and a number, for example `I-10` or `EF-27`. `UTF-8`, `SHA-256`, and `GPL-2` have 3 or more letters, so they stay allowed. A later README text with a token such as `P-256` fails the check, and is written in other words.
+    - Each of the 7 sentences already states its rule, so only the ids in parentheses go away.
+    - The test `Readme_OfAProject_HasNoDecisionIdAndTheStructureOfItsKind` gets the name `Readme_OfAProject_HasNoDecisionOrReviewIdAndTheStructureOfItsKind`. The 2 README rules of `AGENTS.md` and D595 name the review id.
+4. The version item: `VersionPrefix` 0.29.0, the minor, because items 85.1 and 85.2 change stored formats, and before 1.0.0 a breaking change raises the minor. The entry 1.0.0 of `CHANGELOG.md` in step 1 of the release plan names 0.29.0 in place of 0.28.2. The status line of the root `README.md` names the version.
+5. The docs item: the commits and the checked facts in this text, D601 to D603 in the design, and phase 85 as done in `AGENTS.md`. The release 1.0.0 then gets the number 86 (D398).
+
+Checks before the code:
+- Item 85.2: which failure a stored message with no `tryCount` gives in the file store, in `MsgHatchJson`, and in the MongoDB store. A message with no `claimCount` then gives the same failure, and its test asserts that failure.
+- Item 85.2: each user of the fixture `TestDatabases.SchemaVersion1` of `tests/MsgHatch.Data.Sqlite.Tests.Unit`: the 3 tests of the upgrade (`SqliteInboxStoreUnitTests.cs:219`, and `SqliteOutboxStoreUnitTests.cs:592` and `:615`), and `GetEntriesAsync_DatabaseOfAnEarlierPhaseWithNoRegistryTables_CreatesTheTablesAndGivesNoEntries` of `SqliteRegistrySettingsStoreUnitTests`. Each one tests a database of a 0.x version, so it goes away with the fixture.
+
+Checked before this plan, with no item:
+- `release-tag.ps1`, an open point of phase 83: `NuGet.Versioning` of the installed .NET SDK refuses `1.0.0-rc.01` and `1.0.0-01`, so the pack of such a tag fails before the publish (an inference: no pack ran). It accepts `1.0.0--`, and SemVer 2.0 allows the prerelease `-`. So the script does not change.
+- The editor extension point of D240, for the block builder of "Later phases": `TemplateEditorRegistration` and `TemplateEditors` are internal. The public members are `AddTemplateEditor<TEditor>(engine)` and the class `TemplateEditorBase`. A choice of editors needs a new overload of `AddTemplateEditor`, or a property of `TemplateEditorBase` that is not abstract. Neither is a breaking change, so a 1.x version can add the block builder.
+
+Not in this phase:
+- A length of `LastError` (item 85.1).
+- The reads of an earlier version of D409, D519, and D520 (item 85.2).
+- The other open points of phases 80 to 84, and the items of "Later phases". None changes a frozen part, so a 1.0.x or 1.x version can bring each one.
+
+Tests, each one fails first:
+- Item 85.1: a test of `tests/MsgHatch.Data.EFCore.Tests.Unit` reads the model of `MsgHatchDbContext`, with no connection: `TraceParent` of the inbox and of the outbox has the maximum length 256 and is not Unicode, and `ClaimCount` has no default value. It fails on the old model. After the change of the model, the tests `HasPendingModelChanges_...` of the 3 provider unit projects and of the SQLite mirror fail until each `Initial` is new.
+- Item 85.2, in `tests/MsgHatch.Data.Sqlite.Tests.Unit`: a new database gets the version 1, and a database of the version 2 gives `UnsupportedVersion`. The second test fails on the old code, which accepts the version 2.
+- Item 85.2: a stored message with no `claimCount` gives the failure of a message with no `tryCount`: in `MsgHatchJsonUnitTests` of `tests/MsgHatch.Tests.Unit` (in place of the tests at `:105` and `:119`), in the inbox and outbox classes of `tests/MsgHatch.Data.FileSystem.Tests.Unit` (in place of `ClaimDueAsync_FileOfAnEarlierVersionWithNoClaimCount_GivesTheClaimCount1`), and in `tests/MsgHatch.Data.MongoDb.Tests.Unit` with a doubled collection, as `MongoDbInboxStoreUnitTests.Claim.cs` reads a document of a newer version (in place of the 4 tests `ClaimDueAsync_DocumentOfAnEarlierVersionWithNoClaimCount_GivesTheClaimCount1` and `QueryAsync_DocumentOfAnEarlierVersionWithNoClaimCount_GivesTheClaimCount0` of the inbox and the outbox in `tests/MsgHatch.Data.MongoDb.Tests.Integration`). Each new test fails on the old code, which reads the count 0. The golden sample tests of `MsgHatch.Tests.Unit`, `MsgHatch.Channels.Email.Tests.Unit`, and `MsgHatch.Channels.SignalR.Tests.Unit` fail after the change of the reads, until each sample has `claimCount`.
+- Item 85.3: a theory of `ReadmeCheckUnitTests` beside its tests of the decision id: `I-10` and `EF-27` give a failure, and `UTF-8`, `SHA-256`, and `GPL-2` give none. Its rows of a review id fail on the old pattern. Then the change of `FindStructureFailures` makes the structure test fail for the 7 READMEs, and the change of the READMEs makes it pass.
+
+Commits, one for each concern:
+1. "Plan phase 85 with the last changes before 1.0.0" (this text)
+2. "Give TraceParent the length of a name and ClaimCount no default in the EF Core stores" (item 85.1)
+3. "Start each stored format at version 1" (item 85.2)
+4. "Remove the review ids from the package READMEs" (item 85.3)
+5. "Raise the version to 0.29.0" (the version item)
+6. The records of the phase end (the docs item)
+
+Done when: the build has no errors and no warnings. Each unit test project passes, one project at a time, with `pwsh ./coverage.ps1`. `pwsh ./pack.ps1` passes with 46 packages of 0.29.0. The diff of the `PublicAPI` files since `bfd5a624` is empty. The EF Core and MongoDB integration projects pass on containers of the lease tool, or in the job `integration` of the pushed `main` before the tag `phase-85`.
+
+The review of this plan (2026-12-15), Fable with the tool `delivery:deep-reasoner`: CHANGES NEEDED with 0 blockers, 8 should-fix findings, and 3 nits. This text has the fix of each one: the golden samples, the list of the tests, a SQLite file of 0.26.0 or older, the upgrade loop with no version, the texts of the old state, the defaults of `ClaimCount`, a longer trace parent from a host, a test of the pattern of the review id, the type of a name for `TraceParent` (nit 9), a later token such as `P-256` (nit 10), and the other reads of an earlier version (nit 11). The delta review of the same reviewer found all 11 fixed, and gave 1 should-fix and 1 nit: the `NOT NULL` of the SQLite column `ClaimCount`, and the level of the 4 MongoDB tests. This text has both fixes, and the reviewer approved the plan with the first one. Open points of the review:
+- MySQL with no strict mode can cut a longer value with no error. This is the same for each column of a name.
+- The 55 characters of `Activity.Id` come from the W3C form, not from a probe. The length 256 does not depend on them.
+
+Steps of the owner after this phase:
+- Wipe the data of each version before 0.29.0, as the decision of 2026-12-07 says: drop each local database that such a version migrated, delete each SQLite file of such a version, for example `msghatch-example.db` of `ExampleApp`, and drop each local MongoDB database of such a version. A session drops only the test databases, which the tests drop and create themselves.
+- Add the review id to point 6 of section 11 of the test guide, as for `f6ddf7fe`: "no decision id" becomes "no decision id or review id".
 
 ### Later phases
 
