@@ -71,14 +71,14 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                     LeaseUntilUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
                     ExpiresAtUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
                     LastError = table.Column<string>(type: "TEXT", nullable: true),
-                    ClaimCount = table.Column<int>(type: "INTEGER", nullable: false, defaultValue: 0),
+                    ClaimCount = table.Column<int>(type: "INTEGER", nullable: false),
                     ClaimToken = table.Column<string>(type: "TEXT", unicode: false, fixedLength: true, maxLength: 36, nullable: true),
                     ClaimedDueAtUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
                     SchemaVersion = table.Column<int>(type: "INTEGER", nullable: false),
                     ContentType = table.Column<string>(type: "TEXT", unicode: false, maxLength: 256, nullable: false),
                     ContentVersion = table.Column<int>(type: "INTEGER", nullable: false),
                     Flags = table.Column<long>(type: "INTEGER", nullable: false),
-                    TraceParent = table.Column<string>(type: "TEXT", nullable: true),
+                    TraceParent = table.Column<string>(type: "TEXT", unicode: false, maxLength: 256, nullable: true),
                     Content = table.Column<string>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
@@ -130,14 +130,14 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                     LeaseUntilUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
                     ExpiresAtUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
                     LastError = table.Column<string>(type: "TEXT", nullable: true),
-                    ClaimCount = table.Column<int>(type: "INTEGER", nullable: false, defaultValue: 0),
+                    ClaimCount = table.Column<int>(type: "INTEGER", nullable: false),
                     ClaimToken = table.Column<string>(type: "TEXT", unicode: false, fixedLength: true, maxLength: 36, nullable: true),
                     ClaimedDueAtUtc = table.Column<DateTime>(type: "TEXT", nullable: true),
                     SchemaVersion = table.Column<int>(type: "INTEGER", nullable: false),
                     ContentType = table.Column<string>(type: "TEXT", unicode: false, maxLength: 256, nullable: false),
                     ContentVersion = table.Column<int>(type: "INTEGER", nullable: false),
                     Flags = table.Column<long>(type: "INTEGER", nullable: false),
-                    TraceParent = table.Column<string>(type: "TEXT", nullable: true),
+                    TraceParent = table.Column<string>(type: "TEXT", unicode: false, maxLength: 256, nullable: true),
                     Content = table.Column<string>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>

@@ -20,7 +20,7 @@ namespace MsgHatch.Data.EFCore.PostgreSql.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema(Schema)
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -92,9 +92,7 @@ namespace MsgHatch.Data.EFCore.PostgreSql.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Sequence"));
 
                     b.Property<int>("ClaimCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0);
+                        .HasColumnType("integer");
 
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)
@@ -169,7 +167,9 @@ namespace MsgHatch.Data.EFCore.PostgreSql.Migrations
                         .UseCollation(TextCollation);
 
                     b.Property<string>("TraceParent")
-                        .HasColumnType("text")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<int>("TryCount")
@@ -209,9 +209,7 @@ namespace MsgHatch.Data.EFCore.PostgreSql.Migrations
                         .UseCollation(TextCollation);
 
                     b.Property<int>("ClaimCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0);
+                        .HasColumnType("integer");
 
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)
@@ -317,7 +315,9 @@ namespace MsgHatch.Data.EFCore.PostgreSql.Migrations
                         .HasColumnType(JsonColumnType);
 
                     b.Property<string>("TraceParent")
-                        .HasColumnType("text")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("TraceType")

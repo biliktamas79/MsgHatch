@@ -17,7 +17,7 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("msghatch")
-                .HasAnnotation("ProductVersion", "10.0.15");
+                .HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("MsgHatch.Data.EFCore.Messages.ChannelStateRow", b =>
                 {
@@ -78,9 +78,7 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("ClaimCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER")
-                        .HasDefaultValue(0);
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)
@@ -149,6 +147,8 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("TraceParent")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("TryCount")
@@ -185,9 +185,7 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("ClaimCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER")
-                        .HasDefaultValue(0);
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)
@@ -283,6 +281,8 @@ namespace MsgHatch.Data.EFCore.Tests.Unit.SqliteMigrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("TraceParent")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("TraceType")

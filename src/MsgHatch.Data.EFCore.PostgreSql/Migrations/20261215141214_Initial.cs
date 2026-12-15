@@ -74,14 +74,14 @@ namespace MsgHatch.Data.EFCore.PostgreSql.Migrations
                     LeaseUntilUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     ExpiresAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     LastError = table.Column<string>(type: "text", nullable: true, collation: TextCollation),
-                    ClaimCount = table.Column<int>(type: "integer", nullable: false, defaultValue: 0),
+                    ClaimCount = table.Column<int>(type: "integer", nullable: false),
                     ClaimToken = table.Column<string>(type: "character(36)", unicode: false, fixedLength: true, maxLength: 36, nullable: true, collation: TextCollation),
                     ClaimedDueAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     SchemaVersion = table.Column<int>(type: "integer", nullable: false),
                     ContentType = table.Column<string>(type: "character varying(256)", unicode: false, maxLength: 256, nullable: false, collation: TextCollation),
                     ContentVersion = table.Column<int>(type: "integer", nullable: false),
                     Flags = table.Column<long>(type: "bigint", nullable: false),
-                    TraceParent = table.Column<string>(type: "text", nullable: true, collation: TextCollation),
+                    TraceParent = table.Column<string>(type: "character varying(256)", unicode: false, maxLength: 256, nullable: true, collation: TextCollation),
                     Content = table.Column<string>(type: JsonColumnType, nullable: false)
                 },
                 constraints: table =>
@@ -133,14 +133,14 @@ namespace MsgHatch.Data.EFCore.PostgreSql.Migrations
                     LeaseUntilUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     ExpiresAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     LastError = table.Column<string>(type: "text", nullable: true, collation: TextCollation),
-                    ClaimCount = table.Column<int>(type: "integer", nullable: false, defaultValue: 0),
+                    ClaimCount = table.Column<int>(type: "integer", nullable: false),
                     ClaimToken = table.Column<string>(type: "character(36)", unicode: false, fixedLength: true, maxLength: 36, nullable: true, collation: TextCollation),
                     ClaimedDueAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     SchemaVersion = table.Column<int>(type: "integer", nullable: false),
                     ContentType = table.Column<string>(type: "character varying(256)", unicode: false, maxLength: 256, nullable: false, collation: TextCollation),
                     ContentVersion = table.Column<int>(type: "integer", nullable: false),
                     Flags = table.Column<long>(type: "bigint", nullable: false),
-                    TraceParent = table.Column<string>(type: "text", nullable: true, collation: TextCollation),
+                    TraceParent = table.Column<string>(type: "character varying(256)", unicode: false, maxLength: 256, nullable: true, collation: TextCollation),
                     Content = table.Column<string>(type: JsonColumnType, nullable: false)
                 },
                 constraints: table =>

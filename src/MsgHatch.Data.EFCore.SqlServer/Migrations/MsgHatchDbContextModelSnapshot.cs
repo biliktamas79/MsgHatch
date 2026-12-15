@@ -20,7 +20,7 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema(Schema)
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -92,9 +92,7 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Sequence"));
 
                     b.Property<int>("ClaimCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                        .HasColumnType("int");
 
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)
@@ -169,7 +167,9 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                         .UseCollation(TextCollation);
 
                     b.Property<string>("TraceParent")
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<int>("TryCount")
@@ -210,9 +210,7 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                         .UseCollation(TextCollation);
 
                     b.Property<int>("ClaimCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                        .HasColumnType("int");
 
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)
@@ -318,7 +316,9 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                         .HasColumnType(JsonColumnType);
 
                     b.Property<string>("TraceParent")
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("TraceType")

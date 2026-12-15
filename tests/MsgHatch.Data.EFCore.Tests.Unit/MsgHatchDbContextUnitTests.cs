@@ -161,6 +161,26 @@ public sealed class MsgHatchDbContextUnitTests
     }
 
     [Fact]
+    public async Task Model_TraceParentAndClaimCount_AreANameAndACountWithNoDefault_D601()
+    {
+        // Arrange
+        await using var context = await new SqliteTestDatabase().Contexts.CreateDbContextAsync(Ct);
+
+        // Act
+        var columns = context.GetService<IDesignTimeModel>().Model.GetEntityTypes()
+            .SelectMany(static type => type.GetProperties().Select(property => (Table: type.GetTableName(), Property: property)))
+            .Where(static column => column.Property.Name is "TraceParent" or "ClaimCount")
+            .Select(static column => $"{column.Table}.{column.Property.Name}: length {column.Property.GetMaxLength()}, unicode {column.Property.IsUnicode()}, default {column.Property.FindAnnotation(RelationalAnnotationNames.DefaultValue)?.Value}")
+            .Order(StringComparer.Ordinal);
+
+        // Assert
+        Assert.Equal(
+            ["Inbox.ClaimCount: length , unicode , default ", "Inbox.TraceParent: length 256, unicode False, default ",
+                "Outbox.ClaimCount: length , unicode , default ", "Outbox.TraceParent: length 256, unicode False, default "],
+            columns);
+    }
+
+    [Fact]
     public async Task Model_IndexesAndKeys_HaveNamesWithNoPrefix()
     {
         // Arrange

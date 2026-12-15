@@ -39,8 +39,8 @@ internal static class MessageModel
         message.Property(static row => row.Id).IsGuid();
         message.Property(static row => row.Status).IsEnum();
         message.Property(static row => row.ClaimToken).IsGuid();
-        message.Property(static row => row.ClaimCount).HasDefaultValue(0);
         message.Property(static row => row.ContentType).IsName();
+        message.Property(static row => row.TraceParent).IsName();
         message.Property(static row => row.Content).IsJson(jsonColumnType);
         message.HasIndex(static row => new { row.TenantId, row.CreatedAtUtc, row.Id }).HasDatabaseName($"IX_{table}_Created");
         message.HasIndex(static row => new { row.Status, row.LastTryAtUtc, row.CreatedAtUtc }).HasDatabaseName($"IX_{table}_Purge");

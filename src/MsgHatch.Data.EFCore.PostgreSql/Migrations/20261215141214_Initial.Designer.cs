@@ -2,19 +2,19 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using MsgHatch.Data.EFCore;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 using MsgHatch.Data.EFCore.Migrations;
 
 #nullable disable
 
-namespace MsgHatch.Data.EFCore.MySql.Migrations
+namespace MsgHatch.Data.EFCore.PostgreSql.Migrations
 {
     [DbContext(typeof(MsgHatchDbContext))]
-    [Migration("20261207184050_Initial")]
+    [Migration("20261215141214_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -22,45 +22,45 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
-                .HasAnnotation("Relational:MaxIdentifierLength", 64);
+                .HasDefaultSchema(Schema)
+                .HasAnnotation("ProductVersion", "10.0.16")
+                .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            MySqlModelBuilderExtensions.HasCharSet(modelBuilder, "utf8mb4", DelegationModes.ApplyToTables);
-            MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
+            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("MsgHatch.Data.EFCore.Messages.ChannelStateRow", b =>
                 {
                     b.Property<string>("Channel")
                         .HasMaxLength(256)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(256)")
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<int>("Version")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int?>("ErrorCode")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("ErrorName")
                         .HasMaxLength(256)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(256)")
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(32)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(32)")
+                        .HasColumnType("character varying(32)")
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime?>("NextCheckAtUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Note")
                         .HasMaxLength(500)
-                        .HasColumnType("varchar(500)")
+                        .HasColumnType("character varying(500)")
                         .UseCollation(TextCollation);
 
                     b.Property<long?>("PreviousDurationMs")
@@ -69,21 +69,21 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                     b.Property<string>("PreviousKind")
                         .HasMaxLength(32)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(32)")
+                        .HasColumnType("character varying(32)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("Reason")
                         .HasMaxLength(32)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(32)")
+                        .HasColumnType("character varying(32)")
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime>("SinceUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Channel", "Version");
 
-                    b.ToTable("MsgHatchChannelState", (string)null);
+                    b.ToTable("ChannelState", Schema);
                 });
 
             modelBuilder.Entity("MsgHatch.Data.EFCore.Messages.InboxRow", b =>
@@ -92,22 +92,20 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Sequence"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Sequence"));
 
                     b.Property<int>("ClaimCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                        .HasColumnType("integer");
 
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(36)")
-                        .IsFixedLength(false)
+                        .HasColumnType("character(36)")
+                        .IsFixedLength()
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime?>("ClaimedDueAtUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Content")
                         .IsRequired()
@@ -117,17 +115,17 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                         .IsRequired()
                         .HasMaxLength(256)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(256)")
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<int>("ContentVersion")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("ExpiresAtUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("Flags")
                         .HasColumnType("bigint");
@@ -135,48 +133,50 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                     b.Property<string>("Id")
                         .HasMaxLength(36)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(36)")
-                        .IsFixedLength(false)
+                        .HasColumnType("character(36)")
+                        .IsFixedLength()
                         .UseCollation(TextCollation);
 
                     b.Property<string>("LastError")
-                        .HasColumnType("longtext")
+                        .HasColumnType("text")
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime?>("LastTryAtUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("LeaseUntilUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("MaxTryCount")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("NextTryAtUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("SchemaVersion")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(32)")
+                        .HasColumnType("character varying(32)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("varchar(256)")
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("TraceParent")
-                        .HasColumnType("longtext")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<int>("TryCount")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.HasKey("Sequence");
 
@@ -193,7 +193,7 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                     b.HasIndex("TenantId", "CreatedAtUtc", "Id")
                         .HasDatabaseName("IX_Inbox_Created");
 
-                    b.ToTable("MsgHatchInbox", (string)null);
+                    b.ToTable("Inbox", Schema);
                 });
 
             modelBuilder.Entity("MsgHatch.Data.EFCore.Messages.OutboxRow", b =>
@@ -202,29 +202,27 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Sequence"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Sequence"));
 
                     b.Property<string>("Channel")
                         .IsRequired()
                         .HasMaxLength(256)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(256)")
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<int>("ClaimCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                        .HasColumnType("integer");
 
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(36)")
-                        .IsFixedLength(false)
+                        .HasColumnType("character(36)")
+                        .IsFixedLength()
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime?>("ClaimedDueAtUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Content")
                         .IsRequired()
@@ -234,17 +232,17 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                         .IsRequired()
                         .HasMaxLength(256)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(256)")
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<int>("ContentVersion")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("ExpiresAtUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("Flags")
                         .HasColumnType("bigint");
@@ -252,81 +250,83 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                     b.Property<string>("Id")
                         .HasMaxLength(36)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(36)")
-                        .IsFixedLength(false)
+                        .HasColumnType("character(36)")
+                        .IsFixedLength()
                         .UseCollation(TextCollation);
 
                     b.Property<string>("LastError")
-                        .HasColumnType("longtext")
+                        .HasColumnType("text")
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime?>("LastTryAtUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("LeaseUntilUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("MaxTryCount")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("MessageType")
                         .IsRequired()
                         .HasMaxLength(256)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(256)")
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime>("NextTryAtUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("SchemaVersion")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("SourceMessageId")
                         .IsRequired()
                         .HasMaxLength(36)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(36)")
-                        .IsFixedLength(false)
+                        .HasColumnType("character(36)")
+                        .IsFixedLength()
                         .UseCollation(TextCollation);
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(32)")
+                        .HasColumnType("character varying(32)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("TargetId")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("varchar(256)")
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("TargetKind")
                         .IsRequired()
                         .HasMaxLength(32)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(32)")
+                        .HasColumnType("character varying(32)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("varchar(256)")
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("Trace")
                         .HasColumnType(JsonColumnType);
 
                     b.Property<string>("TraceParent")
-                        .HasColumnType("longtext")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("TraceType")
                         .HasMaxLength(256)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(256)")
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("Tries")
@@ -334,7 +334,7 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                         .HasColumnType(JsonColumnType);
 
                     b.Property<int>("TryCount")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.HasKey("Sequence");
 
@@ -360,7 +360,7 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                     b.HasIndex("Status", "Channel", "MessageType", "Flags", "NextTryAtUtc")
                         .HasDatabaseName("IX_Outbox_Pending");
 
-                    b.ToTable("MsgHatchOutbox", (string)null);
+                    b.ToTable("Outbox", Schema);
                 });
 
             modelBuilder.Entity("MsgHatch.Data.EFCore.Registry.ChannelEntryRow", b =>
@@ -368,31 +368,31 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                     b.Property<string>("Channel")
                         .HasMaxLength(256)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(256)")
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
-                        .HasColumnType("varchar(2000)")
+                        .HasColumnType("character varying(2000)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("DisplayName")
                         .HasMaxLength(200)
-                        .HasColumnType("varchar(200)")
+                        .HasColumnType("character varying(200)")
                         .UseCollation(TextCollation);
 
                     b.Property<bool>("Enabled")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime>("LastModifiedAtUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Revision")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.HasKey("Channel");
 
-                    b.ToTable("MsgHatchChannelEntry", (string)null);
+                    b.ToTable("ChannelEntry", Schema);
                 });
 
             modelBuilder.Entity("MsgHatch.Data.EFCore.Registry.MessageTypeEntryRow", b =>
@@ -400,12 +400,12 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                     b.Property<string>("Type")
                         .HasMaxLength(256)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(256)")
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
-                        .HasColumnType("varchar(2000)")
+                        .HasColumnType("character varying(2000)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("DisabledChannels")
@@ -414,49 +414,49 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
 
                     b.Property<string>("DisplayName")
                         .HasMaxLength(200)
-                        .HasColumnType("varchar(200)")
+                        .HasColumnType("character varying(200)")
                         .UseCollation(TextCollation);
 
                     b.Property<bool>("Enabled")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime>("LastModifiedAtUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Revision")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.HasKey("Type");
 
-                    b.ToTable("MsgHatchMessageTypeEntry", (string)null);
+                    b.ToTable("MessageTypeEntry", Schema);
                 });
 
             modelBuilder.Entity("MsgHatch.Data.EFCore.Registry.TenantEntryRow", b =>
                 {
                     b.Property<string>("Tenant")
                         .HasMaxLength(256)
-                        .HasColumnType("varchar(256)")
+                        .HasColumnType("character varying(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
-                        .HasColumnType("varchar(2000)")
+                        .HasColumnType("character varying(2000)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("DisplayName")
                         .HasMaxLength(200)
-                        .HasColumnType("varchar(200)")
+                        .HasColumnType("character varying(200)")
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime>("LastModifiedAtUtc")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Revision")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.HasKey("Tenant");
 
-                    b.ToTable("MsgHatchTenantEntry", (string)null);
+                    b.ToTable("TenantEntry", Schema);
                 });
 #pragma warning restore 612, 618
         }

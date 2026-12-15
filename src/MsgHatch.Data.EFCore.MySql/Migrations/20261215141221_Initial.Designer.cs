@@ -11,10 +11,10 @@ using MsgHatch.Data.EFCore.Migrations;
 
 #nullable disable
 
-namespace MsgHatch.Data.EFCore.SqlServer.Migrations
+namespace MsgHatch.Data.EFCore.MySql.Migrations
 {
     [DbContext(typeof(MsgHatchDbContext))]
-    [Migration("20261207184039_Initial")]
+    [Migration("20261215141221_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -22,11 +22,11 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasDefaultSchema(Schema)
-                .HasAnnotation("ProductVersion", "10.0.15")
-                .HasAnnotation("Relational:MaxIdentifierLength", 128);
+                .HasAnnotation("ProductVersion", "10.0.16")
+                .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
-            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+            MySqlModelBuilderExtensions.HasCharSet(modelBuilder, "utf8mb4", DelegationModes.ApplyToTables);
+            MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
             modelBuilder.Entity("MsgHatch.Data.EFCore.Messages.ChannelStateRow", b =>
                 {
@@ -56,11 +56,11 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime?>("NextCheckAtUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("Note")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
+                        .HasColumnType("varchar(500)")
                         .UseCollation(TextCollation);
 
                     b.Property<long?>("PreviousDurationMs")
@@ -79,11 +79,11 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime>("SinceUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.HasKey("Channel", "Version");
 
-                    b.ToTable("ChannelState", Schema);
+                    b.ToTable("MsgHatchChannelState", (string)null);
                 });
 
             modelBuilder.Entity("MsgHatch.Data.EFCore.Messages.InboxRow", b =>
@@ -92,22 +92,20 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Sequence"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Sequence"));
 
                     b.Property<int>("ClaimCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                        .HasColumnType("int");
 
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)
                         .IsUnicode(false)
-                        .HasColumnType("char(36)")
-                        .IsFixedLength()
+                        .HasColumnType("varchar(36)")
+                        .IsFixedLength(false)
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime?>("ClaimedDueAtUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("Content")
                         .IsRequired()
@@ -124,10 +122,10 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<DateTime?>("ExpiresAtUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<long>("Flags")
                         .HasColumnType("bigint");
@@ -135,25 +133,25 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                     b.Property<string>("Id")
                         .HasMaxLength(36)
                         .IsUnicode(false)
-                        .HasColumnType("char(36)")
-                        .IsFixedLength()
+                        .HasColumnType("varchar(36)")
+                        .IsFixedLength(false)
                         .UseCollation(TextCollation);
 
                     b.Property<string>("LastError")
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("longtext")
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime?>("LastTryAtUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<DateTime?>("LeaseUntilUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<int>("MaxTryCount")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("NextTryAtUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<int>("SchemaVersion")
                         .HasColumnType("int");
@@ -168,11 +166,13 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)")
+                        .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("TraceParent")
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<int>("TryCount")
@@ -182,8 +182,7 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
 
                     b.HasIndex("TenantId", "Id")
                         .IsUnique()
-                        .HasDatabaseName("UX_Inbox_Key")
-                        .HasFilter("[Id] IS NOT NULL");
+                        .HasDatabaseName("UX_Inbox_Key");
 
                     b.HasIndex("Status", "LastTryAtUtc", "CreatedAtUtc")
                         .HasDatabaseName("IX_Inbox_Purge");
@@ -194,7 +193,7 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                     b.HasIndex("TenantId", "CreatedAtUtc", "Id")
                         .HasDatabaseName("IX_Inbox_Created");
 
-                    b.ToTable("Inbox", Schema);
+                    b.ToTable("MsgHatchInbox", (string)null);
                 });
 
             modelBuilder.Entity("MsgHatch.Data.EFCore.Messages.OutboxRow", b =>
@@ -203,7 +202,7 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Sequence"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Sequence"));
 
                     b.Property<string>("Channel")
                         .IsRequired()
@@ -213,19 +212,17 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                         .UseCollation(TextCollation);
 
                     b.Property<int>("ClaimCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
+                        .HasColumnType("int");
 
                     b.Property<string>("ClaimToken")
                         .HasMaxLength(36)
                         .IsUnicode(false)
-                        .HasColumnType("char(36)")
-                        .IsFixedLength()
+                        .HasColumnType("varchar(36)")
+                        .IsFixedLength(false)
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime?>("ClaimedDueAtUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("Content")
                         .IsRequired()
@@ -242,10 +239,10 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<DateTime?>("ExpiresAtUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<long>("Flags")
                         .HasColumnType("bigint");
@@ -253,19 +250,19 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                     b.Property<string>("Id")
                         .HasMaxLength(36)
                         .IsUnicode(false)
-                        .HasColumnType("char(36)")
-                        .IsFixedLength()
+                        .HasColumnType("varchar(36)")
+                        .IsFixedLength(false)
                         .UseCollation(TextCollation);
 
                     b.Property<string>("LastError")
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("longtext")
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime?>("LastTryAtUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<DateTime?>("LeaseUntilUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<int>("MaxTryCount")
                         .HasColumnType("int");
@@ -278,7 +275,7 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime>("NextTryAtUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<int>("SchemaVersion")
                         .HasColumnType("int");
@@ -287,8 +284,8 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                         .IsRequired()
                         .HasMaxLength(36)
                         .IsUnicode(false)
-                        .HasColumnType("char(36)")
-                        .IsFixedLength()
+                        .HasColumnType("varchar(36)")
+                        .IsFixedLength(false)
                         .UseCollation(TextCollation);
 
                     b.Property<string>("Status")
@@ -301,7 +298,7 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                     b.Property<string>("TargetId")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)")
+                        .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("TargetKind")
@@ -314,14 +311,16 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)")
+                        .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("Trace")
                         .HasColumnType(JsonColumnType);
 
                     b.Property<string>("TraceParent")
-                        .HasColumnType("nvarchar(max)")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("TraceType")
@@ -341,8 +340,7 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
 
                     b.HasIndex("Id")
                         .IsUnique()
-                        .HasDatabaseName("UX_Outbox_Id")
-                        .HasFilter("[Id] IS NOT NULL");
+                        .HasDatabaseName("UX_Outbox_Id");
 
                     b.HasIndex("SourceMessageId")
                         .HasDatabaseName("IX_Outbox_Source");
@@ -362,7 +360,7 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
                     b.HasIndex("Status", "Channel", "MessageType", "Flags", "NextTryAtUtc")
                         .HasDatabaseName("IX_Outbox_Pending");
 
-                    b.ToTable("Outbox", Schema);
+                    b.ToTable("MsgHatchOutbox", (string)null);
                 });
 
             modelBuilder.Entity("MsgHatch.Data.EFCore.Registry.ChannelEntryRow", b =>
@@ -375,26 +373,26 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnType("varchar(2000)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("DisplayName")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
+                        .HasColumnType("varchar(200)")
                         .UseCollation(TextCollation);
 
                     b.Property<bool>("Enabled")
-                        .HasColumnType("bit");
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<DateTime>("LastModifiedAtUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<int>("Revision")
                         .HasColumnType("int");
 
                     b.HasKey("Channel");
 
-                    b.ToTable("ChannelEntry", Schema);
+                    b.ToTable("MsgHatchChannelEntry", (string)null);
                 });
 
             modelBuilder.Entity("MsgHatch.Data.EFCore.Registry.MessageTypeEntryRow", b =>
@@ -407,7 +405,7 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnType("varchar(2000)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("DisabledChannels")
@@ -416,49 +414,49 @@ namespace MsgHatch.Data.EFCore.SqlServer.Migrations
 
                     b.Property<string>("DisplayName")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
+                        .HasColumnType("varchar(200)")
                         .UseCollation(TextCollation);
 
                     b.Property<bool>("Enabled")
-                        .HasColumnType("bit");
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<DateTime>("LastModifiedAtUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<int>("Revision")
                         .HasColumnType("int");
 
                     b.HasKey("Type");
 
-                    b.ToTable("MessageTypeEntry", Schema);
+                    b.ToTable("MsgHatchMessageTypeEntry", (string)null);
                 });
 
             modelBuilder.Entity("MsgHatch.Data.EFCore.Registry.TenantEntryRow", b =>
                 {
                     b.Property<string>("Tenant")
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)")
+                        .HasColumnType("varchar(256)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnType("varchar(2000)")
                         .UseCollation(TextCollation);
 
                     b.Property<string>("DisplayName")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
+                        .HasColumnType("varchar(200)")
                         .UseCollation(TextCollation);
 
                     b.Property<DateTime>("LastModifiedAtUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("datetime(6)");
 
                     b.Property<int>("Revision")
                         .HasColumnType("int");
 
                     b.HasKey("Tenant");
 
-                    b.ToTable("TenantEntry", Schema);
+                    b.ToTable("MsgHatchTenantEntry", (string)null);
                 });
 #pragma warning restore 612, 618
         }

@@ -70,14 +70,14 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                     LeaseUntilUtc = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     ExpiresAtUtc = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     LastError = table.Column<string>(type: "longtext", nullable: true, collation: TextCollation),
-                    ClaimCount = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
+                    ClaimCount = table.Column<int>(type: "int", nullable: false),
                     ClaimToken = table.Column<string>(type: "varchar(36)", unicode: false, maxLength: 36, nullable: true, collation: TextCollation),
                     ClaimedDueAtUtc = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     SchemaVersion = table.Column<int>(type: "int", nullable: false),
                     ContentType = table.Column<string>(type: "varchar(256)", unicode: false, maxLength: 256, nullable: false, collation: TextCollation),
                     ContentVersion = table.Column<int>(type: "int", nullable: false),
                     Flags = table.Column<long>(type: "bigint", nullable: false),
-                    TraceParent = table.Column<string>(type: "longtext", nullable: true, collation: TextCollation),
+                    TraceParent = table.Column<string>(type: "varchar(256)", unicode: false, maxLength: 256, nullable: true, collation: TextCollation),
                     Content = table.Column<string>(type: JsonColumnType, nullable: false)
                 },
                 constraints: table =>
@@ -129,14 +129,14 @@ namespace MsgHatch.Data.EFCore.MySql.Migrations
                     LeaseUntilUtc = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     ExpiresAtUtc = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     LastError = table.Column<string>(type: "longtext", nullable: true, collation: TextCollation),
-                    ClaimCount = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
+                    ClaimCount = table.Column<int>(type: "int", nullable: false),
                     ClaimToken = table.Column<string>(type: "varchar(36)", unicode: false, maxLength: 36, nullable: true, collation: TextCollation),
                     ClaimedDueAtUtc = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     SchemaVersion = table.Column<int>(type: "int", nullable: false),
                     ContentType = table.Column<string>(type: "varchar(256)", unicode: false, maxLength: 256, nullable: false, collation: TextCollation),
                     ContentVersion = table.Column<int>(type: "int", nullable: false),
                     Flags = table.Column<long>(type: "bigint", nullable: false),
-                    TraceParent = table.Column<string>(type: "longtext", nullable: true, collation: TextCollation),
+                    TraceParent = table.Column<string>(type: "varchar(256)", unicode: false, maxLength: 256, nullable: true, collation: TextCollation),
                     Content = table.Column<string>(type: JsonColumnType, nullable: false)
                 },
                 constraints: table =>
