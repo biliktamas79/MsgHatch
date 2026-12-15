@@ -6480,7 +6480,7 @@ Open points for the owner:
 
 ### Release 1.0.0
 
-The release has no phase number yet. It comes after each phase that the owner adds before the publish, and it gets the next free number when it starts (D398). In this section, "this phase", "phase N", and `phase-N` mean the release phase with that number.
+The release comes after each phase that the owner adds before the publish, and it gets the next free number when it starts (D398). After phase 85, this number is 86. In this section, "this phase", "phase N", and `phase-N` mean the release phase with that number.
 
 Goal: the 46 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
 
@@ -9088,12 +9088,12 @@ Tests, each one fails first:
 - Item 85.2: a stored message with no `claimCount` gives the failure of a message with no `tryCount`: in `MsgHatchJsonUnitTests` of `tests/MsgHatch.Tests.Unit` (in place of the tests at `:105` and `:119`), in the inbox and outbox classes of `tests/MsgHatch.Data.FileSystem.Tests.Unit` (in place of `ClaimDueAsync_FileOfAnEarlierVersionWithNoClaimCount_GivesTheClaimCount1`), and in `tests/MsgHatch.Data.MongoDb.Tests.Unit` with a doubled collection, as `MongoDbInboxStoreUnitTests.Claim.cs` reads a document of a newer version (in place of the 4 tests `ClaimDueAsync_DocumentOfAnEarlierVersionWithNoClaimCount_GivesTheClaimCount1` and `QueryAsync_DocumentOfAnEarlierVersionWithNoClaimCount_GivesTheClaimCount0` of the inbox and the outbox in `tests/MsgHatch.Data.MongoDb.Tests.Integration`). Each new test fails on the old code, which reads the count 0. The golden sample tests of `MsgHatch.Tests.Unit`, `MsgHatch.Channels.Email.Tests.Unit`, and `MsgHatch.Channels.SignalR.Tests.Unit` fail after the change of the reads, until each sample has `claimCount`.
 - Item 85.3: a theory of `ReadmeCheckUnitTests` beside its tests of the decision id: `I-10` and `EF-27` give a failure, and `UTF-8`, `SHA-256`, and `GPL-2` give none. Its rows of a review id fail on the old pattern. Then the change of `FindStructureFailures` makes the structure test fail for the 7 READMEs, and the change of the READMEs makes it pass.
 
-Commits, one for each concern:
-1. "Plan phase 85 with the last changes before 1.0.0" (this text)
-2. "Give TraceParent the length of a name and ClaimCount no default in the EF Core stores" (item 85.1)
-3. "Start each stored format at version 1" (item 85.2)
-4. "Remove the review ids from the package READMEs" (item 85.3)
-5. "Raise the version to 0.29.0" (the version item)
+Commits, one for each concern (status: done, version 0.29.0):
+1. `b98d9084` "Plan phase 85 with the last changes before 1.0.0" (this text)
+2. `20de9d60` "Give TraceParent the length of a name and ClaimCount no default in the EF Core stores" (item 85.1)
+3. `023bce0f` "Start each stored format at version 1" (item 85.2)
+4. `4490675a` "Remove the review ids from the package READMEs" (item 85.3)
+5. `93f87b18` "Raise the version to 0.29.0" (the version item)
 6. The records of the phase end (the docs item)
 
 Done when: the build has no errors and no warnings. Each unit test project passes, one project at a time, with `pwsh ./coverage.ps1`. `pwsh ./pack.ps1` passes with 46 packages of 0.29.0. The diff of the `PublicAPI` files since `bfd5a624` is empty. The EF Core and MongoDB integration projects pass on containers of the lease tool, or in the job `integration` of the pushed `main` before the tag `phase-85`.
@@ -9101,6 +9101,34 @@ Done when: the build has no errors and no warnings. Each unit test project passe
 The review of this plan (2026-12-15), Fable with the tool `delivery:deep-reasoner`: CHANGES NEEDED with 0 blockers, 8 should-fix findings, and 3 nits. This text has the fix of each one: the golden samples, the list of the tests, a SQLite file of 0.26.0 or older, the upgrade loop with no version, the texts of the old state, the defaults of `ClaimCount`, a longer trace parent from a host, a test of the pattern of the review id, the type of a name for `TraceParent` (nit 9), a later token such as `P-256` (nit 10), and the other reads of an earlier version (nit 11). The delta review of the same reviewer found all 11 fixed, and gave 1 should-fix and 1 nit: the `NOT NULL` of the SQLite column `ClaimCount`, and the level of the 4 MongoDB tests. This text has both fixes, and the reviewer approved the plan with the first one. Open points of the review:
 - MySQL with no strict mode can cut a longer value with no error. This is the same for each column of a name.
 - The 55 characters of `Activity.Id` come from the W3C form, not from a probe. The length 256 does not depend on them.
+
+Results of the checks before the code (2026-12-15):
+- Item 85.2, a stored message with no `tryCount`. `MsgHatchJson` gives `FailureTypes.SerializationFailed`: `GetProperty` throws `KeyNotFoundException`, and the read maps it. The file store moves a claimed file with no `tryCount` to `failed`, because the failure is not transient, and claims the next file. The MongoDB stores give `FailureTypes.SerializationFailed` for a query: `DeliveryOf` reads `delivery["tryCount"]`, and `ErrorOf` maps `KeyNotFoundException`. The `tryCount` row of each new test passes on the old code, so the row proves the failure.
+- Item 85.2, the MongoDB claim. `$inc` makes a missing `delivery.claimCount` with the value 1, so the claim of a document with no count gives the count 1 and no failure, also with D602. The integration test of phase 80 that this phase removes showed it: no field before the claim, and the stored value 1 after it. So the MongoDB tests of D602 read a document with no count through a query of the inbox and of the outbox, and not through a claim, as the plan said.
+- Item 85.2, the users of `TestDatabases.SchemaVersion1`: 5, not 4. The fifth is `SetChannelDownAsync_DatabaseWithADownRowOfPhase31_AddsTheStateTableAndReadsNoDownState` of `SqliteOutboxStoreUnitTests`, which tests a database of phase 31. It goes away with the fixture, as the other 4 do. The helpers `InboxColumnsOfVersion1`, `OutboxColumnsOfVersion1`, `CopyRows`, and `ColumnCount` served only the 3 tests of the upgrade, and go away too.
+
+Checked facts of the implementation (2026-12-15), on Windows 11 build 26300 with the .NET SDK 10.0.405 (runtime 10.0.16). Each restore used only the local package cache.
+
+| Fact | Source |
+|---|---|
+| Item 85.1, fail first: `Model_TraceParentAndClaimCount_AreANameAndACountWithNoDefault_D601` failed on the old model with the default 0 of `ClaimCount`. A break run that removed only the line of `TraceParent` failed with no length. The tests of no pending model change then failed in the 3 provider unit projects (2, 2, and 3 tests) and in `MsgHatch.Data.EFCore.Tests.Unit`, until each `Initial` was new. | The runs of the 4 unit projects on the changed model |
+| Item 85.1: `RelationalPropertyExtensions.GetDefaultValue()` gives 0 for the property `ClaimCount` of the type `int` also with no `HasDefaultValue`, so the test reads the annotation `Relational:DefaultValue`. | The first form of the test passed on no model with the default |
+| Item 85.1: each new `Initial` differs from the old one only in the 2 columns of each message table: `TraceParent` as `varchar(256)` with `unicode: false` and `maxLength: 256` (`character varying(256)` on PostgreSQL, `TEXT` on SQLite), and `ClaimCount` with no `defaultValue`. The designer files and the snapshots also differ in the id, in `ProductVersion` 10.0.15 to 10.0.16, and in no `ValueGeneratedOnAdd` of `ClaimCount`, which came with the default. The new ids: SQL Server `20261215141202`, PostgreSQL `20261215141214`, MySQL `20261215141221`, and the SQLite mirror `20261215141226`. | `diff` of each old and new file, with `dotnet-ef` 10.0.2 |
+| Item 85.1, after the change: `MsgHatch.Data.EFCore.Tests.Unit` 984, `MsgHatch.Data.EFCore.SqlServer.Tests.Unit` 36, `MsgHatch.Data.EFCore.PostgreSql.Tests.Unit` 60, and `MsgHatch.Data.EFCore.MySql.Tests.Unit` 55 passed, with 0 warnings. | The runs on `20de9d60` |
+| Item 85.2, fail first: on the old code, the `claimCount` row of each of the 6 new theories failed with the count 0 read: 2 in `MsgHatchJsonUnitTests`, 2 in the file store classes, which claimed both messages, and 2 in the MongoDB query tests. The `tryCount` rows passed. `ClaimDueAsync_FirstOperationOnADatabase_SetsTheWalJournalAndTheSchemaVersion1_D602` failed with the version 2, and `AddAsync_DatabaseOfTheSchemaVersion2_ReturnsUnsupportedVersion_D602` failed with no error. After the change of the reads, the 6 tests of the 4 golden samples failed, until each sample had `claimCount`. | The runs of the 4 unit projects on the old code, and of the 3 sample projects after the change |
+| Item 85.2: `AddAsync_DatabaseThatSqliteOutboxStoreShares_EachStoreKeepsItsOwnSchemaVersion` of `MsgHatch.Subscriptions.Data.Sqlite.Tests.Unit` expected the core schema version 2. It expects 1 again, as before phase 80. | The run of the project, 1 of 95 failed before the change of its contract |
+| Item 85.2, after the change: `MsgHatch.Tests.Unit` 2,920, `MsgHatch.Channels.Email.Tests.Unit` 227, `MsgHatch.Channels.SignalR.Tests.Unit` 73, `MsgHatch.Data.FileSystem.Tests.Unit` 845, `MsgHatch.Data.Sqlite.Tests.Unit` 501, `MsgHatch.Subscriptions.Data.Sqlite.Tests.Unit` 95, `MsgHatch.Data.MongoDb.Tests.Unit` 202, `MsgHatch.Data.EFCore.Tests.Unit` 984, and `ExampleApp.Tests.Unit` 130 passed. `tests/MsgHatch.Data.MongoDb.Tests.Integration` builds with 0 warnings. | The runs on the changed tree of `023bce0f` |
+| Item 85.3, fail first: the 2 rows of a review id of `FindStructureFailures_ReviewIdOrATokenWith3Letters_ReturnsOnlyTheReviewId_D603` failed on the old pattern, and the 3 rows of 3 letters passed. After the new pattern, the structure test failed for the 7 READMEs and no other, until their ids went away. `MsgHatch.Tests.Unit` then passed 2,925. | The runs on the changed tree of `4490675a` |
+| Phase end on `93f87b18`: `pwsh ./coverage.ps1` exit 0, build with 0 warnings and 0 errors, 54 unit test projects, 11,408 passed, 0 failed, 2 skipped (NamedPipes), line coverage 96.9 %. That is 9 tests fewer than phase 84: 28 tests and rows went away with the reads and the fixture of a 0.x version, among them the 20 rows of the parallel upgrade, and 19 tests and rows are new. | The run of the script |
+| `pwsh ./pack.ps1` on `93f87b18` exit 0: "46 packages of version 0.29.0 pass the checks, with 13 exact pairs and the dependencies Latest, and tests/PackageSmoke publishes against them". The check of the exact pairs reads the new files `Migrations/*_Initial.cs`. | The run of the script |
+| The diff of the `PublicAPI` files since `bfd5a624` is empty. | `git diff bfd5a624 HEAD -- '*PublicAPI.Shipped.txt' '*PublicAPI.Unshipped.txt'` |
+
+Not run in this session: the integration projects, `aot-check.ps1`, and `allocation-gate.ps1`. The job `build` of the workflow runs `aot-check.ps1`, and the job `integration` of the pushed `main` runs the EF Core and MongoDB integration projects on containers. No hot path changes, so no benchmark runs.
+
+Open points of phase 85 (2026-12-15), with no change of the code:
+- The MongoDB claim gives a document with no `delivery.claimCount` the count 1, because `$inc` makes the field, and a query of the same document gives `FailureTypes.SerializationFailed`. After the wipe of the 0.x data, no stored document has no count.
+- The texts about the table `MsgHatchChannelDown` of a database of phase 31 stay (section 3.4 of `docs/stores.md`, and section 4.5 of the design), because the store still does not read it. The test of such a database went away with the fixture of the schema version 1.
+- The session did not ask the owner for a yes to the table of the models of `delivery:tiered-delivery`, because the owner was not in the session. Opus did each item, a review on Sonnet with effort medium ran the loop, and a review on Fable with effort high was the final review.
 
 Steps of the owner after this phase:
 - Wipe the data of each version before 0.29.0, as the decision of 2026-12-07 says: drop each local database that such a version migrated, delete each SQLite file of such a version, for example `msghatch-example.db` of `ExampleApp`, and drop each local MongoDB database of such a version. A session drops only the test databases, which the tests drop and create themselves.
