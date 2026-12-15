@@ -10,7 +10,7 @@ dotnet add package MsgHatch.Channels.Email
 
 A host that sends the emails also adds a client package, for example `MsgHatch.Channels.Email.AmazonSes`.
 
-The composer renders an email in the culture of its language, so the host needs the ICU culture data of .NET. Set `InvariantGlobalization` to false in the project of the host, as the README of `MsgHatch` describes (G-15).
+The composer renders an email in the culture of its language, so the host needs the ICU culture data of .NET. Set `InvariantGlobalization` to false in the project of the host, as the README of `MsgHatch` describes.
 
 ## Quick start
 

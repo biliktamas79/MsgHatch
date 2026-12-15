@@ -202,6 +202,20 @@ public sealed class ReadmeCheckUnitTests
     public void FindStructureFailures_DecisionIdOfEachLength_ReturnsTheId(string purpose, string failure) =>
         Assert.Equal([failure], ReadmeCheck.FindStructureFailures($"# Generator\n\n{purpose}\n", isPackage: false));
 
+    public static TheoryData<string, string[]> ReviewIdRows => new()
+    {
+        { "Purpose (I-10).", ["The README has the review id I-10."] },
+        { "Purpose (EF-27).", ["The README has the review id EF-27."] },
+        { "Text in UTF-8.", [] },
+        { "A hash of SHA-256.", [] },
+        { "A license of GPL-2.", [] },
+    };
+
+    [Theory]
+    [MemberData(nameof(ReviewIdRows))]
+    public void FindStructureFailures_ReviewIdOrATokenWith3Letters_ReturnsOnlyTheReviewId_D603(string purpose, string[] failures) =>
+        Assert.Equal(failures, ReadmeCheck.FindStructureFailures($"# Generator\n\n{purpose}\n", isPackage: false));
+
     [Fact]
     public void FindStructureFailures_HeadingInACodeBlock_IsNoHeading() =>
         Assert.Equal(

@@ -4,7 +4,7 @@ The Blazor admin pages of [MsgHatch](https://github.com/biliktamas79/MsgHatch): 
 
 A Razor class library: your Blazor host maps its pages.
 
-The pages call `IRegistryQueries`, `IRegistryCommands`, `IDeliveryQueries`, `IDeliveryCommands`, and `ITrafficQueries` of the host, usually the clients of `MsgHatch.Api.Client`. A page sets no render mode, so the host sets Interactive Server or Interactive WebAssembly for the whole app, for example `<Routes @rendermode="InteractiveServer" />` in `App.razor`. When the host sets a render mode only on its own pages, the admin pages render as static HTML, and their buttons do nothing. A page loads its data only in an interactive render: a prerender makes no API call, and a host with no interactive render mode shows no data (I-9, I-10). The pages use the CSS classes and the color variables of Bootstrap 5, which the host loads, so the host also selects the dark mode.
+The pages call `IRegistryQueries`, `IRegistryCommands`, `IDeliveryQueries`, `IDeliveryCommands`, and `ITrafficQueries` of the host, usually the clients of `MsgHatch.Api.Client`. A page sets no render mode, so the host sets Interactive Server or Interactive WebAssembly for the whole app, for example `<Routes @rendermode="InteractiveServer" />` in `App.razor`. When the host sets a render mode only on its own pages, the admin pages render as static HTML, and their buttons do nothing. A page loads its data only in an interactive render: a prerender makes no API call, and a host with no interactive render mode shows no data. The pages use the CSS classes and the color variables of Bootstrap 5, which the host loads, so the host also selects the dark mode.
 
 ## Install
 

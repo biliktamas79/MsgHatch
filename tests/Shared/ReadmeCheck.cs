@@ -168,14 +168,16 @@ internal static partial class ReadmeCheck
         !XDocument.Load(Path.Combine(SourceDirectory(), project, project + ".csproj")).Descendants("IsPackable").Any(element => element.Value == "false");
 
     /// <summary>
-    /// The failures of the structure of a README under <c>src</c>: a decision id, a section <c>Version history</c>, and for a package the
-    /// headings <c>Install</c>, <c>Quick start</c>, and <c>Links</c> in this order, with <c>Links</c> as the last heading.
+    /// The failures of the structure of a README under <c>src</c>: a decision id, a review id, a section <c>Version history</c>, and for a
+    /// package the headings <c>Install</c>, <c>Quick start</c>, and <c>Links</c> in this order, with <c>Links</c> as the last heading. A
+    /// review id has 1 or 2 capital letters, a dash, and a number, so <c>UTF-8</c> and <c>SHA-256</c> are no review ids (D603).
     /// </summary>
     public static IReadOnlyList<string> FindStructureFailures(string readme, bool isPackage)
     {
         var text = Normalize(readme);
         var failures = new List<string>();
         failures.AddRange(DecisionIdRegex().Matches(text).Select(match => $"The README has the decision id {match.Value}."));
+        failures.AddRange(ReviewIdRegex().Matches(text).Select(match => $"The README has the review id {match.Value}."));
         var headings = ReadHeadings(text);
         if (headings.Contains("Version history", StringComparer.Ordinal))
         {
@@ -366,6 +368,9 @@ internal static partial class ReadmeCheck
 
     [GeneratedRegex(@"\bD\d{1,3}\b")]
     private static partial Regex DecisionIdRegex();
+
+    [GeneratedRegex(@"\b[A-Z]{1,2}-\d+\b")]
+    private static partial Regex ReviewIdRegex();
 
     [GeneratedRegex(@"\.Tests\.(Unit|Integration)$")]
     private static partial Regex TestLevelSuffixRegex();

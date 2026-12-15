@@ -11,7 +11,7 @@ The core of [MsgHatch](https://github.com/biliktamas79/MsgHatch), a .NET library
 
 A host adds a channel package (for example `MsgHatch.Channels.Email`), a store package (for example `MsgHatch.Data.Sqlite`), and a router (for example `MsgHatch.Subscriptions`).
 
-MsgHatch needs the ICU culture data of .NET, because it checks each language against the predefined cultures. A host with `InvariantGlobalization` has no predefined culture, so the check of `DefaultLanguage` fails at the start. Set `InvariantGlobalization` to false in the project of the host (B-14, G-15).
+MsgHatch needs the ICU culture data of .NET, because it checks each language against the predefined cultures. A host with `InvariantGlobalization` has no predefined culture, so the check of `DefaultLanguage` fails at the start. Set `InvariantGlobalization` to false in the project of the host.
 
 ## Install
 
