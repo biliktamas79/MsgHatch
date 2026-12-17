@@ -8,7 +8,10 @@ MsgHatch is a .NET 10 library for message routing, message templates, and delive
 
 The plan has two documents:
 
-- `docs/design.md` is the single source for the requirements, terms, decisions (D1 to D603), architecture, and conventions.
+- The design is the single source for the requirements, terms, decisions (D1 to D603), architecture, and conventions. It has three parts:
+  - `docs/design.md` is the overview: the requirements, the terms, the key decisions, the flow and components, the scope, and a map of the other parts.
+  - The decision log `docs/decisions/` holds each decision, with 100 decisions in each file. A new decision goes into the last file. A decision that changes a key decision also changes its line in section 3.1 of the overview.
+  - `docs/design/` holds one file for each of the sections 4.2 to 4.27, and one file each for sections 5 and 6.
 - `docs/roadmap.md` is the single source for the order of the phases, and for the items, tests, and commits of each phase.
 
 Read the current phase in the roadmap, and the design sections that it refers to, before you write code.
@@ -311,4 +314,4 @@ These lessons of phases 59 and 60 apply to each test, each break run, and each c
 - A bUnit test waits for each render after an event or a background update with `WaitForAssertion`, also after a synchronous `Change`, because under the load of the whole test project the render can come after the next line.
 - A break run changes the behavior that the test covers. `WebApplication` adds the authorization middleware by itself when the authorization services exist, so a break run that removes `UseAuthorization` changes nothing, and a policy that refuses each caller is the break.
 - A test of a second cache level uses `tests/Shared/SharedDistributedCache.cs`, because HybridCache uses no `MemoryDistributedCache` as its second level, and a test with it passes with the defect.
-- A script that edits a document reads and writes bytes. Python reads text with universal newlines, so it turns a single carriage return in `docs/design.md` into a line break.
+- A script that edits a document reads and writes bytes. Python reads text with universal newlines, so it turns a single carriage return in `docs/design/5-repository-and-conventions.md` into a line break.

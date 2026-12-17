@@ -1,6 +1,6 @@
 # MsgHatch roadmap
 
-The roadmap holds the order of the phases of MsgHatch, and each phase with its items, tests, and commits. The design `docs/design.md` holds the requirements, terms, decisions, architecture, and conventions. In this document, a section number refers to a section of the design, for example "section 4.5", unless the text names another document. A decision number refers to a decision of the design, for example D122. A done phase keeps the paths, projects, and types of its time. When the owner changed the plan, a later phase moved, renamed, or removed some of them, for example phase 51 moved the channel packages under `MsgHatch.Channels`. The design and `AGENTS.md` have the current names.
+The roadmap holds the order of the phases of MsgHatch, and each phase with its items, tests, and commits. The design holds the requirements, terms, decisions, architecture, and conventions: the overview `docs/design.md`, the decision log `docs/decisions/`, and the sections in `docs/design/`. In this document, a section number refers to a section of the design, for example "section 4.5", unless the text names another document. A decision number refers to a decision of the design, for example D122. A done phase keeps the paths, projects, and types of its time. When the owner changed the plan, a later phase moved, renamed, or removed some of them, for example phase 51 moved the channel packages under `MsgHatch.Channels`. The design and `AGENTS.md` have the current names.
 
 ## Order
 
