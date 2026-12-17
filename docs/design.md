@@ -2,7 +2,7 @@
 
 Status: approved in parts. Section 3 shows which decisions are confirmed. The plan uses the recommended option of each other decision until it is changed.
 
-The plan has two documents. The design holds the requirements, terms, decisions, architecture, conventions, risks, and the scope. The roadmap `docs/roadmap.md` holds the order of the phases, and each phase with its items, tests, and commits. In the design, "phase N" refers to a phase of the roadmap.
+The plan has two documents. The design holds the requirements, terms, decisions, architecture, conventions, risks, and the scope. The roadmap `docs/roadmap.md` holds the order of the phases, and each phase with its items, tests, and commits. In the decision log, "phase N" refers to a phase of the roadmap.
 
 The design has three parts:
 
