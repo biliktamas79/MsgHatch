@@ -10,7 +10,7 @@ The design has three parts:
 - The decision log in `docs/decisions/` holds each decision with its status, the option in the plan, and the alternative.
 - The files in `docs/design/` hold the details of the architecture, the repository and conventions, and the risks, with the types and the code sketches for developers. The README of each package holds the code examples that the tests check.
 
-The plan is complete for an empty repository. The repository starts with `README.md`, `LICENSE`, `.gitignore`, `AGENTS.md`, this file, `docs/roadmap.md`, and `docs/subscription-domain.md`. `docs/subscription-domain.md` describes the subscription domain with its use cases and its numbered examples, which the tests use as their rows.
+`docs/subscription-domain.md` describes the subscription domain with its use cases and its numbered examples, which the tests use as their rows.
 
 ## 1. Requirements
 
@@ -46,7 +46,6 @@ Requirements:
 24. MsgHatch supports several tenants in one system, and the data of one tenant never reaches another tenant (D114 to D116). Each event and message can belong to a tenant. The tenant services, for example the routers, the directory, and the tenant stores, exist one time for each tenant as keyed services. So their methods have no tenant parameter, and the code of a setup with one tenant looks the same (D126). A storage package can keep one storage for each tenant (D125).
 25. MsgHatch gives traces and metrics through the .NET APIs `ActivitySource` and `Meter`, so OpenTelemetry collects them with no extra package. A send in another process links to the trace of its event (D131 to D133).
 25. The channels and the message types come from the code. A registry reader gives them, from memory with no database. An optional registry writer stores settings on top of them for an administrator: display names, descriptions, and enabled flags (D117, D118).
-26. The work comes in phases, in the order of the roadmap. Each phase ends in a tested and working state, and each channel, each storage technology, the caching, and each administration API come in their own phases (D122).
 
 ### 1.1 Target flow
 
@@ -198,7 +197,7 @@ These decisions shape the domain and the architecture. Each line gives the resul
 | [D129](decisions/D101-D200.md) | One transport for each channel | Confirmed | A channel package registers one `ITransport` for its channel. The transport sends a message and checks the health of its provider. |
 | [D212](decisions/D201-D300.md) | Template library | Confirmed | `MsgHatch.Templates` is a separate library that references only `MsgHatch` and knows no channel. It holds the template stores, the template selector, the engine contract, and the placeholder engine. |
 | [D231](decisions/D201-D300.md) | Query and command interfaces | Confirmed | Each management API has a query interface and a command interface. |
-| [D237](decisions/D201-D300.md) | Native AOT and trimming | Confirmed | The packages of the API boundary are AOT-compatible, and each warning of the trim and AOT analyzers is an error. Phase 68 added the other packages that their dependencies allow (D399). |
+| [D237](decisions/D201-D300.md) | Native AOT and trimming | Confirmed | The packages of the API boundary are AOT-compatible, and each warning of the trim and AOT analyzers is an error. Each other package that its dependencies allow is AOT-compatible too (D399). |
 | [D331](decisions/D301-D400.md) | Inbox in the transaction of the host | Confirmed | A host with its own `DbContext` can add an event to the inbox in the transaction of that context. This is the transactional outbox pattern. |
 | [D335](decisions/D301-D400.md) | Version 1.0.0 and the compatibility promise | Recommended | From 1.0.0 on, SemVer covers the public API, the configuration keys, the HTTP routes and bodies, and the stored data. A breaking change raises the major. |
 | [D343](decisions/D301-D400.md) | Traffic monitoring in the core | Confirmed | `UseTrafficMonitoring()` counts the live traffic of each tenant in the core package. The counts go only through the traffic hub, never through the inbox, the outbox, or a channel. |
@@ -264,16 +263,15 @@ The file [6. Risks](design/6-risks.md) holds the risks.
 
 - A Razor template engine. The Razor SDK compiles a component at build time, so a host cannot add a Razor template at run time (D204).
 - Loops, conditions, and nested properties in placeholder templates.
-- A user interface for subscription management or for delivery management. The APIs serve a UI of the consumer.
 - A library recipient directory. The company, the UI language, and the addresses of a user are data of the consumer (D76).
 - A resend of a delivered message. A retry skips a `Done` message (D111).
 - A retention timer in the library. The host calls `IDeliveryCommands.PurgeAsync` from its own timer (D128).
-- A dispatch signal between machines with no broker for the other stores, for example SQL Server query notifications. A later package implements `IDispatchSignal` for it (D102, D188). Phase 21 adds a named pipe signal between the processes of one machine, phase 39 a change stream signal for the MongoDB stores (D303), and phase 40 a signal through RabbitMQ for each store (D305).
+- A dispatch signal between machines with no broker for the other stores, for example SQL Server query notifications. A package can implement `IDispatchSignal` for it (D102, D188). The library has a named pipe signal between the processes of one machine, a change stream signal for the MongoDB stores (D303), a signal through RabbitMQ for each store (D305), and a `LISTEN` and `NOTIFY` signal for the PostgreSQL stores (D334).
 - Streams for very large fan-outs, for example 100,000 recipients for one event. The benchmarks show if chunks are necessary (D43).
 - SMS and push channels.
 - Database schema migrations for the consumer's stores.
 - An analyzer that checks the versioning rules at compile time. The golden-file tests check them instead.
-- A MsgHatch package for each EF Core provider. The base package runs on each relational provider, and a host generates the migrations for a provider with no MsgHatch package (D318, D320). The MsgHatch provider packages are for SQL Server (phase 48) and PostgreSQL (phase 49).
+- A MsgHatch package for each EF Core provider. The base package runs on each relational provider, and a host generates the migrations for a provider with no MsgHatch package (D318, D320). The MsgHatch provider packages are for SQL Server, PostgreSQL, and MySQL.
 - Registry settings and transports for each tenant, for example one SES account for each tenant. The registry and the channels belong to the whole system (D114).
 - A `MsgHatch.OpenTelemetry` extension package. The host uses the names of `MsgHatchTelemetry` (D131).
 - Broker frameworks with their own outbox, for example Brighter and CAP (DotNetCore.CAP). They duplicate the MsgHatch outbox, its retries, and its history (D134).
