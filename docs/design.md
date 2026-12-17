@@ -169,8 +169,6 @@ The decision log holds each decision with its status, the option in the plan, an
 
 A new decision gets the next free id, and goes into the last file. The id D701 starts a new file. When a decision changes a key decision, the same commit changes its line in section 3.1.
 
-The field name `LastTryAtUtc` follows the naming rule for UTC times (section 5.3).
-
 ### 3.1 Key decisions
 
 These decisions shape the domain and the architecture. Each line gives the result. The decision log gives the reason and the alternative.
