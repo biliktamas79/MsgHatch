@@ -45,7 +45,7 @@ Requirements:
 23. An API serves a UI for the traffic and the history of the inbox and the outbox. It lists the messages with filters, shows each publish try and the route trace, counts the traffic, and shows the state of each channel. It retries and cancels stuck messages, pauses and resumes channels, and deletes old finished messages (D128). A channel is marked down for all its publishers, after errors or by a person (D106, D107).
 24. MsgHatch supports several tenants in one system, and the data of one tenant never reaches another tenant (D114 to D116). Each event and message can belong to a tenant. The tenant services, for example the routers, the directory, and the tenant stores, exist one time for each tenant as keyed services. So their methods have no tenant parameter, and the code of a setup with one tenant looks the same (D126). A storage package can keep one storage for each tenant (D125).
 25. MsgHatch gives traces and metrics through the .NET APIs `ActivitySource` and `Meter`, so OpenTelemetry collects them with no extra package. A send in another process links to the trace of its event (D131 to D133).
-25. The channels and the message types come from the code. A registry reader gives them, from memory with no database. An optional registry writer stores settings on top of them for an administrator: display names, descriptions, and enabled flags (D117, D118).
+26. The channels and the message types come from the code. A registry reader gives them, from memory with no database. An optional registry writer stores settings on top of them for an administrator: display names, descriptions, and enabled flags (D117, D118).
 
 ### 1.1 Target flow
 
