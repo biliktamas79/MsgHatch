@@ -122,4 +122,33 @@ public sealed class EmbeddedResourceTemplateStoreUnitTests()
         // Assert
         Assert.Equal((row, true), (row, exception is ArgumentException));
     }
+
+    [Fact]
+    public async Task FindFileAsync_EmbeddedFile_HasTheAssemblyAndTheResourceNameAsItsIdAndTheVersion0()
+    {
+        // Act
+        var result = await Store.FindFileAsync(AFileLookup(scope: "acme"), Ct);
+
+        // Assert
+        Assert.Equal(
+            new TemplateKey("MsgHatch.Templates.Tests.Unit:MsgHatch.Templates.Tests.Unit.TemplateFiles.acme.Attachments.en.terms.pdf", 0),
+            result.Value?.Key);
+    }
+
+    [Fact]
+    public async Task FindFileAsync_ResourceThatCannotBeRead_GivesUnavailable()
+    {
+        // Arrange
+        var assembly = Substitute.For<Assembly>();
+        assembly.GetManifestResourceNames().Returns(["Prefix.Attachments.en.terms.pdf"]);
+        assembly.GetManifestResourceStream(Arg.Any<string>()).Returns(static _ => throw new IOException("The resource is locked."));
+        var store = new EmbeddedResourceTemplateStore(assembly, "Prefix");
+
+        // Act
+        var result = await store.FindFileAsync(AFileLookup(), Ct);
+
+        // Assert
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
+        assembly.Received(1).GetManifestResourceStream("Prefix.Attachments.en.terms.pdf");
+    }
 }

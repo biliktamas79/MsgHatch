@@ -22,6 +22,26 @@ internal static class TemplateFiles
         : null;
 
     /// <summary>
+    /// Gives the path <c>[{Scope}/]Attachments/{language}.{name}</c> of the static file of a lookup (D613), or null when
+    /// its scope has no folder or its name breaks the rule of <see cref="TemplateAttachments.IsValidName"/>.
+    /// </summary>
+    public static string? AttachmentPathOf(string rootPath, TemplateLookup lookup) =>
+        !TemplateAttachments.IsValidName(lookup.Part) ? null
+        : lookup.Scope is null ? Path.Combine(rootPath, TemplateAttachments.Type.Name, AttachmentNameOf(lookup))
+        : ScopeFolders.FolderOf(lookup.Scope) is { } folder ? Path.Combine(rootPath, folder, TemplateAttachments.Type.Name, AttachmentNameOf(lookup))
+        : null;
+
+    /// <summary>
+    /// Gives the resource name <c>{prefix}[.{segment}].Attachments.{language}.{name}</c> of the static file of a lookup
+    /// (D613), or null when its scope has no folder or its name breaks the rule of <see cref="TemplateAttachments.IsValidName"/>.
+    /// </summary>
+    public static string? AttachmentResourceNameOf(string prefix, TemplateLookup lookup) =>
+        !TemplateAttachments.IsValidName(lookup.Part) ? null
+        : lookup.Scope is null ? $"{prefix}.{TemplateAttachments.Type.Name}.{AttachmentNameOf(lookup)}"
+        : ScopeFolders.SegmentOf(lookup.Scope) is { } segment ? $"{prefix}.{segment}.{TemplateAttachments.Type.Name}.{AttachmentNameOf(lookup)}"
+        : null;
+
+    /// <summary>
     /// Gives the lookup of a file name in the folder of a scope, the reverse of the file name of a lookup. A name that the
     /// library does not make from the parts of a lookup, for example the temporary file of a save, has no lookup.
     /// </summary>
@@ -56,6 +76,8 @@ internal static class TemplateFiles
             return null;
         }
     }
+
+    private static string AttachmentNameOf(TemplateLookup lookup) => $"{Uri.EscapeDataString(lookup.Language)}.{lookup.Part}";
 
     private static string FileNameOf(TemplateLookup lookup) =>
         $"{lookup.Type.Name}.{Uri.EscapeDataString(lookup.Language)}.{Uri.EscapeDataString(lookup.Part)}.{(lookup.Kind == TemplatePartKind.Html ? "html" : "txt")}";

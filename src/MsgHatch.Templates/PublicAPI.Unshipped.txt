@@ -6,11 +6,13 @@ MsgHatch.Templates.DependencyInjection.TemplateExtensions
 MsgHatch.Templates.EmbeddedResourceTemplateStore
 MsgHatch.Templates.EmbeddedResourceTemplateStore.EmbeddedResourceTemplateStore(System.Reflection.Assembly! assembly, string! prefix) -> void
 MsgHatch.Templates.EmbeddedResourceTemplateStore.FindAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateSource?>>
+MsgHatch.Templates.EmbeddedResourceTemplateStore.FindFileAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateFile?>>
 MsgHatch.Templates.EmbeddedResourceTemplateStore.RenderVersion(long version) -> string!
 MsgHatch.Templates.FileSystemTemplateStore
 MsgHatch.Templates.FileSystemTemplateStore.DeleteAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Templates.FileSystemTemplateStore.FileSystemTemplateStore(string! rootPath) -> void
 MsgHatch.Templates.FileSystemTemplateStore.FindAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateSource?>>
+MsgHatch.Templates.FileSystemTemplateStore.FindFileAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateFile?>>
 MsgHatch.Templates.FileSystemTemplateStore.ListAsync(MsgHatch.Templates.TemplateQuery! query, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<MsgHatch.Templates.TemplateEntry!>!>>
 MsgHatch.Templates.FileSystemTemplateStore.RenderVersion(long version) -> string!
 MsgHatch.Templates.FileSystemTemplateStore.SaveAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, long expectedVersion, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateEntry!>>
@@ -30,6 +32,7 @@ MsgHatch.Templates.ITemplateEngineFactory.Create<TPayload>(System.IServiceProvid
 MsgHatch.Templates.ITemplateEngineFactory.Name.get -> string!
 MsgHatch.Templates.ITemplateStore
 MsgHatch.Templates.ITemplateStore.FindAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateSource?>>
+MsgHatch.Templates.ITemplateStore.FindFileAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateFile?>>
 MsgHatch.Templates.ITemplateStore.RenderVersion(long version) -> string!
 MsgHatch.Templates.ITemplateWriter
 MsgHatch.Templates.ITemplateWriter.DeleteAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
@@ -82,6 +85,7 @@ MsgHatch.Templates.Placeholders.PlaceholderTemplateEngine<TPayload>.PrepareAsync
 MsgHatch.Templates.Placeholders.PlaceholderTemplateEngine<TPayload>.RenderAsync(MsgHatch.Templates.TemplateLookup lookup, string! text, TPayload payload, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<string!>>
 MsgHatch.Templates.Placeholders.PlaceholderTemplates
 MsgHatch.Templates.ScopeFolders
+MsgHatch.Templates.TemplateAttachments
 MsgHatch.Templates.TemplateCacheOptions
 MsgHatch.Templates.TemplateCacheOptions.MaxEntries.get -> int
 MsgHatch.Templates.TemplateCacheOptions.MaxEntries.set -> void
@@ -97,6 +101,26 @@ MsgHatch.Templates.TemplateEntry.Version.get -> long
 MsgHatch.Templates.TemplateEntry.Version.init -> void
 MsgHatch.Templates.TemplateEntry.VersionText.get -> string?
 MsgHatch.Templates.TemplateEntry.VersionText.init -> void
+MsgHatch.Templates.TemplateFile
+MsgHatch.Templates.TemplateFile.<Clone>$() -> MsgHatch.Templates.TemplateFile!
+MsgHatch.Templates.TemplateFile.Content.get -> System.ReadOnlyMemory<byte>
+MsgHatch.Templates.TemplateFile.Content.init -> void
+MsgHatch.Templates.TemplateFile.Deconstruct(out MsgHatch.Templates.TemplateKey Key, out System.ReadOnlyMemory<byte> Content) -> void
+MsgHatch.Templates.TemplateFile.Equals(MsgHatch.Templates.TemplateFile? other) -> bool
+MsgHatch.Templates.TemplateFile.Key.get -> MsgHatch.Templates.TemplateKey
+MsgHatch.Templates.TemplateFile.Key.init -> void
+MsgHatch.Templates.TemplateFile.TemplateFile(MsgHatch.Templates.TemplateKey Key, System.ReadOnlyMemory<byte> Content) -> void
+MsgHatch.Templates.TemplateFileMatch
+MsgHatch.Templates.TemplateFileMatch.Deconstruct(out MsgHatch.Templates.TemplateFile! File, out MsgHatch.Templates.TemplateLookup Lookup, out bool FromTenantStore) -> void
+MsgHatch.Templates.TemplateFileMatch.Equals(MsgHatch.Templates.TemplateFileMatch other) -> bool
+MsgHatch.Templates.TemplateFileMatch.File.get -> MsgHatch.Templates.TemplateFile!
+MsgHatch.Templates.TemplateFileMatch.File.init -> void
+MsgHatch.Templates.TemplateFileMatch.FromTenantStore.get -> bool
+MsgHatch.Templates.TemplateFileMatch.FromTenantStore.init -> void
+MsgHatch.Templates.TemplateFileMatch.Lookup.get -> MsgHatch.Templates.TemplateLookup
+MsgHatch.Templates.TemplateFileMatch.Lookup.init -> void
+MsgHatch.Templates.TemplateFileMatch.TemplateFileMatch() -> void
+MsgHatch.Templates.TemplateFileMatch.TemplateFileMatch(MsgHatch.Templates.TemplateFile! File, MsgHatch.Templates.TemplateLookup Lookup, bool FromTenantStore) -> void
 MsgHatch.Templates.TemplateIssue
 MsgHatch.Templates.TemplateIssue.<Clone>$() -> MsgHatch.Templates.TemplateIssue!
 MsgHatch.Templates.TemplateIssue.Column.get -> int?
@@ -154,6 +178,7 @@ MsgHatch.Templates.TemplatePart.TemplatePart() -> void
 MsgHatch.Templates.TemplatePart.TemplatePart(string! Name, MsgHatch.Templates.TemplatePartKind Kind) -> void
 MsgHatch.Templates.TemplatePartials
 MsgHatch.Templates.TemplatePartKind
+MsgHatch.Templates.TemplatePartKind.File = 2 -> MsgHatch.Templates.TemplatePartKind
 MsgHatch.Templates.TemplatePartKind.Html = 1 -> MsgHatch.Templates.TemplatePartKind
 MsgHatch.Templates.TemplatePartKind.PlainText = 0 -> MsgHatch.Templates.TemplatePartKind
 MsgHatch.Templates.TemplateQuery
@@ -182,6 +207,7 @@ MsgHatch.Templates.TemplateRequest.Type.get -> MsgHatch.Domain.Identity.MessageT
 MsgHatch.Templates.TemplateRequest.Type.init -> void
 MsgHatch.Templates.TemplateSelector
 MsgHatch.Templates.TemplateSelector.FindAsync(MsgHatch.Templates.TemplateRequest request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateMatch>>
+MsgHatch.Templates.TemplateSelector.FindFileAsync(MsgHatch.Templates.TemplateRequest request, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateFileMatch>>
 MsgHatch.Templates.TemplateSelector.TemplateSelector(MsgHatch.Templates.ITemplateStore? tenantStore, MsgHatch.Templates.ITemplateStore? sharedStore, string! defaultLanguage) -> void
 MsgHatch.Templates.TemplateSource
 MsgHatch.Templates.TemplateSource.<Clone>$() -> MsgHatch.Templates.TemplateSource!
@@ -203,6 +229,10 @@ override MsgHatch.Templates.Management.TemplatePreview.ToString() -> string!
 override MsgHatch.Templates.TemplateEntry.Equals(object? obj) -> bool
 override MsgHatch.Templates.TemplateEntry.GetHashCode() -> int
 override MsgHatch.Templates.TemplateEntry.ToString() -> string!
+override MsgHatch.Templates.TemplateFile.Equals(object? obj) -> bool
+override MsgHatch.Templates.TemplateFile.GetHashCode() -> int
+override MsgHatch.Templates.TemplateFile.ToString() -> string!
+override MsgHatch.Templates.TemplateFileMatch.GetHashCode() -> int
 override MsgHatch.Templates.TemplateIssue.Equals(object? obj) -> bool
 override MsgHatch.Templates.TemplateIssue.GetHashCode() -> int
 override MsgHatch.Templates.TemplateIssue.ToString() -> string!
@@ -240,8 +270,14 @@ static MsgHatch.Templates.Placeholders.PlaceholderTemplates.Engine<TPayload>(Sys
 static MsgHatch.Templates.ScopeFolders.FolderOf(string! scope) -> string?
 static MsgHatch.Templates.ScopeFolders.ScopeOf(string! folder) -> string?
 static MsgHatch.Templates.ScopeFolders.SegmentOf(string! scope) -> string?
+static MsgHatch.Templates.TemplateAttachments.IsValidName(string? name) -> bool
+static MsgHatch.Templates.TemplateAttachments.Type.get -> MsgHatch.Domain.Identity.MessageType
 static MsgHatch.Templates.TemplateEntry.operator !=(MsgHatch.Templates.TemplateEntry? left, MsgHatch.Templates.TemplateEntry? right) -> bool
 static MsgHatch.Templates.TemplateEntry.operator ==(MsgHatch.Templates.TemplateEntry? left, MsgHatch.Templates.TemplateEntry? right) -> bool
+static MsgHatch.Templates.TemplateFile.operator !=(MsgHatch.Templates.TemplateFile? left, MsgHatch.Templates.TemplateFile? right) -> bool
+static MsgHatch.Templates.TemplateFile.operator ==(MsgHatch.Templates.TemplateFile? left, MsgHatch.Templates.TemplateFile? right) -> bool
+static MsgHatch.Templates.TemplateFileMatch.operator !=(MsgHatch.Templates.TemplateFileMatch left, MsgHatch.Templates.TemplateFileMatch right) -> bool
+static MsgHatch.Templates.TemplateFileMatch.operator ==(MsgHatch.Templates.TemplateFileMatch left, MsgHatch.Templates.TemplateFileMatch right) -> bool
 static MsgHatch.Templates.TemplateIssue.operator !=(MsgHatch.Templates.TemplateIssue? left, MsgHatch.Templates.TemplateIssue? right) -> bool
 static MsgHatch.Templates.TemplateIssue.operator ==(MsgHatch.Templates.TemplateIssue? left, MsgHatch.Templates.TemplateIssue? right) -> bool
 static MsgHatch.Templates.TemplateKey.operator !=(MsgHatch.Templates.TemplateKey left, MsgHatch.Templates.TemplateKey right) -> bool
@@ -261,6 +297,8 @@ static MsgHatch.Templates.TemplateRequest.operator ==(MsgHatch.Templates.Templat
 static MsgHatch.Templates.TemplateSelector.For(System.IServiceProvider! tenantServices, MsgHatch.Domain.Identity.TenantKey key) -> MsgHatch.Templates.TemplateSelector!
 static MsgHatch.Templates.TemplateSource.operator !=(MsgHatch.Templates.TemplateSource? left, MsgHatch.Templates.TemplateSource? right) -> bool
 static MsgHatch.Templates.TemplateSource.operator ==(MsgHatch.Templates.TemplateSource? left, MsgHatch.Templates.TemplateSource? right) -> bool
+~override MsgHatch.Templates.TemplateFileMatch.Equals(object obj) -> bool
+~override MsgHatch.Templates.TemplateFileMatch.ToString() -> string
 ~override MsgHatch.Templates.TemplateKey.Equals(object obj) -> bool
 ~override MsgHatch.Templates.TemplateKey.ToString() -> string
 ~override MsgHatch.Templates.TemplateLookup.Equals(object obj) -> bool

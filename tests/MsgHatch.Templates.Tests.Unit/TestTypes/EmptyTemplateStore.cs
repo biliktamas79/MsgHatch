@@ -8,4 +8,7 @@ public sealed class EmptyTemplateStore : ITemplateStore
 {
     public ValueTask<FailureOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct) =>
         ValueTask.FromResult(FailureOr<TemplateSource?>.ForValue(null));
+
+    public ValueTask<FailureOr<TemplateFile?>> FindFileAsync(TemplateLookup lookup, CancellationToken ct) =>
+        ValueTask.FromResult(FailureOr<TemplateFile?>.ForValue(null));
 }

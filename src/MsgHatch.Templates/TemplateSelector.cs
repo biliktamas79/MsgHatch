@@ -74,6 +74,46 @@ public sealed class TemplateSelector
             : new Failure(FailureTypes.NotFound, $"No {request.Part} template of {request.Type.Name} exists in the language {LanguagesOf(request)}.");
     }
 
+    /// <summary>
+    /// Finds the static file of one request with the 8 lookups of D123 (D613): the store of the tenant and then the shared
+    /// store, each with the scope and with no scope, in the language and then in the default language. Each file falls
+    /// back on its own, and the flag <see cref="TemplateRequest.Optional"/> changes nothing.
+    /// </summary>
+    /// <param name="request">The language, the template scope, and the name of the file as the part.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>
+    /// The first file of the fallback with its lookup and its store, the error of a store, or
+    /// <see cref="FailureTypes.NotFound"/> with no name, because a list of Liquid can render a payload value into a name.
+    /// </returns>
+    public async ValueTask<FailureOr<TemplateFileMatch>> FindFileAsync(TemplateRequest request, CancellationToken ct)
+    {
+        string[] languages = IsDefaultLanguage(request.Language) ? [request.Language] : [request.Language, _defaultLanguage];
+        string?[] scopes = request.Scope is null ? [null] : [request.Scope, null];
+        (ITemplateStore? Store, bool FromTenantStore)[] stores = [(_tenantStore, true), (_sharedStore, false)];
+        foreach (var language in languages)
+        {
+            foreach (var (store, fromTenantStore) in stores.Where(static store => store.Store is not null))
+            {
+                foreach (var scope in scopes)
+                {
+                    var lookup = new TemplateLookup(request.Type, language, scope, request.Part, request.Kind);
+                    var file = await store!.FindFileAsync(lookup, ct);
+                    if (file.IsFailure)
+                    {
+                        return file.Failure;
+                    }
+
+                    if (file.Value is { } found)
+                    {
+                        return new TemplateFileMatch(found, lookup, fromTenantStore);
+                    }
+                }
+            }
+        }
+
+        return new Failure(FailureTypes.NotFound, $"No static file of this name exists in the language {LanguagesOf(request with { Optional = false })}.");
+    }
+
     private async ValueTask<FailureOr<TemplateMatch?>> FindInLanguageAsync(TemplateRequest request, string language, CancellationToken ct)
     {
         var match = await FindInStoreAsync(_tenantStore, request, language, ct);

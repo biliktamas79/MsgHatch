@@ -17,6 +17,16 @@ public interface ITemplateStore
     ValueTask<FailureOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct);
 
     /// <summary>
+    /// Finds the static file of exactly this language, template scope, and name (D613). The part of the lookup is the name
+    /// of the file, for example <c>terms.pdf</c>, and the store reads only the language, the scope, and the part. A name that
+    /// <see cref="TemplateAttachments.IsValidName"/> refuses gives null. The store keeps no bytes.
+    /// </summary>
+    /// <param name="lookup">The language, the template scope, and the name of the file.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The file, null when no file matches, or the error of the storage.</returns>
+    ValueTask<FailureOr<TemplateFile?>> FindFileAsync(TemplateLookup lookup, CancellationToken ct);
+
+    /// <summary>
     /// Gives the text of a version of this store for a user, for example a date. Only the store knows the format of its
     /// versions, and each caller treats a version as an opaque number (D267). The default is the number in the invariant
     /// culture.

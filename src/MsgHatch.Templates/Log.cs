@@ -52,4 +52,16 @@ internal static partial class Log
         Message = "Template store of tenant {Tenant} failed to list the templates of {MessageType} for the company {CompanyId} after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void ListFailed(
         this ILogger logger, LogLevel level, string? messageType, string? companyId, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage, Exception? exception);
+
+    [LoggerMessage(
+        EventId = 2033, Level = LogLevel.Debug,
+        Message = "Template store of tenant {Tenant} looked up a static file for the company {CompanyId} in {ElapsedMs} ms, found: {Found}")]
+    public static partial void FindFileSucceeded(this ILogger logger, bool found, string? companyId, string? tenant, double elapsedMs);
+
+    [LoggerMessage(
+        EventId = 2034,
+        Message = "Template store of tenant {Tenant} failed for a static file for the company {CompanyId} after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+    public static partial void FindFileFailed(
+        this ILogger logger, LogLevel level, string? companyId, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage,
+        Exception? exception);
 }

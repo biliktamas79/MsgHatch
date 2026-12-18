@@ -16,6 +16,8 @@ internal sealed class TemplateWriterLoggingWrapper(
 {
     public ValueTask<FailureOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct) => store.FindAsync(lookup, ct);
 
+    public ValueTask<FailureOr<TemplateFile?>> FindFileAsync(TemplateLookup lookup, CancellationToken ct) => store.FindFileAsync(lookup, ct);
+
     public string RenderVersion(long version) => store.RenderVersion(version);
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]

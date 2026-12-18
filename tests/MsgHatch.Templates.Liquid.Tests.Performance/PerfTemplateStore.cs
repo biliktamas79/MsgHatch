@@ -48,6 +48,9 @@ public sealed class PerfTemplateStore : ITemplateStore
     /// <summary>A store that gives a new version for each of the next <paramref name="lookups"/> lookups.</summary>
     public static PerfTemplateStore NewVersions(int lookups) => new(lookups, $"perf:changing:{Guid.NewGuid():N}");
 
+    public ValueTask<FailureOr<TemplateFile?>> FindFileAsync(TemplateLookup lookup, CancellationToken ct) =>
+        ValueTask.FromResult(FailureOr<TemplateFile?>.ForValue(null));
+
     public ValueTask<FailureOr<TemplateSource?>> FindAsync(TemplateLookup lookup, CancellationToken ct)
     {
         if (lookup.Type == TemplatePartials.Type)

@@ -247,4 +247,83 @@ public sealed class TemplateStoreLoggingWrapperUnitTests
         services.AddMsgHatch(o => o.EnableLogging = enableLogging).UseTemplateStore(_ => inner);
         return services.Build();
     }
+
+    [Fact]
+    public async Task FindFileAsync_InnerFile_ReturnsItUnchanged()
+    {
+        // Arrange
+        var file = new TemplateFile(new TemplateKey("terms", 1), new byte[] { 1, 2 });
+        var inner = AFileStore(FailureOr<TemplateFile?>.ForValue(file));
+        await using var provider = BuildWithSharedStore(inner);
+
+        // Act
+        var result = await provider.GetRequiredService<ITemplateStore>().FindFileAsync(_fileLookup, Ct);
+
+        // Assert
+        Assert.Same(file, result.Value);
+        await inner.Received(1).FindFileAsync(_fileLookup, Ct);
+    }
+
+    [Fact]
+    public async Task FindFileAsync_TenantTemplateStoreOfAKey_LogsTheTenantTheCompanyAndTheFoundFlagAtTheDebugLevel_D37()
+    {
+        // Arrange
+        var inner = AFileStore(FailureOr<TemplateFile?>.ForValue(null));
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseTenantTemplateStore((_, _) => inner);
+        await using var provider = services.Build();
+
+        // Act
+        await provider.GetRequiredKeyedService<ITemplateStore>(_t1).FindFileAsync(_fileLookup, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            ("t1", _scope, "False", LogLevel.Debug, 2033),
+            (record.GetStructuredStateValue("Tenant"), record.GetStructuredStateValue("CompanyId"), record.GetStructuredStateValue("Found"), record.Level, record.Id.Id));
+        await inner.Received(1).FindFileAsync(_fileLookup, Ct);
+    }
+
+    [Fact]
+    public async Task FindFileAsync_TransientErrorWithAnException_LogsAWarningWithTheException()
+    {
+        // Arrange
+        var error = new Failure(FailureTypes.Unavailable, "IOException (0x80070020)", new IOException("The text of the provider."));
+        var inner = AFileStore(error);
+        await using var provider = BuildWithSharedStore(inner);
+
+        // Act
+        var result = await provider.GetRequiredService<ITemplateStore>().FindFileAsync(_fileLookup, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal((error, error.Exception, LogLevel.Warning, 2034), (result.Failure, record.Exception, record.Level, record.Id.Id));
+        await inner.Received(1).FindFileAsync(_fileLookup, Ct);
+    }
+
+    [Fact]
+    public async Task FindFileAsync_NameAndLanguageOfTheLookup_NoLogRecordContainsThem()
+    {
+        // Arrange
+        var lookup = _fileLookup with { Language = "hu-HU", Part = "client-secret-name.pdf" };
+        var inner = AFileStore(FailureOr<TemplateFile?>.ForValue(null));
+        await using var provider = BuildWithSharedStore(inner);
+
+        // Act
+        await provider.GetRequiredService<ITemplateStore>().FindFileAsync(lookup, Ct);
+
+        // Assert
+        Assert.NotEmpty(provider.LogRecords());
+        Assert.DoesNotContain(provider.LogRecords(), static record => record.ContainsText("client-secret-name") || record.ContainsText("hu-HU"));
+        await inner.Received(1).FindFileAsync(lookup, Ct);
+    }
+
+    private static readonly TemplateLookup _fileLookup = new(TemplateAttachments.Type, "en", _scope, "terms.pdf", TemplatePartKind.File);
+
+    private static ITemplateStore AFileStore(FailureOr<TemplateFile?> result)
+    {
+        var store = Substitute.For<ITemplateStore>();
+        store.FindFileAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(result));
+        return store;
+    }
 }

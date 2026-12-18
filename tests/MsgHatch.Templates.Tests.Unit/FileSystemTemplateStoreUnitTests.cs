@@ -153,4 +153,44 @@ public sealed class FileSystemTemplateStoreUnitTests(TemplateFolder folder)
         // Assert
         Assert.IsAssignableFrom<ArgumentException>(exception);
     }
+
+    [Fact]
+    public async Task FindFileAsync_File_HasTheFullPathOfItsFileAsItsIdAndTheWriteTimeOfThatFileAsItsVersion()
+    {
+        // Arrange
+        var attachments = Path.Combine(folder.Root, "Attachments");
+        folder.Write("en.dated.pdf", "Dated", _firstWriteUtc, attachments);
+
+        // Act
+        var result = await Store.FindFileAsync(AFileLookup(name: "dated.pdf"), Ct);
+
+        // Assert
+        Assert.Equal(new TemplateKey(Path.Combine(attachments, "en.dated.pdf"), _firstWriteUtc.Ticks), result.Value?.Key);
+    }
+
+    [Fact]
+    public async Task FindFileAsync_FileThatCannotBeRead_GivesUnavailable()
+    {
+        // Arrange
+        Directory.CreateDirectory(Path.Combine(folder.Root, "Attachments", "en.unreadable.pdf"));
+
+        // Act
+        var result = await Store.FindFileAsync(AFileLookup(name: "unreadable.pdf"), Ct);
+
+        // Assert
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
+    }
+
+    [Fact]
+    public async Task FindFileAsync_MissingRootFolder_GivesUnavailable()
+    {
+        // Arrange
+        var store = new FileSystemTemplateStore(Path.Combine(folder.Parent, "missing")); // the root folder does not exist
+
+        // Act
+        var result = await store.FindFileAsync(AFileLookup(), Ct);
+
+        // Assert
+        Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
+    }
 }

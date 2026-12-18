@@ -42,7 +42,7 @@
         <label class="form-label small mb-1" for="msghatch-template-kind">Kind</label>
         <select id="msghatch-template-kind" class="form-select form-select-sm" @bind="_kindFilter" @bind:after="LoadEntriesAsync">
             <option value="">All</option>
-            @foreach (var kind in Enum.GetValues<TemplatePartKind>())
+            @foreach (var kind in _textKinds)
             {
                 <option value="@kind">@kind</option>
             }
@@ -133,6 +133,9 @@
 @code {
     private readonly CancellationTokenSource _life = new();
     private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>The kinds of the text templates of this page. A static file of the kind File is no text template.</summary>
+    private static readonly TemplatePartKind[] _textKinds = [TemplatePartKind.PlainText, TemplatePartKind.Html];
     private FailureOr<IReadOnlyList<TemplatePartInfo>>? _parts;
     private FailureOr<IReadOnlyList<TemplateEntry>>? _entries;
     private string _typeFilter = string.Empty;

@@ -52,6 +52,41 @@ public sealed class EmbeddedResourceTemplateStore : ITemplateStore
         }
     }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    /// It reads the resource <c>{prefix}[.{segment}].Attachments.{language}.{name}</c>, the name that MSBuild gives to the
+    /// file <c>{language}.{name}</c> of the folder <c>Attachments</c>. The id is <c>{assembly name}:{resource name}</c>, and
+    /// the version is 0.
+    /// </remarks>
+    // ponytail: no byte cache, a cache by TemplateKey when a benchmark shows the need
+    public ValueTask<FailureOr<TemplateFile?>> FindFileAsync(TemplateLookup lookup, CancellationToken ct)
+    {
+        try
+        {
+            return ValueTask.FromResult(FailureOr<TemplateFile?>.ForValue(ReadFile(lookup)));
+        }
+        catch (Exception exception) when (exception is IOException or BadImageFormatException)
+        {
+            return ValueTask.FromResult<FailureOr<TemplateFile?>>(new Failure(FailureTypes.Unavailable, exception.Message, exception));
+        }
+    }
+
+    private TemplateFile? ReadFile(TemplateLookup lookup)
+    {
+        var name = TemplateFiles.AttachmentResourceNameOf(_prefix, lookup);
+        if (name is null || !_names.Contains(name) || _assembly.GetManifestResourceStream(name) is not { } stream)
+        {
+            return null;
+        }
+
+        using (stream)
+        {
+            var content = new byte[stream.Length];
+            stream.ReadExactly(content);
+            return new TemplateFile(new TemplateKey($"{_assembly.GetName().Name}:{name}", 0), content);
+        }
+    }
+
     private TemplateSource? Read(TemplateLookup lookup)
     {
         var name = TemplateFiles.ResourceNameOf(_prefix, lookup);

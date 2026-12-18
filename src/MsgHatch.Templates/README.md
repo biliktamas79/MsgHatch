@@ -40,7 +40,7 @@ Other stores:
 - `UseTenantTemplateStore<TStore>()` selects a template store for each tenant.
 - `UseTenantFileTemplates(rootPath)` selects a file store for each tenant, on the folder of the escaped tenant id under the root, for example `^north` for the tenant `North`. No tenant id leads out of the root, also `..` or `/var/www/site`. A name that Windows reads as a device, `con`, `prn`, `aux`, `nul`, `com0` to `com9`, or `lpt0` to `lpt9`, gets its first letter as the percent escape of the scheme: for example `%63on` for `con`, `%6^eul` for `nul`, and `%6^cpt1` for `lpt1`. The folder of a company gets the same escape. Only the root must exist: the store of a tenant creates the folder of the tenant at its first save, and a tenant with no folder gives a miss, so the selector goes on to the shared store. A store of `UseTenantTemplateStore` on a folder of the host needs its folder before its first operation.
 
-A store of the host implements `ITemplateStore`. When it also implements `ITemplateWriter`, the template commands can list, save, and delete its templates. The container disposes a store of the host with a dispose at the stop of the host, also through the logging wrapper. A read-only store, for example the embedded store, needs no change. A save gives a new version, so the engines parse the new text.
+A store of the host implements `ITemplateStore`, with `FindAsync` for a template part and `FindFileAsync` for a static file. A store with no static files gives null from `FindFileAsync`. When it also implements `ITemplateWriter`, the template commands can list, save, and delete its templates. The container disposes a store of the host with a dispose at the stop of the host, also through the logging wrapper. A read-only store, for example the embedded store, needs no change. A save gives a new version, so the engines parse the new text.
 
 ## Placeholder templates
 
@@ -61,6 +61,14 @@ A channel package registers the template engine of each payload type with `AddTe
 `WithTemplateSample(sample)` in the payload builder gives the templates of a payload type and a message type a sample payload, for the preview of a template in an admin UI. Use no real data in a sample, because each operator of the admin UI sees it.
 
 An engine with partials, for example the Liquid engine, reads each partial as a template of the reserved message type `TemplatePartials.Type`, `Partials`. The part is the name of the partial, and the kind is the kind of the part that renders it, so a layout of html bodies is the file `Partials.en.layout.html`. The template selector finds a partial with the same fallback as a part: the store of the tenant and the shared store, the company folder, and the default language. A registration of a template engine for a message type with the name `Partials` fails at startup.
+
+## Static files
+
+A template folder can hold static files, for example terms of use, that a channel attaches to a message, for example with `WithStaticAttachments()` of `MsgHatch.Channels.Email`. A static file is in the folder `Attachments` of the root folder, of a company folder, or of the folder of a tenant, with the file name `{language}.{name}`, for example `Attachments/en.terms.pdf` and `acme/Attachments/hu-HU.terms.pdf`. A name has small ASCII letters, digits, `-`, and `_`, and one `.` before an extension of small ASCII letters and digits. A capital letter is not valid, because Windows ignores the case of a file name and Linux does not. `TemplateAttachments.IsValidName` checks the rule.
+
+`ITemplateStore.FindFileAsync` reads one file, and `TemplateSelector.FindFileAsync` finds it with the same fallback as a part: the store of the tenant and the shared store, the company folder, and the default language. Each file falls back on its own, and the match tells whether the store of the tenant gave it. The stores keep no bytes of a file. A static file is a template of the reserved message type `TemplateAttachments.Type`, `Attachments`, with the kind `TemplatePartKind.File`, so a registration of a template engine for a message type with the name `Attachments` fails at startup.
+
+The embedded store reads the resource `{prefix}.Attachments.{language}.{name}`, and `{prefix}.{segment}.Attachments.{language}.{name}` for a company. Set `WithCulture="false"` on the item of the embedded files, for example `<EmbeddedResource Include="Templates\**\*" WithCulture="false" />`. Without it, MSBuild moves a file whose name ends with a culture name before the extension, for example `hu-HU.de.pdf`, into a satellite assembly, and the store does not find it. The same holds for a template part with such a name.
 
 ## Management API
 

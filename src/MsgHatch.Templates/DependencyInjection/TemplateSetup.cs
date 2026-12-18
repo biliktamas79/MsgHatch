@@ -47,7 +47,7 @@ internal sealed class TemplateSetupCheck;
 /// <summary>
 /// The startup validation of the template setup (section 4.7): one selection of the shared template store, one of the
 /// template store of each tenant, one engine factory for each payload type, no registration of the reserved message type
-/// <c>Partials</c> (D363), one sample for each payload type of a message type (D62, D254), and with the role
+/// <c>Partials</c> (D363) and <c>Attachments</c> (D613), one sample for each payload type of a message type (D62, D254), and with the role
 /// <see cref="MsgHatchRoles.Consumer"/>, a template store for each registration of a template engine.
 /// </summary>
 internal sealed class TemplateSetupValidator(IServiceProvider services, TemplateSetup setup) : IValidateOptions<TemplateSetupCheck>
@@ -61,6 +61,7 @@ internal sealed class TemplateSetupValidator(IServiceProvider services, Template
             .. DuplicateSelections(setup.TenantStoreSelections, "the ITemplateStore of each tenant"),
             .. TwoEnginesForOnePayloadType(),
             .. RegistrationsOfThePartials(),
+            .. RegistrationsOfTheAttachments(),
             .. TwoSamplesForOnePayloadType(),
             .. roles.HasFlag(MsgHatchRoles.Consumer) ? RegistrationsWithNoTemplateStore() : [],
         ];
@@ -84,6 +85,12 @@ internal sealed class TemplateSetupValidator(IServiceProvider services, Template
             .Where(static selection => selection.Type == TemplatePartials.Type)
             .Select(static selection =>
                 $"The registration {selection.Registration} has the message type {TemplatePartials.Type.Name}, which the template store reserves for the partials of the template engines. Give the message type another name.");
+
+    private IEnumerable<string> RegistrationsOfTheAttachments() =>
+        setup.EngineSelections
+            .Where(static selection => selection.Type == TemplateAttachments.Type)
+            .Select(static selection =>
+                $"The registration {selection.Registration} has the message type {TemplateAttachments.Type.Name}, which the template store reserves for the static attachment files. Give the message type another name.");
 
     private IEnumerable<string> TwoSamplesForOnePayloadType() =>
         setup.Samples

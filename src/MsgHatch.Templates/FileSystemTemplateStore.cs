@@ -89,6 +89,36 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// It reads the file <c>[{Scope}/]Attachments/{language}.{name}</c>, with the language escaped as in a template file
+    /// name. The id is the full path of the file, and the version is its last write time, in ticks.
+    /// </remarks>
+    // ponytail: no byte cache, a cache by TemplateKey when a benchmark shows the need
+    public async ValueTask<FailureOr<TemplateFile?>> FindFileAsync(TemplateLookup lookup, CancellationToken ct)
+    {
+        try
+        {
+            var path = TemplateFiles.AttachmentPathOf(_rootPath, lookup);
+            if (path is null)
+            {
+                return FailureOr<TemplateFile?>.ForValue(null);
+            }
+
+            var writeTicks = WriteTicksOf(path);
+            if (writeTicks == 0)
+            {
+                return MissingRoot() is { } missing ? missing : FailureOr<TemplateFile?>.ForValue(null);
+            }
+
+            return new TemplateFile(new TemplateKey(path, writeTicks), await File.ReadAllBytesAsync(path, ct));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Unavailable(exception);
+        }
+    }
+
+    /// <inheritdoc/>
     public ValueTask<FailureOr<IReadOnlyList<TemplateEntry>>> ListAsync(TemplateQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);

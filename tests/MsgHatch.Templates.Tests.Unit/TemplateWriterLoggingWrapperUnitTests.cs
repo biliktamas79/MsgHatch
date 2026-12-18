@@ -345,4 +345,22 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
         services.AddMsgHatch(o => o.EnableLogging = enableLogging).UseTemplateStore(_ => inner);
         return services.Build();
     }
+
+    [Fact]
+    public async Task FindFileAsync_WritableStore_GivesTheFileOfTheInnerStore()
+    {
+        // Arrange
+        var lookup = new TemplateLookup(TemplateAttachments.Type, "en", _scope, "terms.pdf", TemplatePartKind.File);
+        var file = new TemplateFile(new TemplateKey("terms", 1), new byte[] { 1, 2 });
+        var inner = AWritableStore();
+        inner.FindFileAsync(lookup, Ct).Returns(ValueTask.FromResult(FailureOr<TemplateFile?>.ForValue(file)));
+        await using var provider = BuildWithSharedStore(inner);
+
+        // Act
+        var result = await provider.GetRequiredService<ITemplateStore>().FindFileAsync(lookup, Ct);
+
+        // Assert
+        Assert.Same(file, result.Value);
+        await inner.Received(1).FindFileAsync(lookup, Ct);
+    }
 }

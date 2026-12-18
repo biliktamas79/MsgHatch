@@ -439,6 +439,25 @@ public sealed partial class EmailExtensionsUnitTests(TemplateFolder folder) : IC
     }
 
     [Fact]
+    public async Task Validate_RegistrationOfTheMessageTypeAttachments_ThrowsOptionsValidationException_D613()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatchWithStores().UseTestTemplates()
+            .AddMessage("Attachments", 1, TestJsonContext.Default.OtherTestEvent, static m => m // the reserved message type of the static files
+                .WithRouter<TwoEmailRoutesRouter<OtherTestEvent>>()
+                .WithPayload<OrderEmail, OtherOrderLoader>(static p => p.AsEmail("OrderEmail")));
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+
+        // Assert
+        var failure = Assert.IsType<OptionsValidationException>(exception);
+        Assert.Single(failure.Failures, static message => message.StartsWith("The registration Email:OrderEmail has the message type Attachments", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task UseEmailClient_ClientFactory_RegistersTheTransportOfTheEmailChannelThatSendsThroughTheClient()
     {
         // Arrange
