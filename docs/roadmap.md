@@ -6480,11 +6480,11 @@ Open points for the owner:
 
 ### Release 1.0.0
 
-The release comes after each phase that the owner adds before the publish, and it gets the next free number when it starts (D398). After phase 85, this number is 86. In this section, "this phase", "phase N", and `phase-N` mean the release phase with that number.
+The release comes after each phase that the owner adds before the publish, and it gets the next free number when it starts (D398). After phase 88, this number is 89. In this section, "this phase", "phase N", and `phase-N` mean the release phase with that number.
 
 Goal: the 46 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
 
-Starting point: the commits of each phase up to phase 85, at version 0.29.0. The owner added these phases before the publish (D356, D366, D371, D382, D396, D398, D399, D440). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, the fix phase 63, the API freeze of phase 64, and the fix phase 65, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". Phase 59 checked the facts below first, at version 0.11.0. A check on 2026-12-16, at version 0.29.0 and the commit `3e1fc151`, gave them again:
+Starting point: the commits of each phase up to phase 85, at version 0.29.0. The owner added these phases before the publish (D356, D366, D371, D382, D396, D398, D399, D440, D618). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, the fix phase 63, the API freeze of phase 64, and the fix phase 65, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". Phase 59 checked the facts below first, at version 0.11.0. A check on 2026-12-16, at version 0.29.0 and the commit `3e1fc151`, gave them again:
 - `pack.ps1` passes with the 46 packages of 0.29.0 (phase 85). A test pack at 1.0.0, in a separate worktree with only `VersionPrefix` changed, passed with 0 warnings, 13 exact pairs, the dependencies `Latest`, and the publish of `tests/PackageSmoke`. No nuspec of the 46 packages has a prerelease dependency.
 - The job `publish` of `build.yml` runs only for a tag `v`. It runs in the environment `nuget`, and pushes through trusted publishing with `NuGet/login` v1.2.0 and the permission `id-token: write` (D309). The GitHub API shows one required reviewer, a user, for the environment `nuget`.
 - Phase 59 found the trusted publishing policy of nuget.org for `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner. Only the account of the owner shows these facts, so the check of 2026-12-16 did not read them again. The owner checks them before the tag `v1.0.0-rc.1`.
@@ -9141,6 +9141,233 @@ Steps of the owner after this phase:
 - Wipe the data of each version before 0.29.0, as the decision of 2026-12-07 says: drop each local database that such a version migrated, delete each SQLite file of such a version, for example `msghatch-example.db` of `ExampleApp` and `wolverine-example.db` of `WolverineExample.Consumer`, and drop each local MongoDB database of such a version. A session drops only the test databases, which the tests drop and create themselves.
 - Add the review id to point 6 of section 11 of the test guide, as for `f6ddf7fe`: "no decision id" becomes "no decision id or review id".
 
+### Phase 86: Email attachments: the attachment store, the files of the host, and the purge
+
+#### Goal
+
+Version 0.30.0 sends an email with files of the host and with rendered attachments. The files are on the local file system, and the outbox keeps only their keys (D604 to D612). The owner asked for the attachments on 2026-12-17, before the release 1.0.0, because a breaking change is free before 1.0.0 (D618).
+
+#### Starting point
+
+The phase starts on `main` at `509c6fb5`, after the tag `phase-85`, at the version 0.29.0. These facts of the code hold on this commit:
+- `EmailMessage` has no member for an attachment (`src/MsgHatch.Channels.Email/EmailMessage.cs`), and `IEmailClient` has one send method, `SendAsync(Guid, EmailMessage, CancellationToken)` (`src/MsgHatch.Channels.Email/IEmailClient.cs`).
+- `DeletedMessages` has 2 counts, `InboxMessages` and `OutboxMessages` (`src/MsgHatch/Domain/Management/DeletedMessages.cs:6`), and `DeliveryManager.PurgeAsync` calls the 2 housekeeping roles (`src/MsgHatch/Domain/Management/DeliveryManager.cs:253`).
+- `MessageFiles.TryCreate(string path, byte[] content)` of `MsgHatch.Data.FileSystem` creates a file through a temporary file, and fails when the file exists (D312, `src/MsgHatch.Data.FileSystem/MessageFiles.cs:281`).
+- `AWSSDK.SimpleEmailV2` 4.1.1.1, the lowest version of `Directory.Packages.props`, has the members `Attachments`, `RawContent`, `ContentId`, and the type `AttachmentContentDisposition` in its assembly of the local package cache. So the simple API of SES sends attachments with no raw MIME.
+- The Resend API takes `attachments` with `content` in Base64, `filename`, `content_type`, and `content_id`, and an email has at most 40 MB after the Base64 encoding (the Resend docs through Context7, 2026-12-17).
+- `RetryOptions.Expiry` has the range 1 second to 30 days, and no value by default (section 4.4).
+- The log events of section 4.16 use the ranges up to 3600 to 3699.
+
+#### Items
+
+1. Item 86.1: The attachment store of the core (D604, D608, D609):
+    - `IAttachmentStore` in `MsgHatch.Domain.Attachments` of `MsgHatch`: `SaveAsync(DateTime createdAtUtc, TenantId? tenant, ReadOnlyMemory<byte> content, CancellationToken ct)` gives the key, `OpenReadAsync(string key, CancellationToken ct)` gives a `Stream`, and `PurgeAsync(DateTime cutoffUtc, CancellationToken ct)` gives the count of the deleted day folders. Each method gives a `Failure`, and does not throw. A store never reads the clock.
+    - `InMemoryAttachmentStore` and `UseInMemoryAttachmentStore()`, with the comment `ponytail: not durable and for one process, use UseFileAttachmentStore for production`. The generic domain method `UseAttachmentStore<TStore>()` registers a store with the logging wrapper.
+    - `AttachmentStoreLoggingWrapper` logs each call with the events of the new range 3700 to 3799, with the key, which holds only a day, a tenant folder, and a hash, and never a file name.
+    - Each registration that can attach files gives its content type to the core with a public method of `MsgHatchBuilder`. A start check reads the retry options of each such content type, and fails for a registration with no `Expiry`, with the content type and the configuration key in the text (D609).
+    - `DeliveryManager.PurgeAsync` calls `PurgeAsync` of the store after the 2 housekeeping roles. The cutoff is the earlier of `finishedBeforeUtc` and the time of `TimeProvider` minus the longest expiry of these content types and 1 day. A host with no attachment store purges only the messages. `DeletedMessages` gets `AttachmentDays`, and `DeletedMessagesResponse` of `MsgHatch.Api.Contracts` and the client of `MsgHatch.Api.Client` get the member.
+2. Item 86.2: The store on files (D604, D605):
+    - `FileSystemAttachmentStore` and `UseFileAttachmentStore(rootPath)` of `MsgHatch.Data.FileSystem`, with an options class under the root, a validator, and `ValidateOnStart`.
+    - The key is `{yyyy-MM-dd}/{tenant folder}/{sha256}`. The tenant folder is `no-tenant`, or `tenants/{tenant name}` with the escape of the message files of the store. A name of more than 255 characters gives `FailureTypes.ValidationFailed` before a write, as in the message files.
+    - A save hashes the bytes, and gives the key at once when the file exists. Else it writes a temporary file `{32 hex digits}.tmp` in the folder of the day and the tenant, sends it to the disk with `Flush(flushToDisk: true)`, and renames it. A failed rename with an existing file is a success.
+    - A read accepts only the key pattern of this item, and of D615 after phase 87, with each segment checked. A missing root folder gives `FailureTypes.Unavailable`, and a missing file gives `FailureTypes.NotFound`. The read opens the file with `FileShare.Read` and `FileShare.Delete`.
+    - A purge deletes each folder of the root whose name is a date and whose day ends at or before the cutoff, and skips each other name. A failed delete gives `FailureTypes.Unavailable`, and the next purge deletes the rest.
+    - The package stays one of the 34 AOT packages.
+3. Item 86.3: The email envelope and the sources (D606, D607, D610, D612):
+    - `EmailAttachment(FileName, ContentType, Length, Key)` and `EmailMessage.Attachments`, with `[SequenceEquality]` and no JSON member for a null list. The stored format keeps the version 1.
+    - `EmailAttachmentSource(FileName, ContentType, ReadOnlyMemory<byte> Content)`, `WithAttachments(Func<TPayload, IReadOnlyList<EmailAttachmentSource>?>)`, and `WithRenderedAttachment(part, fileName, contentType)` on the email registration. A rendered attachment is an optional `PlainText` part that the registration declares (D220), so the template admin UI shows it.
+    - `EmailAttachmentOptions` with the key `EmailAttachments` under the root: `MaxCount` 10 and `MaxTotalBytes` 10,485,760, with a validator.
+    - `EmailComposer` prepares each rendered part with the other parts, in the language and the scope of the html body. For each route, it takes the files of the selector and the rendered parts, checks the count, the total size, each file name, and each content type, and saves each file with the day and the tenant of the received message. It keeps the key of each source of one compose call by reference. A route that breaks a limit fails alone with `FailureTypes.ValidationFailed`, and a failed save fails the route with the error of the store. The composer has the comment of D606 about a preview.
+4. Item 86.4: The send (D611):
+    - `EmailAttachmentContent(FileName, ContentType, Stream Content)`, and `IEmailClient.SendAsync(Guid messageId, EmailMessage message, IReadOnlyList<EmailAttachmentContent> attachments, CancellationToken ct)` in place of the old method.
+    - `EmailTransport` opens each key with `IAttachmentStore`, checks the length, sends, and disposes each stream also after an error. An email with no attachment gives an empty array and reads no file. A redirect of a test message keeps the attachments.
+    - `EmailClientLoggingWrapper` logs the count and the total bytes, and no file name.
+    - The SES client sends `Message.Attachments` with `RawContent`, the Resend client sends `attachments` with the content in Base64, `filename`, and `content_type`, and the SMTP client adds each file as a MimeKit attachment.
+    - The log client of `ExampleApp` and each double of `IEmailClient` in the tests get the new method.
+5. The version item: `VersionPrefix` 0.30.0, the minor, because this phase adds a feature and changes `IEmailClient`, and before 1.0.0 a breaking change raises the minor. The texts of the version and of the last phase in the release plan become this version and this phase.
+6. The docs item:
+    - Section 3.1 of the design gets D604. Section 4.4 gets the new types and the options, section 4.5 gets `attachments` in the JSON example of an outgoing message, section 4.7 gets the setup methods, section 4.8 gets the files in step 4 and in the send, section 4.10 gets a section "Attachments", section 4.15 gets the wrapper of the store, section 4.16 gets the range 3700 to 3799, section 4.19 gets the purge of the files, section 5 gets the test projects and the files, and section 6 gets the risks: a root that the processes do not share, a full disk, and the personal data in the files.
+    - `docs/stores.md` gets a section "Attachment files" with the layout, the save, the read, and the purge. `docs/architecture.md` gets the files in its diagrams.
+    - The READMEs of `MsgHatch`, `MsgHatch.Data.FileSystem`, `MsgHatch.Channels.Email`, the 3 email client packages, `MsgHatch.Api.Contracts`, and `MsgHatch.Api.Client` get the setup, the options, and the examples. The README of `MsgHatch.Data.FileSystem` says that the folder holds personal data, and that each process needs the same folder.
+    - The `PublicAPI` files of each changed package, and phase 86 as done in `AGENTS.md`.
+
+#### Checks before the code
+
+- The size limit of one email with `Message.Attachments` in the SES docs.
+- The members of MimeKit 5 that add an attachment from a stream, in the docs or the package of the local cache.
+- `EmailJson` writes no member for a null list with `JsonIgnoreCondition.WhenWritingNull` on the one property, while `MsgHatchJson` writes null values: a probe shows that the golden sample `OutgoingEmailMessage.v1.json` does not change.
+- `aot-check.ps1` passes with `SHA256` and the new store. The publish needs the runtime packs of the SDK, so a run on a machine with no such packs needs the owner's yes.
+
+#### Not in this phase
+
+- The static files of the templates (phase 87), and the management of the files (phase 88).
+- Inline images with a Content-ID, a file source from a path or a stream, a health check of the root, an attachment store in a blob store, the encryption of the files, and the retention timer of the library ("Later phases").
+- An attachment in `ExampleApp`, which keeps its emails in its log client.
+- Attachments of the SignalR and broker channels.
+
+#### Tests
+
+Each test fails first, before the code that makes it pass.
+
+- The contract base `AttachmentStoreTestsBase<T>` in `tests/MsgHatch.Tests.Unit/Contracts`, with a subclass for the in-memory store, and a subclass for the file store on a temporary folder in `tests/MsgHatch.Data.FileSystem.Tests.Unit`: the same bytes give the same key, the key has the day and the tenant folder, a key with `..`, a rooted key, or another pattern gives `FailureTypes.ValidationFailed`, a purge deletes only the days that end at or before the cutoff and skips each other name, and a missing file gives `FailureTypes.NotFound`. The file store also: a missing root gives `FailureTypes.Unavailable`, and a name of more than 255 characters gives `FailureTypes.ValidationFailed`.
+- `DeliveryManager`: the cutoff is the earlier of `finishedBeforeUtc` and the floor of the longest expiry, and a host with no attachment store purges only the messages.
+- The start check: a registration with attachments and no expiry fails at the start.
+- `EmailComposer`: the files of the selector and a rendered part go into the email, a missing template of a rendered part gives no attachment, one shared array gets one save for all routes, and a route over a limit, with a bad file name, or with a bad content type fails alone.
+- `EmailTransport`: an email with no attachment gives an empty list and reads no file, a missing file gives `FailureTypes.NotFound`, another length gives `FailureTypes.ValidationFailed`, and each stream is disposed.
+- The clients: the SES request has `Attachments` with the bytes, the Resend body has `attachments` with Base64, and the SMTP message has the parts of the attachments.
+- The SMTP integration project sends an email with an attachment to Mailpit, and reads the attachment through the API of Mailpit. The Resend and SES projects each get one test with an attachment, and the owner runs them with the account.
+- `allocation-gate.ps1` passes with the limits of `tests/allocation-budget.json`, so an email with no attachment allocates nothing more.
+- The README tests of each changed README.
+
+#### Commits
+
+There is one commit for each concern. The status is planned, and the version is 0.30.0.
+
+1. "Plan phases 86 to 88 with the email attachments" (this text, D604 to D618)
+2. "Add the attachment store with a store on files" (items 86.1 and 86.2)
+3. "Add the attachments of the host and the rendered attachments to the email composer" (item 86.3)
+4. "Send the attachments through the email clients" (item 86.4)
+5. "Raise the version to 0.30.0" (the version item)
+6. The records of the phase end (the docs item)
+
+#### Done when
+
+The build has no errors and no warnings. Each unit test project passes, one project at a time, with `pwsh ./coverage.ps1`. `pwsh ./pack.ps1` passes with 46 packages of 0.30.0. `pwsh ./aot-check.ps1` and `pwsh ./allocation-gate.ps1` pass. The SMTP integration project passes on Mailpit.
+
+### Phase 87: Static attachment files of the templates
+
+#### Goal
+
+Version 0.31.0 lets a template name static files, for example terms of use, that an operator keeps next to the templates. The composer copies each version of such a file one time into the attachment store, and the purge deletes the replaced versions (D613 to D616).
+
+#### Starting point
+
+The phase starts at the end of phase 86, at the version 0.30.0. These facts of the code hold on `509c6fb5`:
+- `ITemplateStore` has only `FindAsync`, which gives text (`src/MsgHatch.Templates/ITemplateStore.cs`).
+- A part name has ASCII letters, digits, and `_`, and starts with a letter (`src/MsgHatch.Templates/TemplatePartNames.cs`). So a file name such as `terms.pdf` is not a part name.
+- `TemplatePartials.Type` reserves the message type `Partials`, and `TemplateSetup` refuses a registration with that name at the start (`src/MsgHatch.Templates/DependencyInjection/TemplateSetup.cs:82`).
+- `ScopeFolders.FolderOf` writes each capital letter as `^` and the small letter (D201). So no company folder has the name `Attachments`, and the list of the file store skips such a folder (section 4.10).
+- The embedded store finds a resource by its computed name in the set of the resource names of its assembly (`src/MsgHatch.Templates/EmbeddedResourceTemplateStore.cs:34`).
+
+#### Items
+
+1. Item 87.1: Files in the template stores (D613):
+    - `TemplatePartKind.File`, `TemplateFile(TemplateKey Key, ReadOnlyMemory<byte> Content)`, and `TemplateAttachments` with `Type` and `IsValidName`, as `TemplatePartials` has.
+    - `ITemplateStore.FindFileAsync(TemplateLookup, CancellationToken)` with no default implementation, in the file store, the embedded store, and the logging wrapper. The file store reads `{folder}/Attachments/{escaped language}.{name}`, with the path as the id and the last write time as the version. The embedded store reads `{prefix}[.{segment}].Attachments.{language}.{name}`, with the version 0. Neither store keeps the bytes, with the comment `ponytail: no byte cache, a cache by TemplateKey when a benchmark shows the need`.
+    - `TemplateSelector.FindFileAsync(TemplateRequest)` uses the 8 lookups of D123, and gives the file, the lookup that found it, and whether the store of the tenant gave it.
+    - `TemplateSetup` refuses a registration of an engine for the message type `Attachments` at the start, as it refuses `Partials`.
+2. Item 87.2: The list part (D614):
+    - `WithStaticAttachments()` of an email registration declares the optional `PlainText` part `attachments`, and gives the content type to the start check of D609.
+    - The composer prepares the part with the other parts, renders it for each route, and reads one name from each line: the spaces at the ends go away, an empty line is skipped, and a second line with the same name adds nothing. It finds each file in the language and the scope of the html body. A bad name or a missing file fails the route with `FailureTypes.TemplateInvalid`, with the line number and the language, and with no name.
+    - The content type comes from a fixed table of common extensions, for example `pdf`, `txt`, `csv`, `ics`, `html`, `png`, `jpg`, `gif`, `zip`, `docx`, and `xlsx`, or is `application/octet-stream`.
+    - The static files count against the limits of D610.
+3. Item 87.3: The static versions (D615):
+    - `IAttachmentStore.SaveStaticAsync(AttachmentSource source, ReadOnlyMemory<byte> content, CancellationToken ct)`. `AttachmentSource` holds the tenant of the store, or null for the shared store, the company, the language, and the name.
+    - The file store keeps the versions as files `static/{store}/{company folder?}/{language}.{name}/{n}`. It reads the highest number, compares the hash, and makes version n+1 with `MessageFiles.TryCreate`, which gets a parameter of the write time, set from `TimeProvider` on the temporary file before the link or the move. A create that finds the file of another process reads the newest version again. The hash of each folder and number stays in a cache of the process, because a version file never changes. A name that is not a version, for example `03`, is skipped.
+    - The in-memory store keeps the versions in the same way.
+4. Item 87.4: The purge of the versions (D616): `PurgeAsync` of the store also deletes each version n whose version n+1 has a write time at or before the cutoff, keeps the highest version, and deletes each temporary file with a write time before the cutoff. `DeletedMessages` gets `StaticVersions`, and its response and the client get the member. The code has the comment `ponytail: the last version of a removed source stays; delete its folder by hand`.
+5. The version item: `VersionPrefix` 0.31.0, the minor, because `ITemplateStore` gets a method with no default. The texts of the version and of the last phase in the release plan become this version and this phase.
+6. The docs item: section 4.10 of the design gets a section "Static attachments", section 4.4 gets the new types, section 4.22 gets the declared part, the attachment section of `docs/stores.md` gets the static versions and their purge, the READMEs of `MsgHatch.Templates`, `MsgHatch.Channels.Email`, and `MsgHatch.Data.FileSystem` get the folder `Attachments`, the list part, and an example, and phase 87 is done in `AGENTS.md`.
+
+#### Checks before the code
+
+- MSBuild gives an embedded resource `Attachments/hu-HU.terms.pdf` the name `{prefix}.Attachments.hu-HU.terms.pdf`, and keeps it in the main assembly, not in a satellite assembly. A probe project shows it.
+- A write time that the code sets on the temporary file stays on the new name after `link()` on Linux and after `File.Move` on Windows. A probe shows it on Windows, and the job `build` on Linux.
+
+#### Not in this phase
+
+- The management of the files through the API and the admin UI (phase 88).
+- A display name of a static file that differs from its stored name, a longer history of the versions, and the delete of the last version of a removed source ("Later phases").
+
+#### Tests
+
+Each test fails first, before the code that makes it pass.
+
+- `TemplateStoreTestsBase<T>` of `tests/MsgHatch.Templates.Tests.Unit/Contracts` gets the file lookups: an exact match, null for a miss, the folder of a company, and the escaped language. The embedded store reads a test resource.
+- `TemplateSelector`: the 8 lookups for a file, and the flag of the store of the tenant.
+- `TemplateSetup`: a registration for the message type `Attachments` fails at the start.
+- `EmailComposer`: a list with a condition of Liquid, a missing file that fails one route with no name in the text, an empty line, and a second line with the same name.
+- `AttachmentStoreTestsBase<T>`: the same content gives the same version, other content gives version n+1, of 2 parallel creates of one number only the first succeeds and the second uses its file, the write time comes from `FakeTimeProvider`, the purge keeps the highest version, deletes version n only when the write time of version n+1 is at or before the cutoff, gives no number a second time, and deletes an old temporary file, and a name `03` is skipped.
+- The template admin UI shows the part `attachments` of a registration with `WithStaticAttachments()`.
+
+#### Commits
+
+There is one commit for each concern. The status is planned, and the version is 0.31.0.
+
+1. "Add the template files to the template stores" (item 87.1)
+2. "Add the static attachments of the email templates" (item 87.2)
+3. "Keep the versions of the static attachments, and purge the replaced ones" (items 87.3 and 87.4)
+4. "Raise the version to 0.31.0" (the version item)
+5. The records of the phase end (the docs item)
+
+#### Done when
+
+The build has no errors and no warnings. Each unit test project passes with `pwsh ./coverage.ps1`. `pwsh ./pack.ps1` passes with 46 packages of 0.31.0, and `pwsh ./aot-check.ps1` passes.
+
+### Phase 88: Management of the attachment files
+
+#### Goal
+
+Version 0.32.0 lets an operator list, upload, download, and delete the static files through the template API and admin UI, and download each attachment of an outgoing message through the delivery API and admin UI (D617).
+
+#### Starting point
+
+The phase starts at the end of phase 87, at the version 0.31.0. These facts of the design hold on `509c6fb5`:
+- `ITemplateQueries` and `ITemplateCommands` handle text parts. The template route group accepts only JSON, and its body has at most 8 MiB (section 4.22).
+- `MessageContentPanel` reads the content of a message only after a click on "Show content", and the content needs the role `DeliveryContent` (section 4.24).
+
+#### Items
+
+1. Item 88.1: The files in the template writer and the management API:
+    - `ITemplateWriter.SaveFileAsync(TemplateLookup, ReadOnlyMemory<byte>, long expectedVersion)` and `DeleteFileAsync(TemplateLookup)`. The file store writes with a temporary file and a rename, and gives `FailureTypes.Conflict` for another stored version, as for a text. Its list also gives the files of each folder `Attachments` with the kind `File`.
+    - `ITemplateQueries.GetTemplateFileAsync`, and `ITemplateCommands.SaveTemplateFileAsync` and `DeleteTemplateFileAsync`, with their logging wrappers. `TemplateLookupRules` checks the name rule of D613 for the kind `File`. `TemplateFileOptions.MaxFileBytes` is 10,485,760 by default.
+2. Item 88.2: The HTTP routes and the client:
+    - A route group of its own under the prefix of the templates takes and gives `application/octet-stream`, with the body limit `MaxFileBytes`: `GET`, `PUT` with the expected version, and `DELETE` of one file, and the list in the existing list route with the kind `File`. A larger body gives 413, and another content type gives 415.
+    - `MsgHatch.Templates.Api.Client` gets the 3 calls, through the generator or by hand (the checks below).
+3. Item 88.3: The page "Template files" of `MsgHatch.Templates.AdminUI.Blazor`: a list with the filters of the company and the language, an upload with `InputFile`, a download, and a delete with `AdminDialog`, on `AdminListPage`.
+4. Item 88.4: The download of an attachment:
+    - `IDeliveryQueries.GetOutgoingAttachmentAsync(Guid id, int position)` gives the file name, the content type, and the stream, or `FailureTypes.NotFound` for an unknown message, an unknown position, or a file that the purge deleted.
+    - A route in the content group of the delivery routes with the role `DeliveryContent`, and the call of `MsgHatch.Api.Client`.
+    - `MessageContentPanel` shows a download link for each attachment after "Show content".
+5. The version item: `VersionPrefix` 0.32.0, the minor, because `ITemplateWriter` gets methods with no default. The texts of the version and of the last phase in the release plan become this version and this phase.
+6. The docs item: sections 4.22, 4.19, 4.23, and 4.24 of the design, the READMEs of the changed packages, `examples/AdminUiExample` with the page in its menu, and phase 88 as done in `AGENTS.md`.
+
+#### Checks before the code
+
+- The size limit of `InputFile` and of `IBrowserFile.OpenReadStream(maxAllowedSize)` in the mode Interactive Server, and the size of a message of the SignalR circuit.
+- Whether `MsgHatch.SourceGeneration.Http` can declare a body of bytes and a response stream. If it cannot, the client package writes these calls by hand.
+- How a page gives a downloaded stream to the browser with no token of the API in a link, for example with `DotNetStreamReference` and a small module of JavaScript.
+
+#### Not in this phase
+
+- A history with a rollback of the templates and the files.
+- A list of the static versions in an API.
+- The pages of the partials of the Liquid engine, which stay in "Later phases".
+
+#### Tests
+
+Each test fails first, before the code that makes it pass.
+
+- `TemplateManager`: a save checks the expected version, the name rule, and the size limit, a delete removes the file, and the list gives the files.
+- The HTTP routes: a body of bytes round trip, 413 above the limit, 415 for JSON, 404 for a missing file, and the authorization of the group.
+- The client: the 3 calls and the rules that run before an HTTP call.
+- The page: a bUnit test of the upload, the download, the delete, and each error, with `WaitForAssertion` after each event.
+- The delivery download: the role `DeliveryContent`, and `FailureTypes.NotFound` for a deleted file.
+
+#### Commits
+
+There is one commit for each concern. The status is planned, and the version is 0.32.0.
+
+1. "Add the template files to the template writer and the management API" (items 88.1 and 88.2)
+2. "Add the page of the template files" (item 88.3)
+3. "Add the download of an attachment to the delivery API and pages" (item 88.4)
+4. "Raise the version to 0.32.0" (the version item)
+5. The records of the phase end (the docs item)
+
+#### Done when
+
+The build has no errors and no warnings. Each unit test project passes with `pwsh ./coverage.ps1`. `pwsh ./pack.ps1` passes with 46 packages of 0.32.0, and `pwsh ./aot-check.ps1` passes. `AdminUiExample` uploads and downloads a file against `ExampleApp`.
+
 ### Later phases
 
 These items are on the roadmap with no detailed plan yet. Each one becomes its own phase with the same rules:
@@ -9174,3 +9401,13 @@ These items are on the roadmap with no detailed plan yet. Each one becomes its o
   - The tests run on the MariaDB version with long-term support at the start of the phase. The probe of phase 80 used `mariadb:12.3`, and D541 describes its test code: `MariaDbFixture` on the generic `ContainerBuilder` of `Testcontainers`, the settings key `MariaDbIntegration:ConnectionString`, and one subclass with the suffix `OnMariaDbIntegTests` for each test class that uses the server. A copy of that code is in the notes of phase 80, outside the repository. A new image and the package `Testcontainers.MariaDb` are downloads that need the owner's yes.
   - It is a feature of a 1.x version: it raises the minor, and changes no public API, no configuration key, and no stored data (D335). A host selects MariaDB with the option `ServerVersion` of D509, so the setup methods get no parameter.
   - Done when each test of the 2 MySQL integration projects passes on MySQL 8.4 and on MariaDB, the 2 project files get the tag `mariadb` again, the tag tests of D541 change, both READMEs name the tested MariaDB version, and `AGENTS.md` gets the MariaDB run with the image and the settings key.
+- A retention timer of the library that calls `IDeliveryCommands.PurgeAsync` with a retention of its options, so a host needs no timer of its own (D128, D608).
+- More features of the email attachments (D604 to D618):
+  - Inline images with a Content-ID.
+  - A display name of a static file that differs from its stored name.
+  - A file source from a path or a stream.
+  - A health check of the attachment root.
+  - An attachment store in a blob store. A key that starts with a day also works as a prefix of a blob store.
+  - The delete of the last version of a static source that an operator removed.
+  - A longer history of the static versions, for example an option `StaticHistoryDays`.
+  - The encryption of the attachment files.
