@@ -21,8 +21,10 @@ flowchart TD
         composer["Composer of each channel"]
     end
     outbox[("Outbox<br/>one row for each target and channel")]
+    attachments[("Attachment store<br/>the files of the emails, by day")]
     outboxLoop["Outbox loop of each channel<br/>claim, send, record the try"]
     transports["Transports<br/>email, SignalR, broker"]
+    purge["PurgeAsync of the delivery commands<br/>a timer of the host"]
 
     sources --> accept --> acceptCheck --> inbox --> inboxLoop --> router
     sources --> process --> processCheck --> router
@@ -32,6 +34,11 @@ flowchart TD
     massTransit -->|"mode Process"| process
     router --> loader --> composer --> outbox --> outboxLoop --> transports
     outbox -->|"transient error of a route, after the store"| inboxLoop
+    composer -->|"save the files of an email, before the add"| attachments
+    attachments -->|"open the files at the send"| transports
+    purge -.->|"finished messages"| inbox
+    purge -.->|"finished messages"| outbox
+    purge -.->|"day folders after the longest expiry"| attachments
 ```
 
 - `AcceptAsync` writes the event into the inbox, and returns. The inbox loop then runs the pipeline for each claimed event (D12).
@@ -46,6 +53,8 @@ flowchart TD
 - When the record of a send that succeeded fails 2 times, the outbox loop keeps the try in the memory of the process. The next claim of that message in the same process records the kept try, and calls no transport (D517).
 - The dispatch signal wakes the loops after each write, so a host can turn the poll off (D102).
 - The inbox and the outbox are durable. A message survives a restart, and each try stays on record until a purge.
+- The email composer saves the files of an email in the attachment store before the pipeline adds the outgoing messages, and the email keeps only the key of each file (D604, D606). The email transport opens each file at the send, checks its length, and disposes it after the send (D611). So the process that composes and the process that sends need the same root of the files.
+- `PurgeAsync` of the delivery commands deletes the finished messages, and then each day folder of the attachment store whose day ends at or before the cutoff of D608: the earlier of the cutoff of the messages and the time minus the longest expiry of an email registration with attachments and 1 day. So a purge never deletes a file of an email that can still go out.
 
 ## Health checks
 

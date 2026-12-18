@@ -33,6 +33,7 @@ Part of the [MsgHatch design](../design.md).
 │   ├── GeneratedCodeSuppressions.cs
 │   ├── Shared/                                         (internal sources that several projects compile)
 │   │   ├── FileNames.cs
+│   │   ├── AttachmentKeys.cs                           (D605)
 │   │   ├── ApiResults.cs                               (D236)
 │   │   ├── ErrorProblems.cs                            (D233)
 │   │   ├── ErrorProblems.Responses.cs                  (D233)
@@ -159,7 +160,7 @@ Part of the [MsgHatch design](../design.md).
 
 A project comes into the repository only with its first code. Each project is added to `MsgHatch.slnx` with `dotnet sln add`.
 
-Feature folders of `MsgHatch` (D50): `Failures`, `Identity`, `Routing`, `Delivery`, `Persistence`, `Pipeline`, `Inbox`, `Outbox`, `Dispatch`, `Management`, `Telemetry`, `Time`, and `DependencyInjection`. Feature folders of `MsgHatch.Channels.Email`: the root for the channel types, and `DependencyInjection`. Feature folders of `MsgHatch.Templates`: the root for the template types and stores, `Placeholders`, `Management`, and `DependencyInjection`. Feature folders of `MsgHatch.Subscriptions`: the root for the subscription types, `Resolution`, `Management`, `Caching`, `Verification`, and `DependencyInjection`. Feature folders of `MsgHatch.Data.EFCore`: the root for the stores, the options, and the context, `DependencyInjection`, `Messages`, `Registry`, `Model`, `Providers`, and `Migrations`. The other store packages have 4 to 12 files, so they stay flat.
+Feature folders of `MsgHatch` (D50): `Failures`, `Identity`, `Routing`, `Delivery`, `Persistence`, `Pipeline`, `Inbox`, `Outbox`, `Dispatch`, `Management`, `Attachments`, `Telemetry`, `Time`, and `DependencyInjection`. Feature folders of `MsgHatch.Channels.Email`: the root for the channel types, and `DependencyInjection`. Feature folders of `MsgHatch.Templates`: the root for the template types and stores, `Placeholders`, `Management`, and `DependencyInjection`. Feature folders of `MsgHatch.Subscriptions`: the root for the subscription types, `Resolution`, `Management`, `Caching`, `Verification`, and `DependencyInjection`. Feature folders of `MsgHatch.Data.EFCore`: the root for the stores, the options, and the context, `DependencyInjection`, `Messages`, `Registry`, `Model`, `Providers`, and `Migrations`. The other store packages have 4 to 12 files, so they stay flat.
 
 ## 5.2 Build files
 
@@ -407,6 +408,7 @@ Each domain interface whose implementations must behave alike has one abstract g
 | `OutboxStoreTestsBase<TStore>` | `MsgHatch.Tests.Unit` | `IOutboxStoreTestData` | `InMemoryOutboxStoreUnitTests`, `FileSystemOutboxStoreUnitTests`, `SqliteOutboxStoreUnitTests`, `TenantOutboxDispatchStoreUnitTests`, `EntityFrameworkOutboxStoreIntegTests`, `MongoDbOutboxStoreIntegTests` |
 | `InboxStoreTestsBase<TStore>` | `MsgHatch.Tests.Unit` | `IInboxStoreTestData` | `InMemoryInboxStoreUnitTests`, `FileSystemInboxStoreUnitTests`, `SqliteInboxStoreUnitTests`, `TenantInboxDispatchStoreUnitTests`, `EntityFrameworkInboxStoreIntegTests`, `MongoDbInboxStoreIntegTests` |
 | `DispatchSignalTestsBase<TSignal>` | `MsgHatch.Tests.Unit` | none | `InProcessDispatchSignalUnitTests` |
+| `AttachmentStoreTestsBase<TStore>` | `MsgHatch.Tests.Unit`, with its rows in `AttachmentStoreTestRows` | none: a subclass gives its storage, which the base deletes after each test | `InMemoryAttachmentStoreUnitTests`, `FileSystemAttachmentStoreUnitTests` |
 | `TransportTestsBase<TTransport>` | `MsgHatch.Tests.Unit` | `ITransportTestDriver` | `EmailTransportUnitTests`, `SignalRTransportUnitTests`, `BrokerTransportUnitTests` |
 | `BrokerClientTestsBase<TClient>` | `MsgHatch.Channels.Broker.Tests.Unit` | `IBrokerClientTestDriver` | `WolverineBrokerClientUnitTests`, `AmazonSnsBrokerClientUnitTests` |
 | `RegistrySettingsStoreTestsBase<TStore>` | `MsgHatch.Tests.Unit` | `IRegistrySettingsStoreTestData` | `InMemoryRegistrySettingsStoreUnitTests`, `FileSystemRegistrySettingsStoreUnitTests`, `SqliteRegistrySettingsStoreUnitTests`, `EntityFrameworkRegistrySettingsStoreIntegTests`, `MongoDbRegistrySettingsStoreIntegTests` |

@@ -9221,18 +9221,58 @@ Each test fails first, before the code that makes it pass.
 
 #### Commits
 
-There is one commit for each concern. The status is planned, and the version is 0.30.0.
+There is one commit for each concern. The status is done, and the version is 0.30.0.
 
-1. "Plan phases 86 to 88 with the email attachments" (this text, D604 to D618)
-2. "Add the attachment store with a store on files" (items 86.1 and 86.2)
-3. "Add the attachments of the host and the rendered attachments to the email composer" (item 86.3)
-4. "Send the attachments through the email clients" (item 86.4)
-5. "Raise the version to 0.30.0" (the version item)
-6. The records of the phase end (the docs item)
+1. `d106988a` "Plan phases 86 to 88 with the email attachments" (this text, D604 to D618)
+2. `bf9efd81` "Add the attachment store with a store on files" (items 86.1 and 86.2)
+3. `ec4020be` "Add the attachments of the host and the rendered attachments to the email composer" (item 86.3)
+4. `088583db` "Send the attachments through the email clients" (item 86.4)
+5. `a9aa4a6a` "Add a configuration example to each options table of the package READMEs" (asked by the owner)
+6. `aba980ef` "Raise the version to 0.30.0" (the version item)
+7. `acad34eb` "Give Unavailable for a save to a missing root of the file attachment store" (asked by the owner)
+8. `95b891c4` "Refuse a missing root folder in each file store" (asked by the owner, D619)
+9. `85e14875` "Raise Microsoft.Bcl.Cryptography to 10.0.16 in the example apps" (asked by the owner)
+10. The records of the phase end (the docs item)
 
 #### Done when
 
 The build has no errors and no warnings. Each unit test project passes, one project at a time, with `pwsh ./coverage.ps1`. `pwsh ./pack.ps1` passes with 46 packages of 0.30.0. `pwsh ./aot-check.ps1` and `pwsh ./allocation-gate.ps1` pass. The SMTP integration project passes on Mailpit.
+
+#### Results of the checks before the code
+
+The checks ran on 2026-12-18, on Windows 11 build 26300 with the .NET SDK 10.0.405 (runtime 10.0.16).
+
+- The size limit of SES: the SES API v2 and SMTP allow 40 MB for each message after the Base64 encoding, and SES refuses some file types (the SES developer guide through Context7, the pages "Service quotas" and "Working with email attachments"). The default 10 MiB of D610 is far below it.
+- MimeKit 5: MailKit 5.0.0 depends on `MimeKit.Core` 5.0.0. Its XML docs in the local package cache have `AttachmentCollection.Add(string fileName, Stream stream, ContentType contentType, CancellationToken)`, which copies the stream. The SMTP client uses it with `MimeKit.ContentType.Parse`.
+- `EmailJson` and a null list: with `JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)` on `EmailMessage.Attachments`, the golden sample test `Serialize_EmailMessageOfTheGoldenSample_GivesTheSameJson` passes. A break run that removed only the attribute failed it, because `MsgHatchJson` writes null values. So the golden sample `OutgoingEmailMessage.v1.json` does not change.
+- `aot-check.ps1`: the packs `Microsoft.NETCore.App.Runtime.win-x64`, `Microsoft.AspNetCore.App.Runtime.win-x64`, and `Microsoft.NET.ILLink.Tasks` of version 10.0.16, the version of the SDK, are in the local package cache, so the publish needs no download. `pwsh ./aot-check.ps1` on `aba980ef` gave exit 0: "34 AOT packages pass the checks, and the trimmed publish of tests/AotProbe gives only the allowed warnings."
+
+#### Checked facts of the implementation
+
+| Fact | Source |
+|---|---|
+| The parameter `attachments` of both `AsEmail` methods gives the email registration its attachments: `Action<EmailAttachmentBuilder<TPayload>>` with `WithAttachments` and `WithRenderedAttachment`. The plan said "on the email registration", and `configure` gives only `ChannelBuilder<EmailMessage>`, which knows no payload type. | `ec4020be` |
+| `EmailAttachment` and `EmailAttachmentSource` are records with `required init` properties and no primary constructor, as D548 asks for the records that a host builds. `EmailAttachmentContent`, which the transport builds, is a positional record. | `InitRecordsUnitTests` of `MsgHatch.Channels.Email.Tests.Unit` |
+| The startup validation also fails for an attachment content type with no attachment store, and the transport gives `FailureTypes.Unavailable` for an email with attachments on a host with no attachment store. The plan named only the check of the expiry. | `MsgHatchBuilderUnitTests.Attachments.cs`, `EmailTransportUnitTests.Attachments.cs` |
+| The key rules are in the shared source `src/Shared/AttachmentKeys.cs`, which `MsgHatch` and `MsgHatch.Data.FileSystem` compile with `FileNames.cs`. `MessageFiles.TryCreate` takes a `ReadOnlySpan<byte>`. | `bf9efd81` |
+| The events 3700 to 3705 of the attachment store, the members `AttachmentCount` and `AttachmentBytes` of the events 2004 and 2005, and the member `AttachmentDays` of the event 1804. | `AttachmentStoreLoggingWrapperUnitTests`, `EmailClientLoggingWrapperUnitTests` |
+| On Windows, a purge deletes a day folder while a stream of `OpenReadAsync` is open, because the store opens with `FileShare.Delete`. A break run with `FileShare.Read` alone failed the test. | `FileSystemAttachmentStoreUnitTests` |
+| Each new test failed first in a break run of its line, with the file restored by a copy and checked with `cmp`: the cutoff of a day, the key pattern, the cutoff of the expiry floor, the expiry check, the share mode, the names of the purge, the mapping of `AttachmentDays` in the client, the keys by reference, the count and size limits, the file name rule, the optional rendered part, the content type record, the declared part, the dispose of the streams, the length check, the logged count, and the attachments of the SES, Resend, and SMTP clients. | The runs of the unit projects |
+| The SMTP integration test sends an email with the attachment `számla 2030.pdf` to Mailpit `axllent/mailpit:v1.34.1` from the local image cache, with `TESTCONTAINERS_RYUK_DISABLED=true`, and reads the name, the content type, and the bytes through the API of Mailpit. | `SendAsync_EmailWithAnAttachment_ArrivesWithTheFileNameTheContentTypeAndTheBytes_D611` |
+| The owner asked on 2026-12-18 for a JSON example after each options table of the package READMEs. 18 of the 22 tables with no example got one, with a test that binds its file. The 4 endpoint options tables have only code settings and got none. `AGENTS.md` has the rule. | `a9aa4a6a` |
+| A save of the file attachment store on a missing root folder created the root, so a volume that was not mounted took the files, and the process that sends got `NotFound`, a permanent failure. The owner asked on 2026-12-18 for a fix: a save on a missing root gives `Unavailable`, as a read does, and the store never creates the root. The test failed first, and a break run of the check failed it again. `MsgHatch.Data.FileSystem.Tests.Unit` passed with 880 tests. The fix is in the version 0.30.0 of the phase. | `acad34eb` |
+| The owner asked on 2026-12-18 for one rule of the root folder in each file store (D619): the root folder must exist, no store creates it, and each read or write on a missing root folder gives `Unavailable`. Before, the inbox, outbox, registry, subscription, and template stores created the root at a write, and a read of a missing root gave no subscription or a template miss. `FileFailures.Run(root, operation)` checks the root for each store of the two file packages, and the template store checks the shared root, so a tenant of `UseTenantFileTemplates` with no folder still gives a miss. The health check keeps its message with the folder (D499). The 14 new tests and the changed test of a list on a missing root, which gave an empty list before, failed first or in a break run. `MsgHatch.Data.FileSystem.Tests.Unit` passed with 889 tests, `MsgHatch.Subscriptions.Data.FileSystem.Tests.Unit` with 98, and `MsgHatch.Templates.Tests.Unit` with 535. No benchmark uses a file store. `pwsh ./coverage.ps1` on the change gave exit 0, with 54 unit test projects passed and the line coverage 96.9 %. | `95b891c4` |
+| The NuGet audit gave the warning NU1903 for `Microsoft.Bcl.Cryptography` 10.0.2, which `Microsoft.IdentityModel.Tokens` 8 brought into the 4 example apps and their 4 test projects. The advisory GHSA-jhxf-6qff-p2jg covers 10.0.0 to 10.0.15 and 11.0.0, and 10.0.16 is the first version with no advisory and the latest of the 10 line (the advisory page and the version list of nuget.org). The owner asked on 2026-12-18 for the latest version of the 10 line. A direct reference with `10.*` resolves 10.0.16 from the local cache, the build has no warning, and the 4 example test projects pass with 130, 24, 17, and 7 tests. The warning did not come from this phase. | `85e14875` |
+| Exit 0 with the line coverage 96.9 % on `aba980ef`. | `pwsh ./coverage.ps1` |
+| Exit 0 on `aba980ef`, and again on `85e14875`: "46 packages of version 0.30.0 pass the checks, with 13 exact pairs and the dependencies Latest, and tests/PackageSmoke publishes against them." | `pwsh ./pack.ps1` |
+| Exit 0 on `85e14875`, after the root rule of D619 changed 3 AOT packages: "34 AOT packages pass the checks, and the trimmed publish of tests/AotProbe gives only the allowed warnings." | `pwsh ./aot-check.ps1` |
+| Exit 0 on `aba980ef`, so each benchmark stays within its limit of `tests/allocation-budget.json`. | `pwsh ./allocation-gate.ps1` |
+
+Not run in this session: the Resend and SES integration tests, which send real emails with the account of the owner, and the other integration projects.
+
+#### Open points
+
+- The 4 options tables of the endpoint options have no JSON example, because they have only code settings. A C# example needs a decision of the owner.
 
 ### Phase 87: Static attachment files of the templates
 
