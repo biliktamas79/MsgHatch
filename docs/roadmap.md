@@ -9332,17 +9332,51 @@ Each test fails first, before the code that makes it pass.
 
 #### Commits
 
-There is one commit for each concern. The status is planned, and the version is 0.31.0.
+There is one commit for each concern. The status is done, and the version is 0.31.0.
 
-1. "Add the template files to the template stores" (item 87.1)
-2. "Add the static attachments of the email templates" (item 87.2)
-3. "Keep the versions of the static attachments, and purge the replaced ones" (items 87.3 and 87.4)
-4. "Raise the version to 0.31.0" (the version item)
+1. `54030f02` "Add the template files to the template stores" (item 87.1)
+2. `bfc3d55e` "Add the static attachments of the email templates" (item 87.2)
+3. `b64b39c4` "Keep the versions of the static attachments, and purge the replaced ones" (items 87.3 and 87.4)
+4. `b711c0bf` "Raise the version to 0.31.0" (the version item)
 5. The records of the phase end (the docs item)
 
 #### Done when
 
 The build has no errors and no warnings. Each unit test project passes with `pwsh ./coverage.ps1`. `pwsh ./pack.ps1` passes with 46 packages of 0.31.0, and `pwsh ./aot-check.ps1` passes.
+
+#### Results of the checks before the code
+
+The checks ran on 2026-12-18, on Windows 11 build 26300 with the .NET SDK 10.0.405 (runtime 10.0.16), in a probe console project with the root namespace `Probe87`.
+
+- The resource name: `<EmbeddedResource Include="Templates\**\*" />` gave `Probe87.Templates.Attachments.hu-HU.terms.pdf`, `Probe87.Templates.Attachments.en.terms.pdf`, and `Probe87.Templates._42.Attachments.hu-HU.terms.pdf` for the scope folder `_42`, all in the main assembly. So the check passes.
+- A name whose part before the extension is a culture name, for example the static file `de.pdf` as `hu-HU.de.pdf`, went into the satellite assembly `de/Probe87.resources.dll`, and the main assembly had no resource of it. With `WithCulture="false"` on the item, `Probe87.NoCulture.Attachments.hu-HU.de.pdf` stayed in the main assembly. The same rule holds for a template part with such a name: the probe file `OrderShipped.en.de.txt` also went into the satellite assembly. The template test projects already set `WithCulture="false"`. So the README of `MsgHatch.Templates` and section 4.10 tell the host to set it. This changes no decision.
+- The write time on Windows: a temporary file written and closed, then `File.SetLastWriteTimeUtc` with `2030-01-01T00:00:00Z`, then `File.Move` with no overwrite gave the write time `2030-01-01T00:00:00Z` on the new name. So the check passes on Windows. The test of the write time in `AttachmentStoreTestsBase<T>` shows it on Linux in the job `build`.
+
+#### Checked facts of the implementation
+
+| Fact | Source |
+|---|---|
+| The new kind `File` changed the kind filter of the template list page, which offered each value of the enum. The page now offers only `PlainText` and `Html`. Its test failed after the first version of commit 1, so the fix went into commit 1 before the next commit. | `TemplateListPageUnitTests` |
+| The template stores check the name rule before a file access. On Windows, the lookup of `Terms.pdf` found `en.terms.pdf` with no check, because Windows ignores the case of a name: a break run of the check failed the row "a name with a capital letter" of the file store. | `TemplateStoreTestsBase` |
+| The escape of the language keeps a lookup in its folder: with no escape, the language `../Attachments/en` read `Attachments/en.terms.pdf`. | `TemplateStoreTestsBase`, break run |
+| The events 2033 and 2034 log a file lookup with the tenant, the company, and the found flag or the error, and with no name and no language. | `TemplateStoreLoggingWrapperUnitTests` |
+| The composer finds and saves each static file one time for each compose call, by the language, the scope, and the name, and puts the key of the version into the keys of the call, so the key lookup of the other files needs no change. | `EmailComposerUnitTests` |
+| The test of a list with a condition of the Liquid engine is in `MsgHatch.Templates.Liquid.Tests.Unit`, which references the email test project. The test of the admin UI reads the declared parts through `ITemplateQueries.GetTemplatePartsAsync`, whose list the admin UI shows. | `LiquidTemplateEngineUnitTests`, `EmailExtensionsUnitTests` |
+| The name rule of the static files is in the shared source `src/Shared/StaticFileNames.cs`, because `MsgHatch` cannot reference `MsgHatch.Templates`. `MsgHatch`, `MsgHatch.Templates`, and `MsgHatch.Data.FileSystem` compile it. | `b64b39c4` |
+| `PurgeAsync` of `IAttachmentStore` gives `DeletedAttachments(Days, StaticVersions)` in place of an `int`, and `FileSystemAttachmentStore` and `InMemoryAttachmentStore` take a `TimeProvider`. The response of a purge and of a delete of the test data has the member `staticVersions`, and the client reads 0 from a server of an earlier version. | `DeliveryApiClientRequestsUnitTests`, `DeliveryEndpointsUnitTests` |
+| The file store keeps the hash cache by the full path of `Path.GetFullPath`, because a path of a key has `/` and a path of the enumeration has `\` on Windows. | `FileSystemAttachmentStore` |
+| A break run with one start of a static save failed both parallel tests, so the tests reach the create that another caller won. | `AttachmentStoreTestsBase`, `FileSystemAttachmentStoreUnitTests` |
+| Each new test failed first in a break run of its line, with the file restored by a copy with a new time and checked by its hash: 14 break runs for item 87.1, 17 for item 87.2, and 21 for items 87.3 and 87.4. A break run that did not compile or found no test got a second break run. | break runs |
+| Exit 0 on `b711c0bf`, with 54 test projects, 11,719 passed tests, no failed test, and the line coverage 96.9 %. | `pwsh ./coverage.ps1` |
+| Exit 0 on `b711c0bf`: "46 packages of version 0.31.0 pass the checks, with 13 exact pairs and the dependencies Latest, and tests/PackageSmoke publishes against them." | `pwsh ./pack.ps1` |
+| Exit 0 on `b711c0bf`: "34 AOT packages pass the checks, and the trimmed publish of tests/AotProbe gives only the allowed warnings." | `pwsh ./aot-check.ps1` |
+
+Not run in this session: the integration test projects, also the Resend and SES projects, which send real emails with the account of the owner.
+
+#### Open points
+
+- The logging wrapper of the attachment store logs each key, and the key of a static version holds the language and the name of a static file of the templates (D615). A name that no template store has fails the route before the save, so a log holds only names of files that an operator made. The owner can keep this, or ask for a fixed text in place of the name.
+- The 4 options tables of the endpoint options of phase 86 have no JSON example.
 
 ### Phase 88: Management of the attachment files
 

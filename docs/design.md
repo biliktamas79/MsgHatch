@@ -206,6 +206,7 @@ These decisions shape the domain and the architecture. Each line gives the resul
 | [D430](decisions/D401-D500.md) | Health checks of MsgHatch | Confirmed | MsgHatch gives five kinds of checks for `Microsoft.Extensions.Diagnostics.HealthChecks`: the dispatch loops, the inbox store, the outbox store, the outbox backlog, and each channel. |
 | [D551](decisions/D501-D600.md) | Roles of the dispatch stores | Confirmed | Each dispatch store implements one interface for each role of its side: the dispatch, the housekeeping, the channel state of the outbox, and the health check. |
 | [D604](decisions/D601-D700.md) | Attachment files outside the outbox | Confirmed | An email attachment is a file in the attachment store `IAttachmentStore`, and the outbox keeps only its key. The library has a store in memory for the tests and a store on the local file system, whose root is the same folder for each process that composes and each process that sends. |
+| [D613](decisions/D601-D700.md) | Static attachment files of the templates | Confirmed | A template can name static files of the folder `Attachments` of the template stores in its list part `attachments`, with the fallback of the templates. The attachment store keeps one version of each file for each change of its content, so a waiting email keeps the bytes of its compose (D614 to D616). |
 
 ## 4. Architecture
 
