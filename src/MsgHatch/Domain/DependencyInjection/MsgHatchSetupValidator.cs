@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MsgHatch.Domain.Attachments;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Outbox;
 using MsgHatch.Domain.Persistence;
@@ -29,6 +30,8 @@ internal sealed class MsgHatchSetupValidator(IServiceProvider services, MsgHatch
             .. MissingTenantRegistryStore(),
             .. HealthChecksWithNoStore(),
             .. HealthChecksOfUnknownChannels(),
+            .. AttachmentContentTypesWithNoExpiry(),
+            .. MissingAttachmentStore(),
             .. OtherConfigSectionPaths(),
             .. Duplicates(setup.Selections, "select an implementation of", "Only one setup method may select the implementation of an interface (D62)."),
             .. Duplicates(setup.SharedOptionsValues, "give a value in code to", "Only one setup method may give a value in code to a shared options class (D150)."),
@@ -84,6 +87,20 @@ internal sealed class MsgHatchSetupValidator(IServiceProvider services, MsgHatch
             .Where(check => check.Channel is { } channel && !setup.Channels.Exists(descriptor => descriptor.Id == channel))
             .Select(static check =>
                 $"{check.SetupMethod} adds a check of the channel {check.Channel!.Value.Name}, but the registry has no channel {check.Channel.Value.Name} (D432). Register the channel, for example with its channel setup method, or remove the call of {check.SetupMethod}.");
+
+    private IEnumerable<string> AttachmentContentTypesWithNoExpiry()
+    {
+        var retryOptions = services.GetRequiredService<IOptionsMonitor<RetryOptions>>();
+        return setup.AttachmentContentTypes
+            .Where(contentType => retryOptions.Get(contentType).Expiry is null)
+            .Select(contentType =>
+                $"The content type {contentType} can attach files, so its retry options must have an Expiry, because the purge deletes the files by age (D609). Set {setup.SectionPathOf(RetryOptions.SectionKey)}:{contentType}:Expiry, or set Expiry with WithRetry of the registration.");
+    }
+
+    private IEnumerable<string> MissingAttachmentStore() =>
+        setup.AttachmentContentTypes.Count == 0 || IsSelected(typeof(IAttachmentStore))
+            ? []
+            : [$"The content types {string.Join(", ", setup.AttachmentContentTypes)} can attach files, so a setup method must select an IAttachmentStore (D604). Call UseFileAttachmentStore, or UseInMemoryAttachmentStore for tests."];
 
     private IEnumerable<string> OtherConfigSectionPaths() =>
         setup.OtherConfigSectionPaths.Count == 0

@@ -26,7 +26,7 @@ public sealed class ReadmeUnitTests : IDisposable
     public void Readme_Snippets_EqualTheirSources() => ReadmeCheck.AssertSnippets();
 
     [Fact]
-    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables(typeof(FileStoreOptions));
+    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables(typeof(FileStoreOptions), typeof(FileAttachmentStoreOptions));
 
     [Fact]
     public async Task UseFileStores_SettingsOfTheReadme_ResolvesTheOutboxStore()
@@ -61,6 +61,39 @@ public sealed class ReadmeUnitTests : IDisposable
 
         // Assert
         Assert.Equal("data/msghatch", provider.GetRequiredService<IOptions<FileStoreOptions>>().Value.RootPath);
+    }
+
+    [Fact]
+    public async Task UseFileAttachmentStore_FolderInCode_SavesUnderTheFolder()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+
+        // Act
+        #region readme:attachments-setup
+        services.AddMsgHatch()
+            .UseFileStores("data/msghatch")
+            .UseFileAttachmentStore("data/attachments");
+        #endregion
+        await using var provider = services.Build();
+
+        // Assert
+        Assert.Equal("data/attachments", provider.GetRequiredService<IOptions<FileAttachmentStoreOptions>>().Value.RootPath);
+    }
+
+    [Fact]
+    public async Task UseFileAttachmentStore_SettingsOfTheReadme_BindsTheRootPath()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("attachment-options.json"));
+        services.AddMsgHatch().UseFileAttachmentStore();
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<FileAttachmentStoreOptions>>().Value;
+
+        // Assert
+        Assert.Equal("data/attachments", options.RootPath);
     }
 
     /// <summary>The crash rule of the README: the next add of the same id finishes the add that a stop of the process cut (D519).</summary>

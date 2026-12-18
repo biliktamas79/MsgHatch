@@ -231,7 +231,7 @@ public static class ContractSamples
         (new DeliveryActionResponse { Matched = 5, Changed = 3 }, """{"matched":5,"changed":3}""");
 
     public static (DeletedMessagesResponse Record, string Json) DeletedMessagesResponse() =>
-        (new DeletedMessagesResponse { InboxMessages = 3, OutboxMessages = 5 }, """{"inboxMessages":3,"outboxMessages":5}""");
+        (new DeletedMessagesResponse { InboxMessages = 3, OutboxMessages = 5, AttachmentDays = 2 }, """{"inboxMessages":3,"outboxMessages":5,"attachmentDays":2}""");
 
     public static (TrafficSecondResponse Record, string Json) TrafficSecondResponse() =>
         (new TrafficSecondResponse

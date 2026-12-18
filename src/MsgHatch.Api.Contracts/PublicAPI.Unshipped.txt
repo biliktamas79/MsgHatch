@@ -114,6 +114,8 @@ MsgHatch.Api.Contracts.ChannelStatusResponse.PendingTest.init -> void
 MsgHatch.Api.Contracts.ChannelStatusResponse.ToStatus() -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.ChannelStatus!>
 MsgHatch.Api.Contracts.DeletedMessagesResponse
 MsgHatch.Api.Contracts.DeletedMessagesResponse.<Clone>$() -> MsgHatch.Api.Contracts.DeletedMessagesResponse!
+MsgHatch.Api.Contracts.DeletedMessagesResponse.AttachmentDays.get -> int
+MsgHatch.Api.Contracts.DeletedMessagesResponse.AttachmentDays.init -> void
 MsgHatch.Api.Contracts.DeletedMessagesResponse.DeletedMessagesResponse() -> void
 MsgHatch.Api.Contracts.DeletedMessagesResponse.Equals(MsgHatch.Api.Contracts.DeletedMessagesResponse? other) -> bool
 MsgHatch.Api.Contracts.DeletedMessagesResponse.InboxMessages.get -> int

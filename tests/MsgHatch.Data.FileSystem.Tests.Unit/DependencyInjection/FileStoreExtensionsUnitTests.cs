@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MsgHatch.Data.FileSystem.DependencyInjection;
 using MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
+using MsgHatch.Domain.Attachments;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Inbox;
 using MsgHatch.Domain.Outbox;
@@ -187,5 +188,73 @@ public sealed class FileStoreExtensionsUnitTests : IDisposable
                 .WithRouter(static (_, _) => Substitute.For<IMessageRouter<TestEvent>>())
                 .AsChannel<TestEnvelope, TestEnvelopeComposer>(TestChannel.Id, "TestEnvelope", 1, TestJsonContext.Default.TestEnvelope));
         return services.Build();
+    }
+
+    [Fact]
+    public async Task UseFileAttachmentStore_ConfigSectionPath_BindsTheRootPathUnderTheRootToTheStore()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: new Dictionary<string, string?>
+        {
+            ["Messaging:FileAttachments:RootPath"] = _rootPath,
+            ["MsgHatch:FileAttachments:RootPath"] = "from-the-default-root",
+        });
+        services.AddMsgHatch(o => o.EnableLogging = false, configSectionPath: "Messaging").UseFileAttachmentStore();
+        await using var provider = services.Build();
+
+        // Act
+        var store = provider.GetRequiredService<IAttachmentStore>();
+
+        // Assert
+        Assert.Equal(_rootPath, Assert.IsType<FileSystemAttachmentStore>(store).RootPath);
+    }
+
+    [Fact]
+    public async Task UseFileAttachmentStore_RootPathFromCode_WinsOverTheSection()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: new Dictionary<string, string?> { ["MsgHatch:FileAttachments:RootPath"] = "from-the-section" });
+        services.AddMsgHatch(o => o.EnableLogging = false).UseFileAttachmentStore(_rootPath);
+        await using var provider = services.Build();
+
+        // Act
+        var store = provider.GetRequiredService<IAttachmentStore>();
+
+        // Assert
+        Assert.Equal(_rootPath, Assert.IsType<FileSystemAttachmentStore>(store).RootPath);
+    }
+
+    [Fact]
+    public async Task UseFileAttachmentStore_NoRootPath_FailsTheValidationOnRootPath()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseFileAttachmentStore(); // no RootPath
+        await using var provider = services.Build();
+
+        // Act
+        var exception = Record.Exception(() => provider.GetRequiredService<IOptions<FileAttachmentStoreOptions>>().Value);
+
+        // Assert
+        var failure = Assert.Single(Assert.IsType<OptionsValidationException>(exception).Failures);
+        Assert.Equal("RootPath", failure[..failure.IndexOf(':', StringComparison.Ordinal)]);
+    }
+
+    [Fact]
+    public async Task UseFileAttachmentStore_LoggingEnabled_SavesTheFileUnderTheRootThroughTheLoggingWrapper()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseFileAttachmentStore(_rootPath);
+        await using var provider = services.Build();
+        var store = provider.GetRequiredService<IAttachmentStore>();
+
+        // Act
+        var key = await store.SaveAsync(Now, null, "abc"u8.ToArray(), Ct);
+
+        // Assert
+        Assert.Equal(
+            (3700, true),
+            (Assert.Single(provider.LogRecords()).Id.Id, File.Exists(Path.Combine(_rootPath, key.Value))));
     }
 }

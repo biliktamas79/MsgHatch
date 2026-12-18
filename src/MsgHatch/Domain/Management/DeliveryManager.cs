@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MsgHatch.Domain.Attachments;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
@@ -18,7 +19,7 @@ namespace MsgHatch.Domain.Management;
 /// <summary>
 /// The in-process delivery queries and commands of one tenant key (section 4.19, D289): the message members use the tenant
 /// stores of the key, the channel members use the channel state role of all tenants, and the test data delete and the purge
-/// use the housekeeping roles of all tenants (D551).
+/// use the housekeeping roles of all tenants (D551). The purge also purges the attachment store, when the host has one (D608).
 /// The inbox store is optional. The content and the route trace are JSON text of the content type registry (D290).
 /// </summary>
 // ponytail: a bulk action runs inside the call, a background job if a UI needs very large actions
@@ -34,7 +35,9 @@ internal sealed class DeliveryManager(
     IOptionsMonitor<RetryOptions> retryOptions,
     MsgHatchJson json,
     TimeProvider time,
-    ILogger logger) : IDeliveryQueries, IDeliveryCommands
+    ILogger logger,
+    IAttachmentStore? attachments,
+    IReadOnlyCollection<string> attachmentContentTypes) : IDeliveryQueries, IDeliveryCommands
 {
     private const int _bulkPageLimit = 500;
 
@@ -51,7 +54,9 @@ internal sealed class DeliveryManager(
             tenantServices.GetRequiredService<IOptionsMonitor<RetryOptions>>(),
             tenantServices.GetRequiredService<MsgHatchJson>(),
             tenantServices.GetRequiredService<TimeProvider>(),
-            Loggers.For<DeliveryCommandsLoggingWrapper>(tenantServices));
+            Loggers.For<DeliveryCommandsLoggingWrapper>(tenantServices),
+            tenantServices.GetService<IAttachmentStore>(),
+            tenantServices.GetRequiredService<MsgHatchSetup>().AttachmentContentTypes);
 
     public async ValueTask<FailureOr<IReadOnlyList<ChannelStatus>>> GetChannelsAsync(CancellationToken ct)
     {
@@ -264,7 +269,26 @@ internal sealed class DeliveryManager(
         }
 
         var outboxPurged = await outboxHousekeeping.PurgeAsync(finishedBeforeUtc, maxCount, ct);
-        return outboxPurged.IsFailure ? outboxPurged.Failure! : new DeletedMessages(inboxPurged.Value, outboxPurged.Value);
+        if (outboxPurged.IsFailure)
+        {
+            return outboxPurged.Failure!;
+        }
+
+        var attachmentDays = attachments is null ? 0 : await attachments.PurgeAsync(AttachmentCutoffOf(finishedBeforeUtc), ct);
+        return attachmentDays.IsFailure
+            ? attachmentDays.Failure!
+            : new DeletedMessages(inboxPurged.Value, outboxPurged.Value, attachmentDays.Value);
+    }
+
+    /// <summary>
+    /// The cutoff of the attachment files (D608): the earlier of the cutoff of the messages and the time minus the longest
+    /// expiry of a content type with attachments and 1 day. So a deleted day holds no file of an email that can still go out.
+    /// </summary>
+    private DateTime AttachmentCutoffOf(DateTime finishedBeforeUtc)
+    {
+        var longestExpiry = attachmentContentTypes.Select(contentType => retryOptions.Get(contentType).Expiry ?? TimeSpan.Zero).DefaultIfEmpty().Max();
+        var floor = time.GetUtcNowDateTime() - longestExpiry - TimeSpan.FromDays(1);
+        return finishedBeforeUtc < floor ? finishedBeforeUtc : floor;
     }
 
     /// <summary>

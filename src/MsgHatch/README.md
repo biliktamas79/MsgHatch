@@ -329,6 +329,17 @@ Give the container a grace period that is longer than the stop of the host:
 
 The grace period of 30 seconds leaves 10 seconds for the `Dispose` calls. When their servers do not answer, the SMTP pool takes at most 2 seconds of them, and the PostgreSQL signal at most 5 seconds. The other dispatch signals write their waiting notifications for at most 2 seconds.
 
+## Attachment files
+
+An email can send files. The files are in the attachment store `IAttachmentStore`, and the outbox keeps only the key of each file, so a database outbox holds no binary data. `UseFileAttachmentStore` of `MsgHatch.Data.FileSystem` keeps the files in a folder, and `UseInMemoryAttachmentStore` keeps them in memory for tests and demos. Each process that composes emails and each process that sends them needs the same store.
+
+A channel registration that can attach files calls `AddAttachmentContentType` with its content type. The startup validation then needs two things:
+
+- An attachment store.
+- An `Expiry` in the retry options of the content type, for example in the section `MsgHatch:Retry:Email:InvoiceEmail`. A message is never sent after its expiry, so the expiry limits the time in which an email can need its files.
+
+`PurgeAsync` of `IDeliveryCommands` also purges the attachment store. It deletes each day of files that ends before the earlier of `finishedBeforeUtc` and the current time less the longest expiry of such a content type and 1 day. So a purge with a short retention deletes no file of an email that can still go out. `DeletedMessages.AttachmentDays` gives the number of deleted days. A host with no attachment store purges only the messages.
+
 ## Extension points
 
 A host or a package replaces a part of MsgHatch through one interface and its setup method. The store, channel, and signal packages call these setup methods in their own `Use...` methods.
@@ -344,6 +355,7 @@ A host or a package replaces a part of MsgHatch through one interface and its se
 | `IInboxHousekeepingStore`, `IOutboxHousekeepingStore` | The housekeeping role: the delete of the test data and the purge of the finished messages of all tenants. | The setup method of the dispatch store |
 | `IChannelStateStore` | The channel state role of the outbox: the state rows of the channels, and the counts of all tenants. | `UseOutboxDispatchStore` |
 | `IStoreHealthCheck` | The health role of both sides: the check of a dispatch store for the store checks. It has no registration of its own. | The setup method of the dispatch store |
+| `IAttachmentStore` | The attachment files of the emails: the save, the read, and the purge by day. | `UseAttachmentStore`, `UseInMemoryAttachmentStore`, or `UseFileAttachmentStore` of `MsgHatch.Data.FileSystem` |
 | `IRegistrySettingsStore` | The stored settings of the channels and the message types. | `UseRegistrySettingsStore` |
 | `ITenantRegistryStore` | The tenants of the tenant registry. | `UseTenantRegistryStore` |
 | `ITenantCacheBackend` | The cache of the stored tenants. | `UseTenantCache`, which `UseHybridTenantCache` and `UseFusionTenantCache` call |

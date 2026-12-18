@@ -323,6 +323,42 @@ public abstract class DeliveryCommandsTestsBase<T>
         Assert.Equal(new DeletedMessages(7, 9), deleted.Value);
     }
 
+    [Theory]
+    [MemberData(nameof(AttachmentCutoffRows), MemberType = typeof(DeliveryTestServices))]
+    public async Task PurgeAsync_AttachmentStore_PurgesTheFilesBeforeTheEarlierOfFinishedBeforeAndTheFloorOfTheExpiry_D608(
+        string row, int finishedBeforeDays, int cutoffDays)
+    {
+        // Arrange
+        await using var host = await StartHostAsync(withAttachments: true);
+        var before = Now.AddDays(finishedBeforeDays);
+        _services.InboxDispatch.PurgeAsync(before, 100, Arg.Any<CancellationToken>()).Returns(Changed(7));
+        _services.OutboxDispatch.PurgeAsync(before, 100, Arg.Any<CancellationToken>()).Returns(Changed(9));
+        _services.Attachments.PurgeAsync(default, Ct).ReturnsForAnyArgs(Changed(4));
+
+        // Act
+        var deleted = await host.Service(TenantKey.None).PurgeAsync(before, 100, Ct);
+
+        // Assert
+        Assert.Equal((row, new DeletedMessages(7, 9, 4)), (row, deleted.Value));
+        await _services.Attachments.Received(1).PurgeAsync(Now.AddDays(cutoffDays), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PurgeAsync_AttachmentStoreError_GivesTheErrorOfTheStore()
+    {
+        // Arrange
+        await using var host = await StartHostAsync(withAttachments: true);
+        _services.InboxDispatch.PurgeAsync(default, default, Ct).ReturnsForAnyArgs(Changed(0));
+        _services.OutboxDispatch.PurgeAsync(default, default, Ct).ReturnsForAnyArgs(Changed(0));
+        _services.Attachments.PurgeAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForFailure(_storeError)));
+
+        // Act
+        var deleted = await host.Service(TenantKey.None).PurgeAsync(Now, 10, Ct);
+
+        // Assert
+        Assert.Equal(_storeError.Type, deleted.Failure?.Type);
+    }
+
     [Fact]
     public async Task DeleteTestDataAsync_TwoDispatchStores_CallsBothAndGivesBothCounts()
     {
@@ -400,7 +436,8 @@ public abstract class DeliveryCommandsTestsBase<T>
     /// <returns>The started host.</returns>
     protected abstract ValueTask<IRegistryQueriesTestHost<T>> StartAsync(Action<IServiceCollection> addServerServices);
 
-    private ValueTask<IRegistryQueriesTestHost<T>> StartHostAsync(bool withInbox = true) => StartAsync(services => _services.AddTo(services, withInbox));
+    private ValueTask<IRegistryQueriesTestHost<T>> StartHostAsync(bool withInbox = true, bool withAttachments = false) =>
+        StartAsync(services => _services.AddTo(services, withInbox, withAttachments));
 
     private static async Task<Failure?> FailAsync(Action configure, Func<Task<Failure?>> call)
     {

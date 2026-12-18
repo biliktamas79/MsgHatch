@@ -29,6 +29,9 @@ internal sealed class MsgHatchSetup(string configSectionPath)
 
     public HashSet<ChannelId> ChannelsWithOptions { get; } = [];
 
+    /// <summary>The content types whose messages can have attachment files (D609).</summary>
+    public HashSet<string> AttachmentContentTypes { get; } = new(StringComparer.Ordinal);
+
     /// <summary>
     /// The health checks that a setup method added, by the key of the check, so a second call for the same check adds no
     /// second registration, and the startup validation finds a check with no store (D432).

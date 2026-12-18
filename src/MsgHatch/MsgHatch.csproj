@@ -16,8 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\AttachmentKeys.cs" Link="Shared\AttachmentKeys.cs" />
     <Compile Include="..\Shared\CultureNames.cs" Link="Shared\CultureNames.cs" />
     <Compile Include="..\Shared\DisposeForwarding.cs" Link="Shared\DisposeForwarding.cs" />
+    <Compile Include="..\Shared\FileNames.cs" Link="Shared\FileNames.cs" />
     <Compile Include="..\Shared\StoreErrorTexts.cs" Link="Shared\StoreErrorTexts.cs" />
   </ItemGroup>
 

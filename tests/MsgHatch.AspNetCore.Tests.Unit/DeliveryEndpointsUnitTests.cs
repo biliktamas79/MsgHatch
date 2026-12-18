@@ -185,11 +185,11 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Purge_Body_CallsThePurgeAndGivesBothCounts()
+    public async Task Purge_Body_CallsThePurgeAndGivesTheCounts_D608()
     {
         // Arrange
         _host.Commands.PurgeAsync(default, default, Ct)
-            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<DeletedMessages>.ForValue(new DeletedMessages(3, 4))));
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<DeletedMessages>.ForValue(new DeletedMessages(3, 4, 2))));
 
         // Act
         var response = await _host.Client.SendAsync(
@@ -197,7 +197,7 @@ public sealed partial class DeliveryEndpointsUnitTests : IAsyncLifetime
 
         // Assert
         await _host.Commands.Received(1).PurgeAsync(_time, 100, Arg.Any<CancellationToken>());
-        Assert.Equal("""{"inboxMessages":3,"outboxMessages":4}""", await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal("""{"inboxMessages":3,"outboxMessages":4,"attachmentDays":2}""", await response.Content.ReadAsStringAsync(Ct));
     }
 
     [Fact]

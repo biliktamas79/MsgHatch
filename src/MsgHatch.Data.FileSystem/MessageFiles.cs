@@ -278,7 +278,7 @@ internal sealed class MessageFiles
     /// first succeeds, and a reader never sees half a file.
     /// </summary>
     /// <returns>True when it created the file, or false when the file exists.</returns>
-    public static bool TryCreate(string path, byte[] content)
+    public static bool TryCreate(string path, ReadOnlySpan<byte> content)
     {
         var temporary = WriteTemporary(path, content);
         try
@@ -432,7 +432,7 @@ internal sealed class MessageFiles
         }
     }
 
-    private static string WriteTemporary(string path, byte[] content)
+    private static string WriteTemporary(string path, ReadOnlySpan<byte> content)
     {
         var temporary = Path.Combine(Path.GetDirectoryName(path)!, $"{Guid.NewGuid():N}.tmp");
         FileFailures.ThrowIfANameIsTooLong(path);

@@ -23,6 +23,15 @@ const MsgHatch.Domain.Telemetry.MsgHatchTelemetry.MeterName = "MsgHatch" -> stri
 const MsgHatch.Domain.Telemetry.MsgHatchTelemetry.SourceName = "MsgHatch" -> string!
 const MsgHatch.Domain.Telemetry.TelemetryOptions.SectionKey = "Telemetry" -> string!
 const MsgHatch.Domain.Traffic.TrafficOptions.SectionKey = "Traffic" -> string!
+MsgHatch.Domain.Attachments.IAttachmentStore
+MsgHatch.Domain.Attachments.IAttachmentStore.OpenReadAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.IO.Stream!>>
+MsgHatch.Domain.Attachments.IAttachmentStore.PurgeAsync(System.DateTime cutoffUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>
+MsgHatch.Domain.Attachments.IAttachmentStore.SaveAsync(System.DateTime createdAtUtc, MsgHatch.Domain.Identity.TenantId? tenant, System.ReadOnlyMemory<byte> content, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<string!>>
+MsgHatch.Domain.Attachments.InMemoryAttachmentStore
+MsgHatch.Domain.Attachments.InMemoryAttachmentStore.InMemoryAttachmentStore() -> void
+MsgHatch.Domain.Attachments.InMemoryAttachmentStore.OpenReadAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.IO.Stream!>>
+MsgHatch.Domain.Attachments.InMemoryAttachmentStore.PurgeAsync(System.DateTime cutoffUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>
+MsgHatch.Domain.Attachments.InMemoryAttachmentStore.SaveAsync(System.DateTime createdAtUtc, MsgHatch.Domain.Identity.TenantId? tenant, System.ReadOnlyMemory<byte> content, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<string!>>
 MsgHatch.Domain.Caching.ITenantCache
 MsgHatch.Domain.Caching.ITenantCache.InvalidateAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Domain.Caching.ITenantCache.InvalidateAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
@@ -226,6 +235,7 @@ MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>.WithRouter(System.Fun
 MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>.WithRouter<TRouter>() -> MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>!
 MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>.WithUpgrade<TOld>(int version, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TOld>! json, System.Func<TOld, TEvent>! upgrade) -> MsgHatch.Domain.DependencyInjection.MessageBuilder<TEvent>!
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.AddAttachmentContentType(string! contentType) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.AddChannelType<TSettings>(MsgHatch.Domain.Routing.ChannelDescriptor<TSettings!>! descriptor, int settingsVersion, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TSettings!>! settingsJson, MsgHatch.Domain.Routing.IChannelSettingsValidator! validator) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.AddDefaultTenantService<TService>(Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, TService!>! factory, System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, TService!, TService!>? wrapWithLogging = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.AddExceptionClassifier<TClient, TClassifier>() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
@@ -241,6 +251,8 @@ MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.ConfigureTelemetry(System.Ac
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.ConfigureTestDelivery(MsgHatch.Domain.Identity.ChannelId channel, System.Action<MsgHatch.Domain.Delivery.TestDeliveryOptions!>! configure) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.SectionPathOf(string! sectionKey) -> string!
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.Services.get -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseAttachmentStore(System.Func<System.IServiceProvider!, MsgHatch.Domain.Attachments.IAttachmentStore!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseAttachmentStore<TStore>() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseConfiguredTenants() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseDeliveryCommands(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Management.IDeliveryCommands!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseDeliveryQueries(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Management.IDeliveryQueries!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
@@ -250,6 +262,7 @@ MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseInboxDispatchStore(System
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseInboxDispatchStore<TStore>() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseInboxStore(System.Func<System.IServiceProvider!, MsgHatch.Domain.Identity.TenantKey, MsgHatch.Domain.Inbox.IInboxStore!>! factory, string? setupMethod = null, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Singleton) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseInboxStore<TStore>() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseInMemoryAttachmentStore() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseInMemoryStores() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseOutboxDispatchStore(System.Func<System.IServiceProvider!, MsgHatch.Domain.Outbox.IOutboxDispatchStore!>! factory, string? setupMethod = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
 MsgHatch.Domain.DependencyInjection.MsgHatchBuilder.UseOutboxDispatchStore<TStore>() -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
@@ -611,9 +624,11 @@ MsgHatch.Domain.Management.ChannelStatus.Pending.init -> void
 MsgHatch.Domain.Management.ChannelStatus.PendingTest.get -> int
 MsgHatch.Domain.Management.ChannelStatus.PendingTest.init -> void
 MsgHatch.Domain.Management.DeletedMessages
-MsgHatch.Domain.Management.DeletedMessages.Deconstruct(out int InboxMessages, out int OutboxMessages) -> void
+MsgHatch.Domain.Management.DeletedMessages.AttachmentDays.get -> int
+MsgHatch.Domain.Management.DeletedMessages.AttachmentDays.init -> void
+MsgHatch.Domain.Management.DeletedMessages.Deconstruct(out int InboxMessages, out int OutboxMessages, out int AttachmentDays) -> void
 MsgHatch.Domain.Management.DeletedMessages.DeletedMessages() -> void
-MsgHatch.Domain.Management.DeletedMessages.DeletedMessages(int InboxMessages, int OutboxMessages) -> void
+MsgHatch.Domain.Management.DeletedMessages.DeletedMessages(int InboxMessages, int OutboxMessages, int AttachmentDays = 0) -> void
 MsgHatch.Domain.Management.DeletedMessages.Equals(MsgHatch.Domain.Management.DeletedMessages other) -> bool
 MsgHatch.Domain.Management.DeletedMessages.InboxMessages.get -> int
 MsgHatch.Domain.Management.DeletedMessages.InboxMessages.init -> void

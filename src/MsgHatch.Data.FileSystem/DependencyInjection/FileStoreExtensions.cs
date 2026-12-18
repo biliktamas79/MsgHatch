@@ -6,7 +6,7 @@ using MsgHatch.Domain.Persistence;
 
 namespace MsgHatch.Data.FileSystem.DependencyInjection;
 
-/// <summary>The setup method of the JSON file stores (section 4.7, D60).</summary>
+/// <summary>The setup methods of the JSON file stores and of the file attachment store (section 4.7, D60, D604).</summary>
 public static class FileStoreExtensions
 {
     /// <summary>
@@ -43,6 +43,38 @@ public static class FileStoreExtensions
     /// <returns>The builder.</returns>
     public static MsgHatchBuilder UseFileStores(this MsgHatchBuilder builder, string rootPath) =>
         builder.UseFileStores(o => o.RootPath = rootPath);
+
+    /// <summary>
+    /// Selects <see cref="FileSystemAttachmentStore"/> as the attachment store, with its logging wrapper (D604). The options
+    /// bind from the section <c>FileAttachments</c> under the root of <c>AddMsgHatch</c>, by default
+    /// <c>MsgHatch:FileAttachments</c>, and a value from code wins. The folder holds personal data, and each process that
+    /// composes or sends emails needs the same folder.
+    /// </summary>
+    /// <param name="builder">The builder of the setup.</param>
+    /// <param name="configure">An optional change of the options in code.</param>
+    /// <returns>The builder.</returns>
+    public static MsgHatchBuilder UseFileAttachmentStore(this MsgHatchBuilder builder, Action<FileAttachmentStoreOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        var options = builder.Services.AddOptions<FileAttachmentStoreOptions>().BindConfiguration(builder.SectionPathOf(FileAttachmentStoreOptions.SectionKey));
+        if (configure is not null)
+        {
+            options.Configure(configure);
+        }
+
+        options.ValidateOnStart();
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<FileAttachmentStoreOptions>, FileAttachmentStoreOptionsValidator>());
+        return builder.UseAttachmentStore(
+            static services => new FileSystemAttachmentStore(services.GetRequiredService<IOptions<FileAttachmentStoreOptions>>().Value.RootPath),
+            nameof(UseFileAttachmentStore));
+    }
+
+    /// <summary>Selects the file attachment store on a folder.</summary>
+    /// <param name="builder">The builder of the setup.</param>
+    /// <param name="rootPath">The root folder of the attachment files.</param>
+    /// <returns>The builder.</returns>
+    public static MsgHatchBuilder UseFileAttachmentStore(this MsgHatchBuilder builder, string rootPath) =>
+        builder.UseFileAttachmentStore(o => o.RootPath = rootPath);
 
     /// <summary>
     /// Registers the shared <see cref="FileStoreOptions"/> of a setup method of the file stores (D59): the binding of the

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using MsgHatch.Domain.Attachments;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Dispatch;
@@ -37,6 +38,14 @@ public sealed class DeliveryTestServices
         { "ids 1001", false },
         { "created from at created to", false },
         { "created from before created to", true },
+    };
+
+    /// <summary>The finish time of a purge in days before now, and the cutoff of the attachment files with the expiry of 2 days (D608).</summary>
+    public static TheoryData<string, int, int> AttachmentCutoffRows => new()
+    {
+        { "finished before after the floor of the expiry", -1, -3 },
+        { "finished before at the floor of the expiry", -3, -3 },
+        { "finished before before the floor of the expiry", -30, -30 },
     };
 
     public static TheoryData<string> QueryStoreErrorRows => ["down states of the channels", "counts of the channels", "detail of a message"];
@@ -87,13 +96,18 @@ public sealed class DeliveryTestServices
 
     public IDispatchSignal Signal { get; } = Substitute.For<IDispatchSignal>();
 
+    public IAttachmentStore Attachments { get; } = Substitute.For<IAttachmentStore>();
+
     /// <summary>The tenant key of each resolution of the outbox store, so that a test sees the tenant of a call.</summary>
     public List<TenantKey> OutboxKeys { get; } = [];
 
     public DateTime Now => Time.GetUtcNow().UtcDateTime;
 
-    /// <summary>Adds the fake clock and MsgHatch with the substitutes. With no inbox, the host has no inbox stores.</summary>
-    public MsgHatchBuilder AddTo(IServiceCollection services, bool withInbox = true)
+    /// <summary>
+    /// Adds the fake clock and MsgHatch with the substitutes. With no inbox, the host has no inbox stores. With attachments,
+    /// the host has the attachment store substitute, and <c>Test:TestEnvelope</c> attaches files with the expiry of 2 days.
+    /// </summary>
+    public MsgHatchBuilder AddTo(IServiceCollection services, bool withInbox = true, bool withAttachments = false)
     {
         services.AddSingleton<TimeProvider>(Time);
         var builder = services.AddMsgHatch()
@@ -114,6 +128,12 @@ public sealed class DeliveryTestServices
             })
             .UseOutboxDispatchStore(_ => OutboxDispatch)
             .UseDispatchSignal(_ => Signal);
+        if (withAttachments)
+        {
+            builder.UseAttachmentStore(_ => Attachments).AddAttachmentContentType("Test:TestEnvelope");
+            services.Configure<RetryOptions>("Test:TestEnvelope", static options => options.Expiry = TimeSpan.FromDays(2));
+        }
+
         return withInbox ? builder.UseInboxStore((_, _) => Inbox).UseInboxDispatchStore(_ => InboxDispatch) : builder;
     }
 
