@@ -220,6 +220,51 @@ public sealed class DeliveryApiClientRequestsUnitTests
     }
 
     [Fact]
+    public async Task GetOutgoingAttachmentAsync_SyncReadsOfTheContent_GiveTheBytesInTheirOrder_D617()
+    {
+        // Arrange
+        await using var provider = AProvider(new AttachmentHandler("attachment; filename=terms.pdf", "application/pdf"));
+        await using var scope = provider.CreateAsyncScope();
+        var attachment = await scope.ServiceProvider.GetRequiredKeyedService<IDeliveryQueries>(_t1).GetOutgoingAttachmentAsync(_id, 0, Ct);
+        await using var content = attachment.Value.Content;
+        var buffer = new byte[2];
+
+        // Act
+        var first = content.Read(buffer, 0, 1);
+        var second = content.Read(buffer.AsSpan(1));
+
+        // Assert
+        Assert.Equal((1, 1, "0102"), (first, second, Convert.ToHexString(buffer)));
+    }
+
+    [Fact]
+    public async Task GetOutgoingAttachmentAsync_Content_IsReadOnlyWithNoSeek_D617()
+    {
+        // Arrange
+        await using var provider = AProvider(new AttachmentHandler("attachment; filename=terms.pdf", "application/pdf"));
+        await using var scope = provider.CreateAsyncScope();
+        var attachment = await scope.ServiceProvider.GetRequiredKeyedService<IDeliveryQueries>(_t1).GetOutgoingAttachmentAsync(_id, 0, Ct);
+        await using var content = attachment.Value.Content;
+
+        // Act
+        Type?[] errors =
+        [
+            Record.Exception(() => content.Length)?.GetType(),
+            Record.Exception(() => content.Position)?.GetType(),
+            Record.Exception(() => content.Position = 1)?.GetType(),
+            Record.Exception(() => content.Seek(0, SeekOrigin.Begin))?.GetType(),
+            Record.Exception(() => content.SetLength(1))?.GetType(),
+            Record.Exception(() => content.Write([1], 0, 1))?.GetType(),
+            Record.Exception(content.Flush)?.GetType(),
+        ];
+
+        // Assert
+        Assert.Equal(
+            (true, false, false, "NotSupportedException,NotSupportedException,NotSupportedException,NotSupportedException,NotSupportedException,NotSupportedException,none"),
+            (content.CanRead, content.CanSeek, content.CanWrite, string.Join(",", errors.Select(static error => error?.Name ?? "none"))));
+    }
+
+    [Fact]
     public async Task GetOutgoingAttachmentAsync_DisposeOfTheContent_DisposesTheResponse_D617()
     {
         // Arrange
@@ -246,9 +291,12 @@ public sealed class DeliveryApiClientRequestsUnitTests
         // Act
         var channels = await scope.ServiceProvider.GetRequiredService<IDeliveryQueries>().GetChannelsAsync(Ct);
         var resume = await scope.ServiceProvider.GetRequiredService<IDeliveryCommands>().ResumeChannelAsync(TestChannel.Id, Ct);
+        var download = await scope.ServiceProvider.GetRequiredService<IDeliveryQueries>().GetOutgoingAttachmentAsync(_id, 0, Ct);
 
         // Assert
-        Assert.Equal((FailureTypes.Unavailable, exception, FailureTypes.Unavailable), (channels.Failure?.Type, channels.Failure?.Exception, resume?.Type));
+        Assert.Equal(
+            (FailureTypes.Unavailable, exception, FailureTypes.Unavailable, FailureTypes.Unavailable, exception),
+            (channels.Failure?.Type, channels.Failure?.Exception, resume?.Type, download.Failure?.Type, download.Failure?.Exception));
     }
 
     [Theory]
@@ -262,9 +310,10 @@ public sealed class DeliveryApiClientRequestsUnitTests
         // Act
         var content = await scope.ServiceProvider.GetRequiredService<IDeliveryQueries>().GetOutgoingContentAsync(_id, Ct);
         var purge = await scope.ServiceProvider.GetRequiredService<IDeliveryCommands>().PurgeAsync(_time, 10, Ct);
+        var download = await scope.ServiceProvider.GetRequiredService<IDeliveryQueries>().GetOutgoingAttachmentAsync(_id, 0, Ct);
 
         // Assert
-        Assert.Equal((FailureTypes.Rejected, FailureTypes.Rejected), (content.Failure?.Type, purge.Failure?.Type));
+        Assert.Equal((FailureTypes.Rejected, FailureTypes.Rejected, FailureTypes.Rejected), (content.Failure?.Type, purge.Failure?.Type, download.Failure?.Type));
     }
 
     [Fact]
