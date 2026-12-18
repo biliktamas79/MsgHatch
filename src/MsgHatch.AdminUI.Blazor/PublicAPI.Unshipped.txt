@@ -294,3 +294,6 @@ static MsgHatch.AdminUI.Blazor.RegistryAdminRoutes.ChannelEdit(MsgHatch.Domain.I
 static MsgHatch.AdminUI.Blazor.RegistryAdminRoutes.MessageTypeEdit(MsgHatch.Domain.Identity.MessageType type) -> string!
 static MsgHatch.AdminUI.Blazor.TenantAdminRoutes.TenantEdit(MsgHatch.Domain.Identity.TenantId tenant) -> string!
 virtual MsgHatch.AdminUI.Blazor.AdminPageBase.Dispose(bool disposing) -> void
+MsgHatch.AdminUI.Blazor.AdminDownloads
+const MsgHatch.AdminUI.Blazor.AdminDownloads.ModulePath = "./_content/MsgHatch.AdminUI.Blazor/adminDownload.js" -> string!
+static MsgHatch.AdminUI.Blazor.AdminDownloads.DownloadAsync(Microsoft.JSInterop.IJSRuntime! js, string! fileName, System.IO.Stream! content, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<MsgHatch.Domain.Failures.Failure?>!

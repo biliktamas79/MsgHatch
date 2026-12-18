@@ -141,3 +141,6 @@ virtual MsgHatch.Templates.AdminUI.Blazor.TemplateEditorBase.CanSaveAsync(System
 ~override MsgHatch.Templates.AdminUI.Blazor.HtmlSpan.ToString() -> string
 ~override MsgHatch.Templates.AdminUI.Blazor.TextSegment.Equals(object obj) -> bool
 ~override MsgHatch.Templates.AdminUI.Blazor.TextSegment.ToString() -> string
+MsgHatch.Templates.AdminUI.Blazor.TemplateFileListPage
+MsgHatch.Templates.AdminUI.Blazor.TemplateFileListPage.TemplateFileListPage() -> void
+const MsgHatch.Templates.AdminUI.Blazor.TemplateAdminRoutes.Files = "/msghatch/template-files" -> string!

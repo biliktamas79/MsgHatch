@@ -22,6 +22,7 @@ public static class TemplatesAdminUIExtensions
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TemplateListPage))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TemplateEditPage))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TemplateViewPage))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TemplateFileListPage))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(PlainTemplateEditor))]
     public static IServiceCollection AddMsgHatchTemplatesAdminUI(this IServiceCollection services)
     {

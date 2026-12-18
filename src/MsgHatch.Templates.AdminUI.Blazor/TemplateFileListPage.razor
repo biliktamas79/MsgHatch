@@ -1,0 +1,273 @@
+@inherits AdminPageBase
+@attribute [Route(TemplateAdminRoutes.Files)]
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
+@inject IServiceProvider Services
+@inject IJSRuntime JS
+@inject TimeProvider Clock
+@* The static files of the templates (D617): a list with the filters of the language and the company, which apply after a pause of 500 ms, an upload with InputFile, a download through the connection of the page, and a delete. *@
+
+<AdminListPage Title="Template files">
+<Actions>
+    <button type="button" class="btn btn-sm btn-primary" data-action="upload" @onclick="OpenUploadDialog">+ Upload file</button>
+</Actions>
+<Filters>
+    <div>
+        <label class="form-label small mb-1" for="msghatch-file-language-filter">Language</label>
+        <input id="msghatch-file-language-filter" class="form-control form-control-sm" @bind="_languageFilter" @bind:event="oninput" @bind:after="LoadAfterAPauseAsync" />
+    </div>
+    <div>
+        <label class="form-label small mb-1" for="msghatch-file-company">Company id</label>
+        <input id="msghatch-file-company" class="form-control form-control-sm" @bind="_companyFilter" @bind:event="oninput" @bind:after="LoadAfterAPauseAsync" />
+    </div>
+</Filters>
+<ChildContent>
+<FailureAlert Failure="_actionError" />
+<AdminList TItem="TemplateEntry" Items="_entries" EmptyText="There are no template files.">
+    <Head>
+        <tr><th>Name</th><th>Language</th><th>Company</th><th>Version</th><th></th></tr>
+    </Head>
+    <Row Context="entry">
+        <tr data-row>
+            <td>@entry.Lookup.Part</td>
+            <td>@entry.Lookup.Language</td>
+            <td>@(entry.Lookup.Scope ?? "All companies")</td>
+            <td>@VersionTexts.Of(entry.Version, entry.VersionText)</td>
+            <td class="text-end text-nowrap">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="download" @onclick="() => DownloadAsync(entry)">Download</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-action="delete" @onclick="() => _deleting = entry">Delete</button>
+            </td>
+        </tr>
+    </Row>
+</AdminList>
+</ChildContent>
+</AdminListPage>
+
+<DeleteDialog Open="_deleting is not null" Question="@(_deleting is { } asked ? QuestionOf(asked.Lookup) : string.Empty)"
+              Confirmed="DeleteAsync" Cancelled="() => _deleting = null">
+    <Details>
+        @if (_deleting is { } entry)
+        {
+            <div class="d-flex flex-wrap column-gap-3 row-gap-1 small mb-2" data-metadata>
+                <span><span class="text-secondary">Name</span> <strong>@entry.Lookup.Part</strong></span>
+                <span><span class="text-secondary">Language</span> <strong>@entry.Lookup.Language</strong></span>
+                <span><span class="text-secondary">Company</span> <strong>@(entry.Lookup.Scope ?? "All companies")</strong></span>
+                <span><span class="text-secondary">Version</span> <strong>@VersionTexts.Of(entry.Version, entry.VersionText)</strong></span>
+            </div>
+            <p class="small text-secondary mb-0" data-delete-effect>
+                After the delete, an email that lists the file attaches the next file of the fallback, for example the file with no
+                company or the file of the default language. When no file is left, the email of each such route fails. An email that
+                waits in the outbox keeps its copy of the file.
+            </p>
+        }
+    </Details>
+</DeleteDialog>
+
+<AdminDialog Open="_uploadOpen" Title="Upload file">
+    <ChildContent>
+        <div data-form="upload">
+            <div class="mb-3">
+                <label class="form-label" for="msghatch-file-input">File</label>
+                <InputFile id="msghatch-file-input" class="form-control" OnChange="SelectFile" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="msghatch-file-name">Name</label>
+                <input id="msghatch-file-name" class="form-control" @bind="_uploadName" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="msghatch-file-language">Language</label>
+                <input id="msghatch-file-language" class="form-control" @bind="_uploadLanguage" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="msghatch-file-new-company">Company id</label>
+                <input id="msghatch-file-new-company" class="form-control" @bind="_uploadCompany" />
+            </div>
+            <p class="small text-secondary mb-0">
+                A name has small ASCII letters, digits, - and _, and one . before its extension, for example terms-2030.pdf. A file
+                with the name, the language, and the company of a stored file replaces it.
+            </p>
+        </div>
+        <FailureAlert Failure="_uploadError" />
+    </ChildContent>
+    <Start>
+        <button type="button" class="btn btn-outline-secondary" data-action="cancel-upload" @onclick="CloseUploadDialog">Cancel</button>
+    </Start>
+    <End>
+        <button type="button" class="btn btn-primary" data-action="confirm-upload" disabled="@(_file is null || _uploading)" @onclick="UploadAsync">Upload</button>
+    </End>
+</AdminDialog>
+
+@code {
+    private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(500);
+
+    // ponytail: the page reads at most the default MaxFileBytes of a host; an option of AddMsgHatchTemplatesAdminUI when a host raises MaxFileBytes
+    private const long _maxUploadBytes = TemplateFileOptions.DefaultMaxFileBytes;
+
+    private readonly CancellationTokenSource _life = new();
+    private FailureOr<IReadOnlyList<TemplateEntry>>? _entries;
+    private string _languageFilter = string.Empty;
+    private string _companyFilter = string.Empty;
+    private int _lastLoad;
+    private TemplateEntry? _deleting;
+    private Failure? _actionError;
+    private bool _uploadOpen;
+    private bool _uploading;
+    private IBrowserFile? _file;
+    private string _uploadName = string.Empty;
+    private string _uploadLanguage = "en";
+    private string _uploadCompany = string.Empty;
+    private Failure? _uploadError;
+
+    private ITemplateQueries Queries => Services.GetRequiredKeyedService<ITemplateQueries>(TenantKey.None);
+
+    private ITemplateCommands Commands => Services.GetRequiredKeyedService<ITemplateCommands>(TenantKey.None);
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        if (RendererInfo.IsInteractive)
+        {
+            await LoadEntriesAsync();
+        }
+    }
+
+    private async Task LoadEntriesAsync()
+    {
+        var load = ++_lastLoad;
+        _entries = null;
+        var found = await Queries.GetTemplatesAsync(new TemplateQuery { Type = TemplateAttachments.Type, Scope = OptionalOf(_companyFilter) }, _life.Token);
+        if (load == _lastLoad)
+        {
+            _entries = found.IsFailure ? found : FailureOr<IReadOnlyList<TemplateEntry>>.ForValue([.. found.Value.Where(MatchesTheFilters)]);
+        }
+    }
+
+    private async Task LoadAfterAPauseAsync()
+    {
+        var load = ++_lastLoad;
+        await Task.Delay(_pause, Clock);
+        if (load == _lastLoad)
+        {
+            await LoadEntriesAsync();
+        }
+    }
+
+    private bool MatchesTheFilters(TemplateEntry entry) =>
+        entry.Lookup.Kind == TemplatePartKind.File
+        && (OptionalOf(_languageFilter) is not { } language || string.Equals(entry.Lookup.Language, language, StringComparison.OrdinalIgnoreCase));
+
+    private async Task DownloadAsync(TemplateEntry entry)
+    {
+        _actionError = null;
+        var file = await Queries.GetTemplateFileAsync(entry.Lookup, _life.Token);
+        _actionError = file.IsFailure
+            ? file.Failure
+            : await AdminDownloads.DownloadAsync(JS, entry.Lookup.Part, new MemoryStream(file.Value.Content.ToArray(), writable: false), _life.Token);
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_deleting is not { } entry)
+        {
+            return;
+        }
+
+        _deleting = null;
+        _actionError = await Commands.DeleteTemplateFileAsync(entry.Lookup, _life.Token);
+        if (_actionError is null)
+        {
+            await LoadEntriesAsync();
+        }
+    }
+
+    private void SelectFile(InputFileChangeEventArgs change)
+    {
+        _file = change.File;
+        _uploadName = change.File.Name.ToLowerInvariant();
+        _uploadError = null;
+    }
+
+    private async Task UploadAsync()
+    {
+        if (_file is not { } file)
+        {
+            return;
+        }
+
+        var lookup = new TemplateLookup(TemplateAttachments.Type, _uploadLanguage.Trim(), OptionalOf(_uploadCompany), _uploadName.Trim(), TemplatePartKind.File);
+        _uploadError = TemplateLookupRules.CheckFile(lookup);
+        if (_uploadError is not null)
+        {
+            return;
+        }
+
+        _uploading = true;
+        try
+        {
+            _uploadError = await SaveAsync(lookup, file);
+        }
+        finally
+        {
+            _uploading = false;
+        }
+
+        if (_uploadError is null)
+        {
+            CloseUploadDialog();
+            await LoadEntriesAsync();
+        }
+    }
+
+    /// <summary>
+    /// Reads the file with the limit of the page, so a larger file gives the error of <see cref="IBrowserFile.OpenReadStream"/>
+    /// before any call, and then saves it with the version of the stored file of its lookup, or 0 for a new file, so an upload replaces the stored file.
+    /// </summary>
+    private async Task<Failure?> SaveAsync(TemplateLookup lookup, IBrowserFile file)
+    {
+        var content = await ReadAsync(file);
+        if (content.IsFailure)
+        {
+            return content.Failure;
+        }
+
+        var stored = await Queries.GetTemplatesAsync(new TemplateQuery { Type = TemplateAttachments.Type, Scope = lookup.Scope }, _life.Token);
+        if (stored.IsFailure)
+        {
+            return stored.Failure;
+        }
+
+        var expectedVersion = stored.Value.FirstOrDefault(entry => entry.Lookup == lookup)?.Version ?? 0;
+        var saved = await Commands.SaveTemplateFileAsync(lookup, content.Value, expectedVersion, _life.Token);
+        return saved.Failure;
+    }
+
+    private async Task<FailureOr<byte[]>> ReadAsync(IBrowserFile file)
+    {
+        try
+        {
+            await using var stream = file.OpenReadStream(_maxUploadBytes, _life.Token);
+            using var buffer = new MemoryStream((int)file.Size);
+            await stream.CopyToAsync(buffer, _life.Token);
+            return buffer.ToArray();
+        }
+        catch (IOException exception)
+        {
+            return new Failure(FailureTypes.ValidationFailed, $"The browser did not give the file. {exception.Message}", exception);
+        }
+    }
+
+    private void OpenUploadDialog() => (_uploadOpen, _uploadError) = (true, null);
+
+    private void CloseUploadDialog() => (_uploadOpen, _uploadError, _file, _uploadName, _uploadCompany) = (false, null, null, string.Empty, string.Empty);
+
+    private static string QuestionOf(TemplateLookup lookup) => $"Do you want to delete the file {lookup.Part} in {lookup.Language}?";
+
+    private static string? OptionalOf(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>Cancels the calls of the page when it closes (D384).</summary>
+    protected override void Dispose(bool disposing)
+    {
+        _life.Cancel();
+        base.Dispose(disposing);
+    }
+}

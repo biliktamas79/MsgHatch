@@ -6,6 +6,7 @@ namespace MsgHatch.Templates.AdminUI.Blazor;
 public sealed partial class HighlightedTextArea;
 public sealed partial class PlainTemplateEditor;
 public sealed partial class TemplateDeleteDetails;
+public sealed partial class TemplateFileListPage;
 public sealed partial class TemplateListPage;
 public sealed partial class TemplateMetadata;
 public sealed partial class TemplatePreviewPane;

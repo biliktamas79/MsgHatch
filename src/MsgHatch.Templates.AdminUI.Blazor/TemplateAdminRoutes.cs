@@ -6,6 +6,9 @@ public static class TemplateAdminRoutes
     /// <summary>The address of the template list.</summary>
     public const string List = "/msghatch/templates";
 
+    /// <summary>The address of the list of the static files of the templates (D617).</summary>
+    public const string Files = "/msghatch/template-files";
+
     internal const string EditTemplate = List + "/{TypeName}/{Language}/{Part}/{KindName}";
 
     internal const string ViewTemplate = EditTemplate + "/view";
