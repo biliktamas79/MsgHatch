@@ -9375,7 +9375,7 @@ Not run in this session: the integration test projects, also the Resend and SES 
 
 #### Open points
 
-- The logging wrapper of the attachment store logs each key, and the key of a static version holds the language and the name of a static file of the templates (D615). A name that no template store has fails the route before the save, so a log holds only names of files that an operator made. The owner can keep this, or ask for a fixed text in place of the name.
+- The logging wrapper of the attachment store logs each key, and the key of a static version holds the language and the name of a static file of the templates (D615). A name that no template store has fails the route before the save, so a log holds only names of files that an operator made. The owner decided on 2026-12-18 to keep the whole key in the log.
 - The 4 options tables of the endpoint options of phase 86 have no JSON example.
 
 ### Phase 88: Management of the attachment files
