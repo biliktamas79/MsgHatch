@@ -9442,7 +9442,13 @@ There is one commit for each concern. The status is done, and the version is 0.3
 3. `c6163311` "Add the download of an attachment to the delivery API and pages" (item 88.4)
 4. `874a6b7b` "Raise the version to 0.32.0" (the version item)
 5. `20cb61a8` "Keep the unknown kind of a template response" (a fix of commit 1, which the run of `coverage.ps1` found)
-6. The records of the phase end (the docs item)
+6. `e23ef142` "Record the end of phase 88" (the docs item)
+7. `fe1dab7e` "Read the upload limit of the template files from the options" (open point 1, asked by the owner)
+8. `2d10d2e1` "Stream a downloaded attachment through the delivery client" (open point 2, asked by the owner)
+9. `0afdd48a` "State the JSON shape that the content panel reads" (open point 3, asked by the owner)
+10. `eae2b93e` "Give the code-only options tables a rule and a tested example" (open point 4, asked by the owner)
+11. `da532fe7` "Test the error paths and the stream of a downloaded attachment" (the tests of commit 8, which the run of `coverage.ps1` showed)
+12. The records of the fixes of the open points
 
 #### Done when
 
@@ -9471,19 +9477,22 @@ None of the checks contradicts a decision.
 | The route of an attachment has the constraint `{position:int}`. The authorization test of `ExampleApp` fills an `int` value of a route with `0`, so `tests/Shared/RouteGroupHost.cs` changes. | `ExampleApplicationUnitTests` |
 | The test of the log of a download first checked the message id in the whole text of the record, which the error text of the manager also holds, so its break run passed. The test now reads the structured property `OutgoingMessageId`. | `DeliveryLoggingWrappersUnitTests`, break run |
 | Each new test failed first in a break run of its line, with the file restored by a copy with a new time and checked by `cmp`: 36 break runs for items 88.1 and 88.2, 16 for item 88.3, and 18 for item 88.4. A break run that failed no test or did not compile got a second break run after the fix of the test or of the tree, 4 in all. The new menu row of `AdminUiExample` failed its 2 tests before the link. | break runs, `AdminUiApplicationUnitTests` |
-| Exit 0 on `20cb61a8` with the changes of the docs item, with 54 test projects, 11,914 passed tests, 2 skipped tests of Linux in `MsgHatch.Dispatch.NamedPipes.Tests.Unit`, no failed test, and the line coverage 96.8 %. The first run on `874a6b7b` ended with exit 1 at the test of D549 above. | `pwsh ./coverage.ps1` |
-| Exit 0 on `20cb61a8`: "46 packages of version 0.32.0 pass the checks, with 13 exact pairs and the dependencies Latest, and tests/PackageSmoke publishes against them." The first run on `874a6b7b` gave the same result. | `pwsh ./pack.ps1` |
-| Exit 0 on `20cb61a8`: "34 AOT packages pass the checks, and the trimmed publish of tests/AotProbe gives only the allowed warnings." The first run on `874a6b7b` gave the same result, with no download. | `pwsh ./aot-check.ps1` |
-| On `20cb61a8`, `AdminUiExample`, whose hub has the limit of 4 MiB, uploaded a file of 6,291,456 bytes through the page "Template files" to `ExampleApp`. The file store wrote `Templates/Attachments/en.probe-6mib.bin` in the build output with the same SHA-256. The download gave a blob with the name `probe-6mib.bin` and the same size and SHA-256, which a hook of the page kept, so no file went to the disk. The delete removed the file, and `ExampleApp` logged the events 2035 and 2037. | `AdminUiExample` and `ExampleApp` in the browser of the session |
+| The owner asked on 2026-12-18 for the fixes of the 4 open points of the first record. `UseTemplateCommands` binds `TemplateFileOptions`, so the HTTP client and the page read `MaxFileBytes` of their host, and the client runs the new rule `TemplateLookupRules.CheckFileSize` before a request. Break runs of the rule, of the bind, of the check of the client, and of the limit of the page, above and at it, failed their tests. The first break of the check of the client did not compile, and a second break failed the test. | `TemplateLookupRulesUnitTests`, `TemplateApiClientRequestsUnitTests`, `TemplateFileListPageUnitTests`, break runs |
+| The delivery client gives the attachment as a `ResponseStream`, which owns the response: the response stays open after the call, and a dispose of the stream ends it. A failed read of the headers ends the response at once. A break run of each of the 4 lines failed its test, one of them with a second break that compiles. The run of `coverage.ps1` on `eae2b93e` showed no test of a network error, of a refused token, and of the sync reads and the read-only contract of the stream, so commit 11 adds them, with 6 break runs that failed their tests. | `DeliveryApiClientRequestsUnitTests`, break runs |
+| A test of the email JSON holds the member `fileName` of the list `attachments` of the envelope, which the content panel reads. A break run with another JSON name failed it. | `MsgHatchJsonUnitTests`, break run |
+| A C# snippet sets each option of the 4 code-only options tables: `tenants` sets `CanAccess` in 3 READMEs, `setup-me` sets `CurrentUser` and `Channels`, and the new `tenants-me` sets `CurrentTenant` in a host with a tenant source. A break run with no `CurrentTenant` failed its test. | `ReadmeUnitTests` of `MsgHatch.Subscriptions.AspNetCore`, break run |
+| Exit 0 on `da532fe7`, with 54 test projects, 11,928 passed tests, 2 skipped tests of Linux in `MsgHatch.Dispatch.NamedPipes.Tests.Unit`, no failed test, and the line coverage 96.8 %. The run on `eae2b93e` gave 11,926 passed tests and 96.7 %, the run on `20cb61a8` gave 11,914 passed tests and 96.8 %, and the first run on `874a6b7b` ended with exit 1 at the test of D549 above. | `pwsh ./coverage.ps1` |
+| Exit 0 on `eae2b93e`: "46 packages of version 0.32.0 pass the checks, with 13 exact pairs and the dependencies Latest, and tests/PackageSmoke publishes against them." Commit 11 changes only tests. The runs on `874a6b7b` and `20cb61a8` gave the same result. | `pwsh ./pack.ps1` |
+| Exit 0 on `eae2b93e`: "34 AOT packages pass the checks, and the trimmed publish of tests/AotProbe gives only the allowed warnings." Commit 11 changes only tests. The runs on `874a6b7b` and `20cb61a8` gave the same result, with no download. | `pwsh ./aot-check.ps1` |
+| On `20cb61a8` and again on `da532fe7`, `AdminUiExample`, whose hub has the limit of 4 MiB, uploaded a file of 6,291,456 bytes through the page "Template files" to `ExampleApp`. The file store wrote `Templates/Attachments/en.probe-6mib.bin` in the build output with the same SHA-256. The download gave a blob with the name `probe-6mib.bin` and the same size and SHA-256, which a hook of the page kept, so no file went to the disk. The delete removed the file, and `ExampleApp` logged the events 2035 and 2037. On `da532fe7`, `AdminUiExample` started with the bind of `TemplateFileOptions` of its client setup. | `AdminUiExample` and `ExampleApp` in the browser of the session |
 
 Not run in this session: the integration test projects, also the Resend and SES projects, which send real emails with the account of the owner.
 
 #### Open points
 
-- The page "Template files" reads at most 10,485,760 bytes, the default `MaxFileBytes`, with the comment `ponytail: ...`. A host that raises `MaxFileBytes` uploads larger files only through the API, until `AddMsgHatchTemplatesAdminUI` gets an option.
-- The client of `MsgHatch.Api.Client` keeps the bytes of a downloaded attachment in memory, at most the attachment limit of an email, with a `ponytail:` comment.
-- `MessageContentPanel` reads the names of the files from the member `envelope.attachments` of the JSON content. An envelope of another channel with files and another JSON shape shows no download button.
-- The 4 options tables of the endpoint options of phase 86 have no JSON example.
+The owner asked on 2026-12-18 for the fixes of the 4 open points of the first record: the upload limit of the page, the attachment in the memory of the client, the JSON shape of the content panel, and the 4 options tables with no JSON example. Commits 7 to 11 fix them.
+
+- The download of an attachment through the outbox page of `AdminUiExample` has no probe from end to end, because `ExampleApp` has no attachment store. The client tests read the stream of a response, and the page tests use doubles. The documentation of `DotNetStreamReference` names no rule for a stream that cannot seek.
 
 ### Later phases
 
