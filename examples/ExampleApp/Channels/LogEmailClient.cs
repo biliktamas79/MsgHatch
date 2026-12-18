@@ -12,7 +12,7 @@ namespace ExampleApp.Channels;
 public sealed class LogEmailClient(ILogger<LogEmailClient> logger) : IEmailClient
 {
     /// <inheritdoc/>
-    public ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
+    public ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, IReadOnlyList<EmailAttachmentContent> attachments, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
         logger.EmailSent(messageId, string.Join(", ", message.To), message.Subject, message.TextBody ?? message.HtmlBody);

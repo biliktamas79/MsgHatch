@@ -132,7 +132,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         };
 
         // Act
-        await Client.SendAsync(id, email, Ct);
+        await Client.SendAsync(id, email, [], Ct);
 
         // Assert
         var request = Assert.Single(_api.Requests);
@@ -157,7 +157,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         };
 
         // Act
-        await Client.SendAsync(id, email, Ct);
+        await Client.SendAsync(id, email, [], Ct);
 
         // Assert
         Assert.Equal(expected.ToJsonString(), Assert.Single(_api.Requests).Json?.ToJsonString());
@@ -170,7 +170,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         var id = Guid.NewGuid();
 
         // Act
-        await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+        await Client.SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal(id.ToString(), Assert.Single(_api.Requests).Header("Idempotency-Key"));
@@ -180,7 +180,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
     public async Task SendAsync_Email_SendsTheApiKeyAsABearerTokenAndAUserAgent()
     {
         // Act
-        await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         var request = Assert.Single(_api.Requests);
@@ -196,7 +196,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         var client = services.GetRequiredService<IEmailClient>();
 
         // Act
-        await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal((row, expected), (row, Assert.Single(_api.Requests).Json?["from"]?.GetValue<string>()));
@@ -209,7 +209,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         var email = TestMessages.AnEmail() with { From = An("Sales <sales@example.com>") };
 
         // Act
-        await Client.SendAsync(Guid.NewGuid(), email, Ct);
+        await Client.SendAsync(Guid.NewGuid(), email, [], Ct);
 
         // Assert
         Assert.Equal(email.From?.ToString(), Assert.Single(_api.Requests).Json?["from"]?.GetValue<string>());
@@ -223,7 +223,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         _api.RespondsWith((HttpStatusCode)status, body);
 
         // Act
-        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal((row, (int?)expectedCode), (row, result.Failure?.Type.Code));
@@ -237,7 +237,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         _api.Throws(exception);
 
         // Act
-        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal((row, (int?)expectedCode), (row, result.Failure?.Type.Code));
@@ -252,7 +252,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         _api.Throws(new HttpRequestException());
 
         // Act
-        var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
@@ -269,7 +269,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         _api.Throws(new OperationCanceledException());
 
         // Act
-        var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), stop.Token);
+        var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], stop.Token);
 
         // Assert
         Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
@@ -283,7 +283,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         _api.RespondsWith((HttpStatusCode)status, body);
 
         // Act
-        await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         var record = Assert.Single(_logger.Collector.GetSnapshot());
@@ -301,7 +301,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         _api.RespondsWith(HttpStatusCode.Forbidden, FakeResendApi.ErrorBody(403, "validation_error", $"The domain of {_address} is not verified."));
 
         // Act
-        var result = await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         var record = Assert.Single(_logger.Collector.GetSnapshot());
@@ -318,7 +318,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         _api.RespondsWith(HttpStatusCode.UnprocessableEntity, FakeResendApi.ErrorBody(422, "missing_required_field", "The `to` field is missing."));
 
         // Act
-        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal((FailureTypes.Rejected, 0), (result.Failure?.Type, _logger.Collector.GetSnapshot().Count));
@@ -331,7 +331,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         Driver.Fails(FailureTypes.Rejected);
 
         // Act
-        await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Empty(_logger.Collector.GetSnapshot());
@@ -344,7 +344,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         _api.RespondsWith(HttpStatusCode.Forbidden, FakeResendApi.ErrorBody(403, "validation_error", $"You can only send testing emails to your own email address ({_address})."));
 
         // Act
-        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.DoesNotContain(_address, result.Failure?.Message ?? _address, StringComparison.Ordinal);
@@ -414,7 +414,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         _api.RespondsWith(HttpStatusCode.TooManyRequests, _rateLimitBody, header is null ? null : new Dictionary<string, string> { ["retry-after"] = header });
 
         // Act
-        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal(
@@ -442,7 +442,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         _api.Throws(new TaskCanceledException("The request timed out.", new TimeoutException()));
 
         // Act
-        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
@@ -457,7 +457,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         _api.Throws(new TaskCanceledException("Cancelled.", null, stop.Token));
 
         // Act
-        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), stop.Token);
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], stop.Token);
 
         // Assert
         Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
@@ -471,7 +471,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         var id = Guid.NewGuid();
 
         // Act
-        var result = await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         var record = Assert.Single(_logger.Collector.GetSnapshot(), static record => record.Id.Id == 3001);
@@ -488,7 +488,7 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         _api.RespondsWith(HttpStatusCode.Accepted, "");
 
         // Act
-        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal((true, (string?)null), (result.IsSuccess, result.Value.ProviderMessageId));
@@ -498,4 +498,19 @@ public sealed class ResendEmailClientUnitTests : EmailClientTestsBase<IEmailClie
         new() { ApiKey = _apiKey, SenderEmail = senderEmail, SenderName = senderName };
 
     private static JsonArray JsonArrayOf(IEnumerable<string> addresses) => new([.. addresses.Select(static address => JsonValue.Create(address))]);
+
+    [Fact]
+    public async Task SendAsync_EmailWithAnAttachment_SendsItsContentInBase64WithItsFileNameAndContentType_D611()
+    {
+        // Arrange
+        EmailAttachmentContent[] files = [new("terms.pdf", "application/pdf", new MemoryStream("terms"u8.ToArray()))];
+
+        // Act
+        await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), files, Ct);
+
+        // Assert
+        Assert.Equal(
+            """[{"content":"dGVybXM=","filename":"terms.pdf","content_type":"application/pdf"}]""",
+            Assert.Single(_api.Requests).Json?["attachments"]?.ToJsonString());
+    }
 }

@@ -78,6 +78,9 @@ public abstract class Mailpit(MailpitCertificate? certificate, Dictionary<string
         return (await Api.GetFromJsonAsync<MailpitMessage>($"api/v1/message/{search!.Messages.Single().Id}", _json, ct))!;
     }
 
+    /// <summary>The bytes of a MIME part of a received email, for example of an attachment.</summary>
+    public Task<byte[]> PartAsync(string id, string partId, CancellationToken ct) => Api.GetByteArrayAsync($"api/v1/message/{id}/part/{partId}", ct);
+
     /// <summary>Sets the triggers of Chaos. Each trigger that the dictionary does not have gets the probability 0.</summary>
     public async Task SetChaosAsync(Dictionary<string, MailpitTrigger> triggers, CancellationToken ct)
     {
@@ -141,7 +144,11 @@ public sealed record MailpitMessage(
     string Subject,
     string Text,
     string Html,
-    string Username);
+    string Username,
+    MailpitAttachment[] Attachments);
+
+/// <summary>An attachment of a received email, with the id of its MIME part.</summary>
+public sealed record MailpitAttachment(string PartID, string FileName, string ContentType, long Size);
 
 /// <summary>An address of a received email.</summary>
 public sealed record MailpitAddress(string Name, string Address);

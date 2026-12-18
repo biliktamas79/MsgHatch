@@ -63,14 +63,17 @@ public sealed class ResendEmailClient : IEmailClient
     private readonly ILogger _logger;
 
     /// <inheritdoc />
-    public async ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
+    public async ValueTask<FailureOr<PublishReceipt>> SendAsync(
+        Guid messageId, EmailMessage message, IReadOnlyList<EmailAttachmentContent> attachments, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(attachments);
         try
         {
+            var files = attachments.Count == 0 ? null : await AttachmentsOfAsync(attachments, ct);
             using var request = RequestOf(HttpMethod.Post, _emails);
             request.Headers.Add(_idempotencyKey, messageId.ToString());
-            request.Content = JsonContent.Create(BodyOf(messageId, message), ResendJson.Default.ResendEmail);
+            request.Content = JsonContent.Create(BodyOf(messageId, message, files), ResendJson.Default.ResendEmail);
             using var response = await _httpClients.CreateClient(HttpClientName).SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
@@ -122,9 +125,24 @@ public sealed class ResendEmailClient : IEmailClient
         return request;
     }
 
-    private ResendEmail BodyOf(Guid messageId, EmailMessage message) => new(
+    private ResendEmail BodyOf(Guid messageId, EmailMessage message, ResendAttachment[]? files) => new(
         message.From?.ToString() ?? _options.Value.SenderAddress, [.. message.To.Select(TextOf)], message.Subject, message.HtmlBody, message.TextBody,
-        ArrayOf(message.Cc), ArrayOf(message.Bcc), ArrayOf(message.ReplyTo), [new ResendTag(MessageIdTag, messageId.ToString())]);
+        ArrayOf(message.Cc), ArrayOf(message.Bcc), ArrayOf(message.ReplyTo), [new ResendTag(MessageIdTag, messageId.ToString())], files);
+
+    /// <summary>The attachments of the API, with the content of each stream in Base64 (D611).</summary>
+    private static async Task<ResendAttachment[]> AttachmentsOfAsync(IReadOnlyList<EmailAttachmentContent> attachments, CancellationToken ct)
+    {
+        var files = new ResendAttachment[attachments.Count];
+        for (var index = 0; index < files.Length; index++)
+        {
+            var attachment = attachments[index];
+            using var content = new MemoryStream();
+            await attachment.Content.CopyToAsync(content, ct);
+            files[index] = new ResendAttachment(Convert.ToBase64String(content.GetBuffer(), 0, (int)content.Length), attachment.FileName, attachment.ContentType);
+        }
+
+        return files;
+    }
 
     private static string[]? ArrayOf(IReadOnlyList<EmailAddress>? addresses) => addresses is null ? null : [.. addresses.Select(TextOf)];
 

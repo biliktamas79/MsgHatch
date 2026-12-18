@@ -7,14 +7,15 @@ internal static partial class Log
 {
     [LoggerMessage(
         EventId = 2004, Level = LogLevel.Debug,
-        Message = "Email client sent outgoing message {OutgoingMessageId} in {ElapsedMs} ms")]
-    public static partial void SendSucceeded(this ILogger logger, Guid outgoingMessageId, double elapsedMs);
+        Message = "Email client sent outgoing message {OutgoingMessageId} with {AttachmentCount} attachments of {AttachmentBytes} bytes in {ElapsedMs} ms")]
+    public static partial void SendSucceeded(this ILogger logger, Guid outgoingMessageId, int attachmentCount, long attachmentBytes, double elapsedMs);
 
     [LoggerMessage(
         EventId = 2005,
-        Message = "Email client send of outgoing message {OutgoingMessageId} failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+        Message = "Email client send of outgoing message {OutgoingMessageId} with {AttachmentCount} attachments of {AttachmentBytes} bytes failed after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
     public static partial void SendFailed(
-        this ILogger logger, LogLevel level, Guid outgoingMessageId, double elapsedMs, int errorCode, string errorName, string? errorMessage);
+        this ILogger logger, LogLevel level, Guid outgoingMessageId, int attachmentCount, long attachmentBytes, double elapsedMs, int errorCode,
+        string errorName, string? errorMessage);
 
     [LoggerMessage(
         EventId = 2006, Level = LogLevel.Debug,

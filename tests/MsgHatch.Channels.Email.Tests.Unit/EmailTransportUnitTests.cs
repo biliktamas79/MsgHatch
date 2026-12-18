@@ -14,7 +14,7 @@ namespace MsgHatch.Channels.Email.Tests.Unit;
 /// The email transport: the use cases of the transport contract, and the rules that only this transport has: the
 /// envelope and the id that it gives to the email client, and the redirect of a test message (section 4.8).
 /// </summary>
-public sealed class EmailTransportUnitTests : TransportTestsBase<ITransport>, IDisposable
+public sealed partial class EmailTransportUnitTests : TransportTestsBase<ITransport>, IDisposable
 {
     private readonly EmailTransportTestDriver _driver;
 
@@ -40,7 +40,7 @@ public sealed class EmailTransportUnitTests : TransportTestsBase<ITransport>, ID
         await Transport.SendAsync(TestMessages.AnOutgoingEmail(email, id), redirectTo: null, Ct);
 
         // Assert
-        await _client.Received(1).SendAsync(id, Arg.Is<EmailMessage>(sent => ReferenceEquals(sent, email)), Ct);
+        await _client.Received(1).SendAsync(id, Arg.Is<EmailMessage>(sent => ReferenceEquals(sent, email)), Arg.Any<IReadOnlyList<EmailAttachmentContent>>(), Ct);
     }
 
     [Fact]

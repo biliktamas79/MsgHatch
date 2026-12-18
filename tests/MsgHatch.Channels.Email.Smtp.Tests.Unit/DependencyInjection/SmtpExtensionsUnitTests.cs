@@ -114,7 +114,7 @@ public sealed class SmtpExtensionsUnitTests : IAsyncDisposable
         var client = provider.GetRequiredService<IEmailClient>();
 
         // Act
-        await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.IsNotType<SmtpEmailClient>(client);
@@ -144,7 +144,7 @@ public sealed class SmtpExtensionsUnitTests : IAsyncDisposable
         var services = TestHost.CreateServices();
         services.AddMsgHatch().UseSmtp(o => Configure(o, _server));
         var provider = services.Build();
-        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Act
         await provider.DisposeAsync();
@@ -160,7 +160,7 @@ public sealed class SmtpExtensionsUnitTests : IAsyncDisposable
         var services = TestHost.CreateServices();
         services.AddMsgHatch().UseSmtp(o => Configure(o, _server));
         var provider = services.Build();
-        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Act
         var exception = Record.Exception(provider.Dispose);
@@ -203,7 +203,7 @@ public sealed class SmtpExtensionsUnitTests : IAsyncDisposable
         await using var provider = services.Build();
 
         // Act
-        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal($"XOAUTH2 user=shop\u0001auth=Bearer {FixedTokenSource.AccessToken}\u0001\u0001", Assert.Single(server.Sessions).Login);

@@ -31,7 +31,7 @@ public sealed class DisposeCount
 /// <summary>An email client with both dispose interfaces, which counts each call.</summary>
 public sealed class DisposableEmailClient(DisposeCount count) : IEmailClient, IDisposable, IAsyncDisposable
 {
-    public ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct) =>
+    public ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, IReadOnlyList<EmailAttachmentContent> attachments, CancellationToken ct) =>
         ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt("disposable-1"));
 
     public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Failure?>(null);
@@ -48,7 +48,7 @@ public sealed class DisposableEmailClient(DisposeCount count) : IEmailClient, ID
 /// <summary>An email client with only <see cref="IAsyncDisposable"/>.</summary>
 public sealed class AsyncOnlyEmailClient(DisposeCount count) : IEmailClient, IAsyncDisposable
 {
-    public ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct) =>
+    public ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, IReadOnlyList<EmailAttachmentContent> attachments, CancellationToken ct) =>
         ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt("async-only-1"));
 
     public ValueTask<Failure?> CheckHealthAsync(CancellationToken ct) => ValueTask.FromResult<Failure?>(null);

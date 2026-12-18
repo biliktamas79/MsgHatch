@@ -41,7 +41,8 @@ public static class EmailExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(factory);
         builder.Services.AddSingleton(services => EmailLoggers.Wrap(services, factory(services)));
-        return AddEmailChannel(builder).UseTransport(static services => new EmailTransport(services.GetRequiredService<IEmailClient>()));
+        return AddEmailChannel(builder).UseTransport(
+            static services => new EmailTransport(services.GetRequiredService<IEmailClient>(), services.GetService<IAttachmentStore>()));
     }
 
     /// <summary>

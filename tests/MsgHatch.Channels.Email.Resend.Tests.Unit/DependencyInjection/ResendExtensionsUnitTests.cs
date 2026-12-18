@@ -64,7 +64,7 @@ public sealed class ResendExtensionsUnitTests : IDisposable
         var client = provider.GetRequiredService<IEmailClient>();
 
         // Act
-        await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.IsNotType<ResendEmailClient>(client);
@@ -83,7 +83,7 @@ public sealed class ResendExtensionsUnitTests : IDisposable
         _api.Throws(new HttpRequestException());
 
         // Act
-        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
@@ -116,7 +116,7 @@ public sealed class ResendExtensionsUnitTests : IDisposable
         await using var provider = WithTheFakeApi(services).Build();
 
         // Act
-        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         var request = Assert.Single(_api.Requests);
@@ -134,7 +134,7 @@ public sealed class ResendExtensionsUnitTests : IDisposable
         await using var provider = WithTheFakeApi(services).Build();
 
         // Act
-        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal(_senderEmail, Assert.Single(_api.Requests).Json?["from"]?.GetValue<string>());

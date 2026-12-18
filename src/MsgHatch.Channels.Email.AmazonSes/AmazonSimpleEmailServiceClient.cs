@@ -56,12 +56,15 @@ public sealed class AmazonSimpleEmailServiceClient : IEmailClient
     private string SenderAddress => _senderAddress ??= _options.Value.SenderAddress;
 
     /// <inheritdoc />
-    public async ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
+    public async ValueTask<FailureOr<PublishReceipt>> SendAsync(
+        Guid messageId, EmailMessage message, IReadOnlyList<EmailAttachmentContent> attachments, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(attachments);
         try
         {
-            var response = await _ses.SendEmailAsync(RequestOf(messageId, message), ct);
+            var files = attachments.Count == 0 ? null : await AttachmentsOfAsync(attachments, ct);
+            var response = await _ses.SendEmailAsync(RequestOf(messageId, message, files), ct);
             return new PublishReceipt(response.MessageId);
         }
         catch (Exception exception)
@@ -92,7 +95,7 @@ public sealed class AmazonSimpleEmailServiceClient : IEmailClient
         }
     }
 
-    private SendEmailRequest RequestOf(Guid messageId, EmailMessage message) => new()
+    private SendEmailRequest RequestOf(Guid messageId, EmailMessage message, List<Attachment>? files) => new()
     {
         FromEmailAddress = message.From is { } from ? SesAddresses.Of(from) : SenderAddress,
         Destination = new Destination
@@ -106,10 +109,32 @@ public sealed class AmazonSimpleEmailServiceClient : IEmailClient
             {
                 Subject = Utf8ContentOf(message.Subject),
                 Body = new Body { Html = Utf8ContentOf(message.HtmlBody), Text = Utf8ContentOf(message.TextBody) },
+                Attachments = files,
             },
         },
         EmailTags = [new MessageTag { Name = MessageIdTag, Value = messageId.ToString() }],
     };
+
+    /// <summary>The attachments of the simple content of SES, which builds the MIME message, with a copy of each stream (D611).</summary>
+    private static async Task<List<Attachment>> AttachmentsOfAsync(IReadOnlyList<EmailAttachmentContent> attachments, CancellationToken ct)
+    {
+        var files = new List<Attachment>(attachments.Count);
+        foreach (var attachment in attachments)
+        {
+            var content = new MemoryStream();
+            await attachment.Content.CopyToAsync(content, ct);
+            content.Position = 0;
+            files.Add(new Attachment
+            {
+                FileName = attachment.FileName,
+                ContentType = attachment.ContentType,
+                ContentDisposition = AttachmentContentDisposition.ATTACHMENT,
+                RawContent = content,
+            });
+        }
+
+        return files;
+    }
 
     private static Content? Utf8ContentOf(string? text) => text is null ? null : new Content { Data = text, Charset = _utf8 };
 

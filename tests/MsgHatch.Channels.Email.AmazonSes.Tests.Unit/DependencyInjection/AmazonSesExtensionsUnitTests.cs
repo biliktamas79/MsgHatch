@@ -65,7 +65,7 @@ public sealed class AmazonSesExtensionsUnitTests : IDisposable
         var id = Guid.NewGuid();
 
         // Act
-        await client.SendAsync(id, TestMessages.AnEmail(), Ct);
+        await client.SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.IsNotType<AmazonSimpleEmailServiceClient>(client);
@@ -88,7 +88,7 @@ public sealed class AmazonSesExtensionsUnitTests : IDisposable
         var id = Guid.NewGuid();
 
         // Act
-        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(id, TestMessages.AnEmail(), Ct);
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
@@ -207,7 +207,7 @@ public sealed class AmazonSesExtensionsUnitTests : IDisposable
         await using var provider = services.Build();
 
         // Act
-        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         await ses.Received(1).SendEmailAsync(Arg.Is<SendEmailRequest>(static r => r.FromEmailAddress == senderEmail), Arg.Any<CancellationToken>());
@@ -224,7 +224,7 @@ public sealed class AmazonSesExtensionsUnitTests : IDisposable
         await using var provider = services.Build();
 
         // Act
-        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         await ses.Received(1).SendEmailAsync(Arg.Is<SendEmailRequest>(static r => r.FromEmailAddress == _senderEmail), Arg.Any<CancellationToken>());
@@ -242,7 +242,7 @@ public sealed class AmazonSesExtensionsUnitTests : IDisposable
         await using var provider = services.Build();
 
         // Act
-        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         await ses.Received(1).SendEmailAsync(Arg.Is<SendEmailRequest>(static r => r.FromEmailAddress == senderEmail), Arg.Any<CancellationToken>());

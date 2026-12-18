@@ -26,6 +26,17 @@ MsgHatch.Channels.Email.EmailAttachment.Key.get -> string!
 MsgHatch.Channels.Email.EmailAttachment.Key.init -> void
 MsgHatch.Channels.Email.EmailAttachment.Length.get -> long
 MsgHatch.Channels.Email.EmailAttachment.Length.init -> void
+MsgHatch.Channels.Email.EmailAttachmentContent
+MsgHatch.Channels.Email.EmailAttachmentContent.<Clone>$() -> MsgHatch.Channels.Email.EmailAttachmentContent!
+MsgHatch.Channels.Email.EmailAttachmentContent.Content.get -> System.IO.Stream!
+MsgHatch.Channels.Email.EmailAttachmentContent.Content.init -> void
+MsgHatch.Channels.Email.EmailAttachmentContent.ContentType.get -> string!
+MsgHatch.Channels.Email.EmailAttachmentContent.ContentType.init -> void
+MsgHatch.Channels.Email.EmailAttachmentContent.Deconstruct(out string! FileName, out string! ContentType, out System.IO.Stream! Content) -> void
+MsgHatch.Channels.Email.EmailAttachmentContent.EmailAttachmentContent(string! FileName, string! ContentType, System.IO.Stream! Content) -> void
+MsgHatch.Channels.Email.EmailAttachmentContent.Equals(MsgHatch.Channels.Email.EmailAttachmentContent? other) -> bool
+MsgHatch.Channels.Email.EmailAttachmentContent.FileName.get -> string!
+MsgHatch.Channels.Email.EmailAttachmentContent.FileName.init -> void
 MsgHatch.Channels.Email.EmailAttachmentOptions
 MsgHatch.Channels.Email.EmailAttachmentOptions.EmailAttachmentOptions() -> void
 MsgHatch.Channels.Email.EmailAttachmentOptions.MaxCount.get -> int
@@ -92,7 +103,7 @@ MsgHatch.Channels.Email.EmailSenderOptions.ReplyTo.set -> void
 MsgHatch.Channels.Email.EmailSenderOptions.Validate(System.ComponentModel.DataAnnotations.ValidationContext! validationContext) -> System.Collections.Generic.IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult!>!
 MsgHatch.Channels.Email.IEmailClient
 MsgHatch.Channels.Email.IEmailClient.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
-MsgHatch.Channels.Email.IEmailClient.SendAsync(System.Guid messageId, MsgHatch.Channels.Email.EmailMessage! message, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Delivery.PublishReceipt>>
+MsgHatch.Channels.Email.IEmailClient.SendAsync(System.Guid messageId, MsgHatch.Channels.Email.EmailMessage! message, System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAttachmentContent!>! attachments, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Delivery.PublishReceipt>>
 override MsgHatch.Channels.Email.EmailAddress.Equals(object? obj) -> bool
 override MsgHatch.Channels.Email.EmailAddress.GetHashCode() -> int
 override MsgHatch.Channels.Email.EmailAddress.ToString() -> string!
@@ -101,6 +112,9 @@ override MsgHatch.Channels.Email.EmailAddressJsonConverter.Write(System.Text.Jso
 override MsgHatch.Channels.Email.EmailAttachment.Equals(object? obj) -> bool
 override MsgHatch.Channels.Email.EmailAttachment.GetHashCode() -> int
 override MsgHatch.Channels.Email.EmailAttachment.ToString() -> string!
+override MsgHatch.Channels.Email.EmailAttachmentContent.Equals(object? obj) -> bool
+override MsgHatch.Channels.Email.EmailAttachmentContent.GetHashCode() -> int
+override MsgHatch.Channels.Email.EmailAttachmentContent.ToString() -> string!
 override MsgHatch.Channels.Email.EmailAttachmentSource.Equals(object? obj) -> bool
 override MsgHatch.Channels.Email.EmailAttachmentSource.GetHashCode() -> int
 override MsgHatch.Channels.Email.EmailAttachmentSource.ToString() -> string!
@@ -122,6 +136,8 @@ static MsgHatch.Channels.Email.EmailAddress.operator !=(MsgHatch.Channels.Email.
 static MsgHatch.Channels.Email.EmailAddress.operator ==(MsgHatch.Channels.Email.EmailAddress? left, MsgHatch.Channels.Email.EmailAddress? right) -> bool
 static MsgHatch.Channels.Email.EmailAttachment.operator !=(MsgHatch.Channels.Email.EmailAttachment? left, MsgHatch.Channels.Email.EmailAttachment? right) -> bool
 static MsgHatch.Channels.Email.EmailAttachment.operator ==(MsgHatch.Channels.Email.EmailAttachment? left, MsgHatch.Channels.Email.EmailAttachment? right) -> bool
+static MsgHatch.Channels.Email.EmailAttachmentContent.operator !=(MsgHatch.Channels.Email.EmailAttachmentContent? left, MsgHatch.Channels.Email.EmailAttachmentContent? right) -> bool
+static MsgHatch.Channels.Email.EmailAttachmentContent.operator ==(MsgHatch.Channels.Email.EmailAttachmentContent? left, MsgHatch.Channels.Email.EmailAttachmentContent? right) -> bool
 static MsgHatch.Channels.Email.EmailAttachmentSource.operator !=(MsgHatch.Channels.Email.EmailAttachmentSource? left, MsgHatch.Channels.Email.EmailAttachmentSource? right) -> bool
 static MsgHatch.Channels.Email.EmailAttachmentSource.operator ==(MsgHatch.Channels.Email.EmailAttachmentSource? left, MsgHatch.Channels.Email.EmailAttachmentSource? right) -> bool
 static MsgHatch.Channels.Email.EmailChannelSettings.operator !=(MsgHatch.Channels.Email.EmailChannelSettings? left, MsgHatch.Channels.Email.EmailChannelSettings? right) -> bool

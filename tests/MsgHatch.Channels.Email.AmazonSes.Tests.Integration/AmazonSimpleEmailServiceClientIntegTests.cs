@@ -23,6 +23,29 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact(Skip = SesAccount.NotConfigured, SkipUnless = nameof(SesAccount.IsConfigured), SkipType = typeof(SesAccount))]
+    public async Task SendAsync_EmailWithAnAttachment_ReturnsTheIdOfSes_D611()
+    {
+        // Arrange
+        await using var provider = HostWith(senderName: "MsgHatch");
+        var email = new EmailMessage
+        {
+            To = [An(SesAccount.Settings.Recipient!)],
+            Subject = "MsgHatch test: Számla",
+            HtmlBody = "<p>Számla</p>",
+            TextBody = "Számla",
+        };
+        EmailAttachmentContent[] files = [new("számla 2030.txt", "text/plain", new MemoryStream("Ödön Űr"u8.ToArray()))];
+
+        // Act
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, files, Ct);
+
+        // Assert
+        Assert.Null(result.Failure);
+        Assert.NotEmpty(result.Value.ProviderMessageId!);
+    }
+
+
+    [Fact(Skip = SesAccount.NotConfigured, SkipUnless = nameof(SesAccount.IsConfigured), SkipType = typeof(SesAccount))]
     public async Task SendAsync_EmailWithAccentedLetters_ReturnsTheMessageIdOfSes()
     {
         // Arrange
@@ -36,7 +59,7 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
         };
 
         // Act
-        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, [], Ct);
 
         // Assert
         Assert.Null(result.Failure);
@@ -56,7 +79,7 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
         };
 
         // Act
-        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, [], Ct);
 
         // Assert
         Assert.Null(result.Failure);
@@ -79,7 +102,7 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
         };
 
         // Act
-        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, [], Ct);
 
         // Assert
         Assert.Null(result.Failure);
@@ -100,7 +123,7 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
         };
 
         // Act
-        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, [], Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Rejected, result.Failure?.Type);
@@ -132,7 +155,7 @@ public sealed class AmazonSimpleEmailServiceClientIntegTests
         };
 
         // Act
-        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, [], Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Unauthenticated, result.Failure?.Type);

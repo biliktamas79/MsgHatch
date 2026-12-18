@@ -122,6 +122,10 @@ The client returns a `Failure` for each failure, and does not throw. A cancelled
 
 A refused login, a failed token source, a failed TLS, and a refused sender come from the account or the configuration. Their error types are transient, so the messages stay pending and the channel goes down after `ErrorThreshold` errors. The health check gives `Unauthenticated` for a refused login and `CredentialsUnavailable` for a failed token source, and `Unavailable` for each other failure. Exchange Online refuses a login with a password with the reply `550 5.7.30` when the tenant turned off Basic authentication, so the send gives `Unauthenticated` and the event 3500. A refused recipient fails the whole email with `Rejected`, and the client sends no data. The event 3503 holds the id of the outgoing message and the reply status, and no address. The health check of the client sends NOOP and does not see the sender, so a wrong sender does not keep the channel down: the loop marks the channel up after each `CheckInterval`, one try of one message fails again with the event 3503 and marks it down, and the message fails at `MaxTryCount`. So an administrator has the time of the retries to correct the sender. The errors of one email registration with its own sender count toward the down state of the whole channel. The message of an error has only the status code and the error code of MailKit, for example `SMTP: 550 RecipientNotAccepted`, or the name of the exception type, because the text of a reply can contain an address. A reply of SMTP gives no wait, so `RetryAfter` is null. A classifier of the host can give `RateLimited` for the throttle reply of its provider.
 
+## Attachments
+
+The client adds each attachment of an email as a MIME part with its file name and its content type. The client reads each file into memory before the send. The SMTP server sets the size limit of an email. The email transport of `MsgHatch.Channels.Email` opens each file of the attachment store, and disposes it after the send.
+
 ## Options
 
 [//]: # (options: SmtpOptions)

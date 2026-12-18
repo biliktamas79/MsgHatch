@@ -454,7 +454,7 @@ public sealed partial class EmailExtensionsUnitTests(TemplateFolder folder) : IC
 
         // Assert
         Assert.Equal(EmailChannel.Id, transport.Channel);
-        await client.Received(1).SendAsync(message.Delivery.Id, message.Envelope, Ct);
+        await client.Received(1).SendAsync(message.Delivery.Id, message.Envelope, Arg.Any<IReadOnlyList<EmailAttachmentContent>>(), Ct);
     }
 
     [Fact]
@@ -477,7 +477,7 @@ public sealed partial class EmailExtensionsUnitTests(TemplateFolder folder) : IC
     {
         // Arrange
         var client = Substitute.For<IEmailClient>();
-        client.SendAsync(default, default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt("ses-1")));
+        client.SendAsync(default, default!, default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<PublishReceipt>>(new PublishReceipt("ses-1")));
         var services = TestHost.CreateServices(configuration: new Dictionary<string, string?> { ["MsgHatch:TestDelivery:Email:Mode"] = "Deliver" });
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Publisher).UseInMemoryStores().UseEmailClient(_ => client);
         await using var provider = services.Build();
@@ -488,7 +488,7 @@ public sealed partial class EmailExtensionsUnitTests(TemplateFolder folder) : IC
         await provider.GetRequiredService<IOutboxDispatcher>().DispatchPendingAsync(10, Ct);
 
         // Assert
-        await client.Received(1).SendAsync(message.Delivery.Id, message.Envelope, Arg.Any<CancellationToken>());
+        await client.Received(1).SendAsync(message.Delivery.Id, message.Envelope, Arg.Any<IReadOnlyList<EmailAttachmentContent>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

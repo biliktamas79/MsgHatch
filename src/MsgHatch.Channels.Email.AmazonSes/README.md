@@ -53,6 +53,10 @@ The reason of the events 2100 and 2101 is the AWS error code, and the reason of 
 
 The client of `UseAmazonSes` gets its credentials from the default credential chain of the AWS SDK, for example from the environment variables, a profile, or the role of the container or the instance. With no credentials, no request reaches AWS. A host that registers its own `IAmazonSimpleEmailServiceV2` with its own credential provider adds a classifier for the exceptions of that provider, because the built-in mapping cannot tell them from an error of SES.
 
+## Attachments
+
+The client sends the attachments of an email in `Attachments` of the simple content of the SES API v2, so SES builds the MIME message. SES allows 40 MB for each email after the Base64 encoding, and refuses some file types. The client reads each file into memory before the send. The email transport of `MsgHatch.Channels.Email` opens each file of the attachment store, and disposes it after the send.
+
 ## Options
 
 [//]: # (options: AmazonSesOptions)

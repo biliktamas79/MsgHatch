@@ -25,7 +25,7 @@ public abstract class EmailClientTestsBase<TClient>(TClient client, IEmailClient
         Driver.Accepts(providerMessageId);
 
         // Act
-        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal(providerMessageId, result.Value.ProviderMessageId);
@@ -38,7 +38,7 @@ public abstract class EmailClientTestsBase<TClient>(TClient client, IEmailClient
         Driver.Fails(FailureTypes.Unavailable);
 
         // Act
-        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Unavailable, result.Failure?.Type);
@@ -51,7 +51,7 @@ public abstract class EmailClientTestsBase<TClient>(TClient client, IEmailClient
         Driver.Fails(FailureTypes.Rejected);
 
         // Act
-        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Rejected, result.Failure?.Type);
@@ -66,7 +66,7 @@ public abstract class EmailClientTestsBase<TClient>(TClient client, IEmailClient
         await stop.CancelAsync();
 
         // Act
-        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), stop.Token);
+        var result = await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], stop.Token);
 
         // Assert
         Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);

@@ -47,6 +47,10 @@ The health check reads `GET /domains`. A 401 `restricted_api_key` is a success, 
 
 The message of an error has only the HTTP status and the error name of Resend, for example `Resend: HTTP 401 validation_error`, because the message of a Resend error can contain an address. An error response has the wait of its header `retry-after` in seconds as `RetryAfter`. The errors of the API key are transient, so the messages stay pending and the channel goes down after `ErrorThreshold` errors, until the health check passes.
 
+## Attachments
+
+The client sends the attachments of an email in `attachments` of the API, with the content in Base64, `filename`, and `content_type`. Resend allows 40 MB for each email after the Base64 encoding. The client reads each file into memory before the send. The email transport of `MsgHatch.Channels.Email` opens each file of the attachment store, and disposes it after the send.
+
 ## Options
 
 [//]: # (options: ResendOptions)

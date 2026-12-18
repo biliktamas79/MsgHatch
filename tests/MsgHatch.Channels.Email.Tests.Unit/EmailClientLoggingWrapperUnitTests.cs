@@ -31,11 +31,11 @@ public sealed class EmailClientLoggingWrapperUnitTests
         await using var provider = BuildWith(inner);
 
         // Act
-        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, Ct);
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, [], Ct);
 
         // Assert
         Assert.Equal(receipt, result.Value);
-        await inner.Received(1).SendAsync(id, email, Ct);
+        await inner.Received(1).SendAsync(id, email, Arg.Any<IReadOnlyList<EmailAttachmentContent>>(), Ct);
     }
 
     [Fact]
@@ -47,11 +47,11 @@ public sealed class EmailClientLoggingWrapperUnitTests
         await using var provider = BuildWith(inner);
 
         // Act
-        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, Ct);
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, [], Ct);
 
         // Assert
         Assert.Same(expected, result.Failure);
-        await inner.Received(1).SendAsync(id, email, Ct);
+        await inner.Received(1).SendAsync(id, email, Arg.Any<IReadOnlyList<EmailAttachmentContent>>(), Ct);
     }
 
     [Fact]
@@ -62,12 +62,12 @@ public sealed class EmailClientLoggingWrapperUnitTests
         await using var provider = BuildWith(inner);
 
         // Act
-        await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, Ct);
+        await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, [], Ct);
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
         Assert.Equal((LogLevel.Warning, 2005), (record.Level, record.Id.Id));
-        await inner.Received(1).SendAsync(id, email, Ct);
+        await inner.Received(1).SendAsync(id, email, Arg.Any<IReadOnlyList<EmailAttachmentContent>>(), Ct);
     }
 
     [Fact]
@@ -78,12 +78,12 @@ public sealed class EmailClientLoggingWrapperUnitTests
         await using var provider = BuildWith(inner);
 
         // Act
-        await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, Ct);
+        await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, [], Ct);
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
         Assert.Equal((LogLevel.Error, 2005), (record.Level, record.Id.Id));
-        await inner.Received(1).SendAsync(id, email, Ct);
+        await inner.Received(1).SendAsync(id, email, Arg.Any<IReadOnlyList<EmailAttachmentContent>>(), Ct);
     }
 
     [Fact]
@@ -94,12 +94,12 @@ public sealed class EmailClientLoggingWrapperUnitTests
         await using var provider = BuildWith(inner);
 
         // Act
-        await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, Ct);
+        await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, [], Ct);
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
         Assert.Equal((LogLevel.Information, 2005), (record.Level, record.Id.Id));
-        await inner.Received(1).SendAsync(id, email, Ct);
+        await inner.Received(1).SendAsync(id, email, Arg.Any<IReadOnlyList<EmailAttachmentContent>>(), Ct);
     }
 
     [Fact]
@@ -110,12 +110,12 @@ public sealed class EmailClientLoggingWrapperUnitTests
         await using var provider = BuildWith(inner);
 
         // Act
-        await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, Ct);
+        await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, [], Ct);
 
         // Assert
         var record = Assert.Single(provider.LogRecords());
         Assert.Equal((LogLevel.Debug, 2004, id.ToString()), (record.Level, record.Id.Id, record.GetStructuredStateValue("OutgoingMessageId")));
-        await inner.Received(1).SendAsync(id, email, Ct);
+        await inner.Received(1).SendAsync(id, email, Arg.Any<IReadOnlyList<EmailAttachmentContent>>(), Ct);
     }
 
     [Theory]
@@ -130,12 +130,12 @@ public sealed class EmailClientLoggingWrapperUnitTests
         var email = TestMessages.AnEmail(to: [An(_address)], subject: _subject, cc: [An(_address), An(_address)], bcc: [An(_address), An(_address)]);
 
         // Act
-        await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, Ct);
+        await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, [], Ct);
 
         // Assert
         Assert.NotEmpty(provider.LogRecords());
         Assert.DoesNotContain(provider.LogRecords(), static record => record.ContainsText(_address) || record.ContainsText(_subject));
-        await inner.Received(1).SendAsync(id, email, Ct);
+        await inner.Received(1).SendAsync(id, email, Arg.Any<IReadOnlyList<EmailAttachmentContent>>(), Ct);
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public sealed class EmailClientLoggingWrapperUnitTests
     private static IEmailClient AClient(FailureOr<PublishReceipt> result)
     {
         var client = Substitute.For<IEmailClient>();
-        client.SendAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult(result));
+        client.SendAsync(default, default!, default!, default).ReturnsForAnyArgs(ValueTask.FromResult(result));
         return client;
     }
 
@@ -219,5 +219,33 @@ public sealed class EmailClientLoggingWrapperUnitTests
         var services = TestHost.CreateServices();
         services.AddMsgHatch(o => o.EnableLogging = enableLogging).UseEmailClient(_ => inner);
         return services.Build();
+    }
+
+    [Fact]
+    public async Task SendAsync_EmailWithTwoAttachments_LogsTheirCountAndBytesAndNoFileName_D611()
+    {
+        // Arrange
+        const string fileName = "client1@example.com.pdf"; // a file name can hold personal data
+        var (inner, id) = (AClient(new PublishReceipt("ses-7")), Guid.NewGuid());
+        var email = TestMessages.AnEmail() with
+        {
+            Attachments =
+            [
+                new EmailAttachment { FileName = fileName, ContentType = "application/pdf", Length = 5, Key = "k1" },
+                new EmailAttachment { FileName = "terms.pdf", ContentType = "application/pdf", Length = 7, Key = "k2" },
+            ],
+        };
+        EmailAttachmentContent[] files = [new(fileName, "application/pdf", new MemoryStream()), new("terms.pdf", "application/pdf", new MemoryStream())];
+        await using var provider = BuildWith(inner);
+
+        // Act
+        await provider.GetRequiredService<IEmailClient>().SendAsync(id, email, files, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            ("2", "12", false),
+            (record.GetStructuredStateValue("AttachmentCount"), record.GetStructuredStateValue("AttachmentBytes"), record.ContainsText(fileName)));
+        await inner.Received(1).SendAsync(id, email, files, Ct);
     }
 }

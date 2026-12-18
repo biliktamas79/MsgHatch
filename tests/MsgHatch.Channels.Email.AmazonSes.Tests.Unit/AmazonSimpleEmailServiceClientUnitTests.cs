@@ -1,3 +1,4 @@
+using System.Text;
 using System.Net;
 using Amazon.Runtime;
 using Amazon.Runtime.CredentialManagement;
@@ -149,7 +150,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
             bcc: [An("bcc1@example.com"), An("bcc2@example.com")], replyTo: [An("support@example.com"), An("help@example.com")]);
 
         // Act
-        await Client.SendAsync(Guid.NewGuid(), email, Ct);
+        await Client.SendAsync(Guid.NewGuid(), email, [], Ct);
 
         // Assert
         var request = SentRequest();
@@ -171,7 +172,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var id = Guid.NewGuid();
 
         // Act
-        await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+        await Client.SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         var tag = Assert.Single(SentRequest().EmailTags);
@@ -185,7 +186,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         Driver.Accepts("ses-1");
 
         // Act
-        await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail() with { HtmlBody = null }, Ct);
+        await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail() with { HtmlBody = null }, [], Ct);
 
         // Assert
         var body = SentRequest().Content.Simple.Body;
@@ -202,7 +203,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var client = services.GetRequiredService<IEmailClient>();
 
         // Act
-        await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal((row, expected), (row, SentRequest().FromEmailAddress));
@@ -216,7 +217,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var email = TestMessages.AnEmail() with { From = An("Sales <sales@example.com>") };
 
         // Act
-        await Client.SendAsync(Guid.NewGuid(), email, Ct);
+        await Client.SendAsync(Guid.NewGuid(), email, [], Ct);
 
         // Assert
         Assert.Equal(email.From?.ToString(), SentRequest().FromEmailAddress);
@@ -231,7 +232,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var email = TestMessages.AnEmail(to: [An(address)], cc: [An(address)], bcc: [An(address)], replyTo: [An(address)], from: An(address));
 
         // Act
-        await Client.SendAsync(Guid.NewGuid(), email, Ct);
+        await Client.SendAsync(Guid.NewGuid(), email, [], Ct);
 
         // Assert
         var request = SentRequest();
@@ -248,7 +249,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         Driver.Accepts("ses-1");
 
         // Act
-        await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         var request = SentRequest();
@@ -266,7 +267,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var id = Guid.NewGuid();
 
         // Act
-        var result = await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal((row, (int?)expectedCode), (row, result.Failure?.Type.Code));
@@ -283,7 +284,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var id = Guid.NewGuid();
 
         // Act
-        var result = await client.SendAsync(id, TestMessages.AnEmail(), Ct);
+        var result = await client.SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Conflict, result.Failure?.Type);
@@ -302,7 +303,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var id = Guid.NewGuid();
 
         // Act
-        var result = await client.SendAsync(id, TestMessages.AnEmail(), stop.Token);
+        var result = await client.SendAsync(id, TestMessages.AnEmail(), [], stop.Token);
 
         // Assert
         Assert.Equal(FailureTypes.OperationCancelled, result.Failure?.Type);
@@ -318,7 +319,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var id = Guid.NewGuid();
 
         // Act
-        await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+        await Client.SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         var record = Assert.Single(_logger.Collector.GetSnapshot());
@@ -334,7 +335,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var id = Guid.NewGuid();
 
         // Act
-        var result = await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         var record = Assert.Single(_logger.Collector.GetSnapshot());
@@ -352,7 +353,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var id = Guid.NewGuid();
 
         // Act
-        await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+        await Client.SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Empty(_logger.Collector.GetSnapshot());
@@ -367,7 +368,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var id = Guid.NewGuid();
 
         // Act
-        var result = await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.DoesNotContain(_address, result.Failure?.Message ?? _address, StringComparison.Ordinal);
@@ -411,7 +412,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var id = Guid.NewGuid();
 
         // Act
-        var result = await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         var record = Assert.Single(_logger.Collector.GetSnapshot());
@@ -432,7 +433,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var client = services.GetRequiredService<IEmailClient>();
 
         // Act
-        var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal((code, FailureTypes.Unauthenticated), (code, result.Failure?.Type));
@@ -461,7 +462,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var id = Guid.NewGuid();
 
         // Act
-        var result = await Client.SendAsync(id, TestMessages.AnEmail(), Ct);
+        var result = await Client.SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         var record = Assert.Single(_logger.Collector.GetSnapshot());
@@ -482,7 +483,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var client = services.GetRequiredService<IEmailClient>();
 
         // Act
-        var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal((FailureTypes.CredentialsUnavailable, 0), (result.Failure?.Type, handler.Requests));
@@ -532,7 +533,7 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
         var client = services.GetRequiredService<IEmailClient>();
 
         // Act
-        var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal(
@@ -557,4 +558,38 @@ public sealed class AmazonSimpleEmailServiceClientUnitTests : EmailClientTestsBa
     private SendEmailRequest SentRequest() => (SendEmailRequest)_ses.ReceivedCalls().Single().GetArguments()[0]!;
 
     private static string[] TextsOf(IReadOnlyList<EmailAddress> addresses) => [.. addresses.Select(static address => address.ToString())];
+
+    [Fact]
+    public async Task SendAsync_EmailWithTwoAttachments_SendsEachFileAsAnAttachmentOfTheSimpleContent_D611()
+    {
+        // Arrange
+        Driver.Accepts("ses-1");
+        EmailAttachmentContent[] files =
+        [
+            new("terms.pdf", "application/pdf", new MemoryStream("terms"u8.ToArray())),
+            new("invite.ics", "text/calendar", new MemoryStream("BEGIN"u8.ToArray())),
+        ];
+
+        // Act
+        await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), files, Ct);
+
+        // Assert
+        Assert.Equal(
+            "terms.pdf application/pdf ATTACHMENT terms; invite.ics text/calendar ATTACHMENT BEGIN",
+            string.Join("; ", SentRequest().Content.Simple.Attachments.Select(static file =>
+                $"{file.FileName} {file.ContentType} {file.ContentDisposition} {Encoding.UTF8.GetString(file.RawContent.ToArray())}")));
+    }
+
+    [Fact]
+    public async Task SendAsync_EmailWithNoAttachment_SendsNoAttachmentList_D611()
+    {
+        // Arrange
+        Driver.Accepts("ses-1");
+
+        // Act
+        await Client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
+
+        // Assert
+        Assert.Null(SentRequest().Content.Simple.Attachments);
+    }
 }

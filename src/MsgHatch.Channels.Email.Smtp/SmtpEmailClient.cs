@@ -66,12 +66,14 @@ public sealed class SmtpEmailClient : IEmailClient, IDisposable, IAsyncDisposabl
     private SmtpConnectionPool Pool => LazyInitializer.EnsureInitialized(ref _pool, NewPool);
 
     /// <inheritdoc />
-    public async ValueTask<FailureOr<PublishReceipt>> SendAsync(Guid messageId, EmailMessage message, CancellationToken ct)
+    public async ValueTask<FailureOr<PublishReceipt>> SendAsync(
+        Guid messageId, EmailMessage message, IReadOnlyList<EmailAttachmentContent> attachments, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(attachments);
         try
         {
-            using var email = EmailOf(messageId, message);
+            using var email = EmailOf(messageId, message, attachments, ct);
             var sent = await Pool.UseAsync(ConnectAsync, (connection, token) => connection.SendAsync(email, token), ct);
             if (sent.IsFailure)
             {
@@ -203,7 +205,7 @@ public sealed class SmtpEmailClient : IEmailClient, IDisposable, IAsyncDisposabl
     private static bool HasThumbprint(X509Certificate? certificate, string thumbprint) =>
         certificate is not null && string.Equals(certificate.GetCertHashString(HashAlgorithmName.SHA256), thumbprint, StringComparison.OrdinalIgnoreCase);
 
-    private MimeMessage EmailOf(Guid messageId, EmailMessage message)
+    private MimeMessage EmailOf(Guid messageId, EmailMessage message, IReadOnlyList<EmailAttachmentContent> attachments, CancellationToken ct)
     {
         var from = message.From is { } address ? MailboxOf(address) : _sender ??= MailboxAddress.Parse(Options.SenderAddress);
         var email = new MimeMessage { Subject = message.Subject, MessageId = $"{messageId:D}@{DomainOf(from)}" };
@@ -212,7 +214,13 @@ public sealed class SmtpEmailClient : IEmailClient, IDisposable, IAsyncDisposabl
         email.Cc.AddRange((message.Cc ?? []).Select(MailboxOf));
         email.Bcc.AddRange((message.Bcc ?? []).Select(MailboxOf));
         email.ReplyTo.AddRange((message.ReplyTo ?? []).Select(MailboxOf));
-        email.Body = new BodyBuilder { TextBody = message.TextBody, HtmlBody = message.HtmlBody }.ToMessageBody();
+        var body = new BodyBuilder { TextBody = message.TextBody, HtmlBody = message.HtmlBody };
+        foreach (var attachment in attachments)
+        {
+            body.Attachments.Add(attachment.FileName, attachment.Content, MimeKit.ContentType.Parse(attachment.ContentType), ct);
+        }
+
+        email.Body = body.ToMessageBody();
         return email;
     }
 

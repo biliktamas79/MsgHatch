@@ -21,6 +21,29 @@ public sealed class ResendEmailClientIntegTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact(Skip = ResendAccount.NotConfigured, SkipUnless = nameof(ResendAccount.IsConfigured), SkipType = typeof(ResendAccount))]
+    public async Task SendAsync_EmailWithAnAttachment_ReturnsTheIdOfResend_D611()
+    {
+        // Arrange
+        await using var provider = HostWith();
+        var email = new EmailMessage
+        {
+            To = [An(ResendAccount.Settings.Recipient!)],
+            Subject = "MsgHatch test: Számla",
+            HtmlBody = "<p>Számla</p>",
+            TextBody = "Számla",
+        };
+        EmailAttachmentContent[] files = [new("számla 2030.txt", "text/plain", new MemoryStream("Ödön Űr"u8.ToArray()))];
+
+        // Act
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, files, Ct);
+
+        // Assert
+        Assert.Null(result.Failure);
+        Assert.NotEmpty(result.Value.ProviderMessageId!);
+    }
+
+
+    [Fact(Skip = ResendAccount.NotConfigured, SkipUnless = nameof(ResendAccount.IsConfigured), SkipType = typeof(ResendAccount))]
     public async Task SendAsync_EmailWithAccentedLetters_ReturnsTheIdOfResend()
     {
         // Arrange
@@ -34,7 +57,7 @@ public sealed class ResendEmailClientIntegTests
         };
 
         // Act
-        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, [], Ct);
 
         // Assert
         Assert.Null(result.Failure);
@@ -54,7 +77,7 @@ public sealed class ResendEmailClientIntegTests
         };
 
         // Act
-        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, [], Ct);
 
         // Assert
         Assert.Null(result.Failure);
@@ -74,10 +97,10 @@ public sealed class ResendEmailClientIntegTests
             Subject = "MsgHatch test: idempotency",
             HtmlBody = "<p>Sent one time</p>",
         };
-        var first = await client.SendAsync(id, email, Ct);
+        var first = await client.SendAsync(id, email, [], Ct);
 
         // Act
-        var second = await client.SendAsync(id, email, Ct);
+        var second = await client.SendAsync(id, email, [], Ct);
 
         // Assert
         Assert.Null(first.Failure);
@@ -100,7 +123,7 @@ public sealed class ResendEmailClientIntegTests
         };
 
         // Act
-        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, [], Ct);
 
         // Assert
         Assert.Null(result.Failure);
@@ -133,7 +156,7 @@ public sealed class ResendEmailClientIntegTests
         };
 
         // Act
-        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, Ct);
+        var result = await provider.GetRequiredService<IEmailClient>().SendAsync(Guid.NewGuid(), email, [], Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Unauthenticated, result.Failure?.Type);

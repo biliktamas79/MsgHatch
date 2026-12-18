@@ -44,7 +44,7 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
         };
 
         // Act
-        var result = await client.SendAsync(id, email, Ct);
+        var result = await client.SendAsync(id, email, [], Ct);
 
         // Assert
         var message = await plain.MessageAsync(MessageIdOf(id), Ct);
@@ -52,6 +52,27 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
             ("Árvíztűrő tükörfúrógép", "Ödön Űr", "<p>Ödön Űr</p>", "Zoë Ábel", "Példa Bolt"),
             (message.Subject, message.Text, message.Html, Assert.Single(message.To).Name, message.From.Name));
         Assert.Equal((message.Id, $"2.0.0 Ok: queued as {message.Id}"), (result.Value.ProviderMessageId, result.Value.ProviderResponse));
+    }
+
+    [Fact]
+    public async Task SendAsync_EmailWithAnAttachment_ArrivesWithTheFileNameTheContentTypeAndTheBytes_D611()
+    {
+        // Arrange
+        await using var client = ClientOf(OptionsFor(plain));
+        var id = Guid.NewGuid();
+        var bytes = "%PDF-1.7 Ödön"u8.ToArray();
+        var email = new EmailMessage { To = [An("zoe@example.com")], Subject = "Számla", HtmlBody = "<p>Számla</p>", TextBody = "Számla" };
+        EmailAttachmentContent[] files = [new("számla 2030.pdf", "application/pdf", new MemoryStream(bytes))];
+
+        // Act
+        await client.SendAsync(id, email, files, Ct);
+
+        // Assert
+        var message = await plain.MessageAsync(MessageIdOf(id), Ct);
+        var attachment = Assert.Single(message.Attachments);
+        Assert.Equal(
+            ("számla 2030.pdf", "application/pdf", Convert.ToHexString(bytes)),
+            (attachment.FileName, attachment.ContentType, Convert.ToHexString(await plain.PartAsync(message.Id, attachment.PartID, Ct))));
     }
 
     /// <summary>
@@ -67,7 +88,7 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
         var email = TestMessages.AnEmail(to: [An("ann@example.com")], cc: [An("bob@example.com")], bcc: [An("cid@example.com")]);
 
         // Act
-        await client.SendAsync(id, email, Ct);
+        await client.SendAsync(id, email, [], Ct);
 
         // Assert
         var message = await plain.MessageAsync(MessageIdOf(id), Ct);
@@ -84,7 +105,7 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
         var id = Guid.NewGuid();
 
         // Act
-        var result = await client.SendAsync(id, TestMessages.AnEmail(), Ct);
+        var result = await client.SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         var message = await startTls.MessageAsync(MessageIdOf(id), Ct);
@@ -99,7 +120,7 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
         var id = Guid.NewGuid();
 
         // Act
-        var result = await client.SendAsync(id, TestMessages.AnEmail(), Ct);
+        var result = await client.SendAsync(id, TestMessages.AnEmail(), [], Ct);
 
         // Assert
         var message = await implicitTls.MessageAsync(MessageIdOf(id), Ct);
@@ -115,7 +136,7 @@ public sealed class SmtpEmailClientIntegTests(PlainMailpit plain, StartTlsMailpi
         await using var client = ClientOf(OptionsFor(chaos, SmtpTls.StartTls, userName: "shop"));
 
         // Act
-        var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), Ct);
+        var result = await client.SendAsync(Guid.NewGuid(), TestMessages.AnEmail(), [], Ct);
 
         // Assert
         Assert.Equal((row, expectedCode), (row, result.Failure?.Type.Code));
