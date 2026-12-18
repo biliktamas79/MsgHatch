@@ -8,13 +8,19 @@ namespace MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 
 /// <summary>
 /// The test data of the file outbox store: it reads the message files in the order of their names, and the property
-/// <c>tries</c> of a file in the format of section 4.5. A reset deletes the folder.
+/// <c>tries</c> of a file in the format of section 4.5. A reset empties the root folder, and a dispose deletes it.
 /// </summary>
-public sealed class FileSystemOutboxStoreTestData(FileSystemOutboxStore store) : IOutboxStoreTestData
+public sealed class FileSystemOutboxStoreTestData(FileSystemOutboxStore store) : IOutboxStoreTestData, IAsyncDisposable
 {
     private readonly MsgHatchJson _json = new(TestContentTypes.ARegistry());
 
     public ValueTask ResetAsync(CancellationToken ct)
+    {
+        StoreFolders.Reset(store.RootPath);
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask DisposeAsync()
     {
         StoreFolders.Delete(store.RootPath);
         return ValueTask.CompletedTask;

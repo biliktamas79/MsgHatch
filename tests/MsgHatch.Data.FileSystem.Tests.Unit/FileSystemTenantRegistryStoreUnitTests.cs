@@ -14,6 +14,33 @@ public sealed class FileSystemTenantRegistryStoreUnitTests()
         static store => new FileSystemTenantRegistryStoreTestData(store))
 {
     [Fact]
+    public async Task SaveTenantAsync_NoRootFolder_GivesUnavailableAndCreatesNoFolder()
+    {
+        // Arrange
+        var rootPath = StoreFolders.Missing(); // the root folder does not exist
+        var store = new FileSystemTenantRegistryStore(rootPath);
+
+        // Act
+        var error = await store.SaveTenantAsync(ATenantEntry(new TenantId("north")), Ct);
+
+        // Assert
+        Assert.Equal((FailureTypes.Unavailable, false), (error?.Type, Directory.Exists(rootPath)));
+    }
+
+    [Fact]
+    public async Task GetTenantsAsync_NoRootFolder_GivesUnavailable()
+    {
+        // Arrange
+        var store = new FileSystemTenantRegistryStore(StoreFolders.Missing()); // the root folder does not exist
+
+        // Act
+        var tenants = await store.GetTenantsAsync(Ct);
+
+        // Assert
+        Assert.Equal(FailureTypes.Unavailable, tenants.Failure?.Type);
+    }
+
+    [Fact]
     public async Task SaveTenantAsync_NewEntry_WritesTheEscapedFileOfTheTenantWithTheSchemaVersion_D391()
     {
         // Arrange

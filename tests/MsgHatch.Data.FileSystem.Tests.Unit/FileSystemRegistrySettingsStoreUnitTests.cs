@@ -23,6 +23,33 @@ public sealed class FileSystemRegistrySettingsStoreUnitTests()
         { "127 capital letters", new string('A', 127) },
     };
 
+    [Fact]
+    public async Task SaveChannelEntryAsync_NoRootFolder_GivesUnavailableAndCreatesNoFolder()
+    {
+        // Arrange
+        var rootPath = StoreFolders.Missing(); // the root folder does not exist
+        var store = new FileSystemRegistrySettingsStore(rootPath);
+
+        // Act
+        var error = await store.SaveChannelEntryAsync(AChannelEntry(new ChannelId("email")), Ct);
+
+        // Assert
+        Assert.Equal((FailureTypes.Unavailable, false), (error?.Type, Directory.Exists(rootPath)));
+    }
+
+    [Fact]
+    public async Task GetEntriesAsync_NoRootFolder_GivesUnavailable()
+    {
+        // Arrange
+        var store = new FileSystemRegistrySettingsStore(StoreFolders.Missing()); // the root folder does not exist
+
+        // Act
+        var entries = await store.GetEntriesAsync(Ct);
+
+        // Assert
+        Assert.Equal(FailureTypes.Unavailable, entries.Failure?.Type);
+    }
+
     [Theory]
     [MemberData(nameof(ChannelOfAFileNameOf255CharactersRows))]
     public async Task SaveChannelEntryAsync_ChannelWhoseFileNameHas255Characters_SavesTheEntry_D385(string row, string channel)

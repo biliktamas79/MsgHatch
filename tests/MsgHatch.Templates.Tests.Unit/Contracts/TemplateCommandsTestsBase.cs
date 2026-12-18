@@ -260,7 +260,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
             [_t1] = AnEngineWithNoIssues(),
         };
         await using var host = await StartAsync(ManagerHost.Services(b => b
-            .UseTenantTemplateStore((_, key) => new FileSystemTemplateStore(Path.Combine(folder.Parent, "tenants", key.Tenant!.Value.Value)))
+            .UseTenantTemplateStore((_, key) => new FileSystemTemplateStore(Directory.CreateDirectory(Path.Combine(folder.Parent, "tenants", key.Tenant!.Value.Value)).FullName))
             .AddOrderEmailEngine((_, key) => engines[key], _type.Name)));
 
         // Act
@@ -360,7 +360,7 @@ public abstract class TemplateCommandsTestsBase<T>(TemplateFolder folder) : ICla
     private ValueTask<IManagementTestHost<T>> AHostAsync() =>
         StartAsync(ManagerHost.Services(b => b
             .UseFileTemplates(folder.Root)
-            .UseTenantTemplateStore((_, key) => new FileSystemTemplateStore(Path.Combine(folder.Parent, "tenants", key.Tenant!.Value.Value)))
+            .UseTenantTemplateStore((_, key) => new FileSystemTemplateStore(Directory.CreateDirectory(Path.Combine(folder.Parent, "tenants", key.Tenant!.Value.Value)).FullName))
             .AddOrderEmailEngine(PlaceholderTemplates.Engine<OrderEmail>, _type.Name)));
 
     private TemplateLookup ALookup(

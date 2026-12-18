@@ -74,7 +74,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
 
     /// <inheritdoc />
     public ValueTask<FailureOr<Subscription?>> GetAsync(Guid id, CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run<Subscription?>(() =>
+        ValueTask.FromResult(FileFailures.Run<Subscription?>(RootPath, () =>
         {
             if (FileOf(id) is not { } path)
             {
@@ -104,7 +104,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
 
     /// <inheritdoc />
     public ValueTask<Failure?> DeleteAsync(Guid id, CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() =>
+        ValueTask.FromResult(FileFailures.Run(RootPath, () =>
         {
             if (FileOf(id) is { } path)
             {
@@ -133,7 +133,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
     }
 
     private Failure? ChangeOwner(Subscription subscription, Func<Failure?> change) =>
-        FileFailures.Run(() =>
+        FileFailures.Run(RootPath, () =>
         {
             FileFailures.ThrowIfANameIsTooLong(PathOf(subscription));
             using var ownerLock = LockFolder(OwnerFolder(subscription.Type, subscription.Owner));
@@ -141,7 +141,7 @@ public sealed class FileSystemSubscriptionStore : ISubscriptionStore
         });
 
     private FailureOr<IReadOnlyList<Subscription>> Read(IEnumerable<string> files, Func<Subscription, bool> match) =>
-        FileFailures.Run<IReadOnlyList<Subscription>>(() =>
+        FileFailures.Run<IReadOnlyList<Subscription>>(RootPath, () =>
         {
             var subscriptions = new List<Subscription>();
             foreach (var path in files)

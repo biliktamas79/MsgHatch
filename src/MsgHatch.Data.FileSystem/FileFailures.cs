@@ -43,6 +43,24 @@ internal static class FileFailures
         }
     }
 
+    /// <summary>
+    /// Runs an operation of a store on its root folder. The root folder must exist, and a store never creates it, because a
+    /// missing root folder is often a volume that is not mounted (D619). So each operation on a missing root gives
+    /// <see cref="FailureTypes.Unavailable"/>, and a retry succeeds after the mount. A store creates each folder below the root.
+    /// </summary>
+    public static Failure? Run(string root, Func<Failure?> operation) => MissingRoot(root) ?? Run(operation);
+
+    /// <summary>Runs an operation of a store on its root folder, with the rule of the other overload with a root.</summary>
+    public static FailureOr<T> Run<T>(string root, Func<FailureOr<T>> operation) => MissingRoot(root) is { } missing ? missing : Run(operation);
+
+    /// <summary>Gives <see cref="FailureTypes.Unavailable"/> when the root folder of a store does not exist, and null when it exists.</summary>
+    public static Failure? MissingRoot(string root) =>
+        Directory.Exists(root)
+            ? null
+            : new Failure(
+                FailureTypes.Unavailable,
+                "The root folder of the file store must exist, and the store never creates it, because a missing root folder is often a volume that is not mounted. Create the folder, mount the volume, or correct RootPath of the options of the store.");
+
     public static Failure? Run(Func<Failure?> operation)
     {
         try
@@ -80,7 +98,7 @@ internal static class FileFailures
 
     /// <summary>
     /// Runs a read of the JSON of a file. A <see cref="JsonException"/> of the read keeps the message of the file in its
-    /// <see cref="Exception.Data"/>, and goes on to <see cref="Run"/>, so its error has the same sentence as an error of
+    /// <see cref="Exception.Data"/>, and goes on to <see cref="Run{T}(Func{FailureOr{T}})"/>, so its error has the same sentence as an error of
     /// <see cref="InFile(Failure, string, string)"/> (D499, D503).
     /// </summary>
     /// <exception cref="JsonException">The file holds invalid JSON.</exception>

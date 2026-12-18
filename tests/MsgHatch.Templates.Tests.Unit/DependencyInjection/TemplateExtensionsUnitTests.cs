@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
+using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Templates.DependencyInjection;
 using MsgHatch.Templates.Management;
@@ -134,6 +135,38 @@ public sealed class TemplateExtensionsUnitTests(TemplateFolder folder) : IClassF
 
         // Assert
         Assert.Equal(text, source.Value?.Text);
+    }
+
+    [Fact]
+    public async Task UseTenantFileTemplates_TenantWithNoFolder_GivesAMiss()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseTenantFileTemplates(folder.Root); // the root folder exists, and the tenant has no folder
+        await using var provider = services.Build();
+        var store = provider.GetRequiredKeyedService<ITemplateStore>(TenantKey.For(new TenantId("new-tenant")));
+
+        // Act
+        var source = await store.FindAsync(new TemplateLookup(new MessageType("TestEvent"), "en", Scope: null, "subject", TemplatePartKind.PlainText), Ct);
+
+        // Assert
+        Assert.Equal((false, (TemplateSource?)null), (source.IsFailure, source.Value));
+    }
+
+    [Fact]
+    public async Task UseTenantFileTemplates_NoRootFolder_GivesUnavailable()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatch().UseTenantFileTemplates(Path.Combine(folder.Parent, "not-mounted")); // the root folder does not exist
+        await using var provider = services.Build();
+        var store = provider.GetRequiredKeyedService<ITemplateStore>(TenantKey.For(new TenantId("north")));
+
+        // Act
+        var source = await store.FindAsync(new TemplateLookup(new MessageType("TestEvent"), "en", Scope: null, "subject", TemplatePartKind.PlainText), Ct);
+
+        // Assert
+        Assert.Equal(FailureTypes.Unavailable, source.Failure?.Type);
     }
 
     [Fact]

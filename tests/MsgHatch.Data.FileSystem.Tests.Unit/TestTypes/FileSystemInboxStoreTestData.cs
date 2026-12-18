@@ -5,12 +5,18 @@ using MsgHatch.Tests.Unit.TestTypes;
 
 namespace MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 
-/// <summary>The test data of the file inbox store: it reads the message files in the order of their names, and a reset deletes the folder.</summary>
-public sealed class FileSystemInboxStoreTestData(FileSystemInboxStore store) : IInboxStoreTestData
+/// <summary>The test data of the file inbox store: it reads the message files in the order of their names, a reset empties the root folder, and a dispose deletes it.</summary>
+public sealed class FileSystemInboxStoreTestData(FileSystemInboxStore store) : IInboxStoreTestData, IAsyncDisposable
 {
     private readonly MsgHatchJson _json = new(TestContentTypes.ARegistry());
 
     public ValueTask ResetAsync(CancellationToken ct)
+    {
+        StoreFolders.Reset(store.RootPath);
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask DisposeAsync()
     {
         StoreFolders.Delete(store.RootPath);
         return ValueTask.CompletedTask;

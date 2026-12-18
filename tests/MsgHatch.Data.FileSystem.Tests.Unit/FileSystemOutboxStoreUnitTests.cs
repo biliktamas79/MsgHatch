@@ -35,6 +35,33 @@ public sealed class FileSystemOutboxStoreUnitTests()
         { "256 small letters", new string('a', 256) },
     };
 
+    [Fact]
+    public async Task AddAsync_NoRootFolder_GivesUnavailableAndCreatesNoFolder()
+    {
+        // Arrange
+        var rootPath = StoreFolders.Missing(); // the root folder does not exist
+        var store = new FileSystemOutboxStore(rootPath, new MsgHatchJson(TestContentTypes.ARegistry()));
+
+        // Act
+        var error = await store.For(TenantKey.None).AddAsync([AMessage()], Ct);
+
+        // Assert
+        Assert.Equal((FailureTypes.Unavailable, false), (error?.Type, Directory.Exists(rootPath)));
+    }
+
+    [Fact]
+    public async Task ClaimDueAsync_NoRootFolder_GivesUnavailable()
+    {
+        // Arrange
+        var store = new FileSystemOutboxStore(StoreFolders.Missing(), new MsgHatchJson(TestContentTypes.ARegistry())); // the root folder does not exist
+
+        // Act
+        var claim = await store.ClaimDueAsync(new ChannelId("email"), 10, Now, TimeSpan.FromMinutes(1), Ct);
+
+        // Assert
+        Assert.Equal(FailureTypes.Unavailable, claim.Failure?.Type);
+    }
+
     /// <summary>A path of a marker that leaves the folder of the channel. The test replaces <c>{root}</c> with the root folder.</summary>
     public static TheoryData<string, string> MarkerPathOutsideTheFolderRows => new()
     {

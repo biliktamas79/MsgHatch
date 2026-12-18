@@ -30,13 +30,15 @@ services.AddMsgHatch()
 
 The file of a template is `{MessageType}.{Language}.{Part}.txt` or `.html`, for example `OrderShipped.en.subject.txt` and `OrderShipped.en.body.html`. The template of a scope, for example of one company, is in the folder of the scope: `acme/OrderShipped.en.subject.txt`.
 
+Create the root folder before the start of the host. The file store never creates its root folder, because a missing root folder is often a volume that is not mounted. Each operation on a missing root folder gives `Unavailable`, and a retry succeeds after the mount. The store creates the folder of a company at its first save.
+
 The selector tries the template store of the tenant first, then the shared store, each with the scope and then with no scope, and then the same lookups with the default language. Each part falls back on its own.
 
 Other stores:
 - `UseEmbeddedTemplates(assembly, prefix)` reads the embedded resources of an assembly.
 - `UseTemplateStore<TStore>()` selects a store of the host.
 - `UseTenantTemplateStore<TStore>()` selects a template store for each tenant.
-- `UseTenantFileTemplates(rootPath)` selects a file store for each tenant, on the folder of the escaped tenant id under the root, for example `^north` for the tenant `North`. No tenant id leads out of the root, also `..` or `/var/www/site`. A name that Windows reads as a device, `con`, `prn`, `aux`, `nul`, `com0` to `com9`, or `lpt0` to `lpt9`, gets its first letter as the percent escape of the scheme: for example `%63on` for `con`, `%6^eul` for `nul`, and `%6^cpt1` for `lpt1`. The folder of a company gets the same escape.
+- `UseTenantFileTemplates(rootPath)` selects a file store for each tenant, on the folder of the escaped tenant id under the root, for example `^north` for the tenant `North`. No tenant id leads out of the root, also `..` or `/var/www/site`. A name that Windows reads as a device, `con`, `prn`, `aux`, `nul`, `com0` to `com9`, or `lpt0` to `lpt9`, gets its first letter as the percent escape of the scheme: for example `%63on` for `con`, `%6^eul` for `nul`, and `%6^cpt1` for `lpt1`. The folder of a company gets the same escape. Only the root must exist: the store of a tenant creates the folder of the tenant at its first save, and a tenant with no folder gives a miss, so the selector goes on to the shared store. A store of `UseTenantTemplateStore` on a folder of the host needs its folder before its first operation.
 
 A store of the host implements `ITemplateStore`. When it also implements `ITemplateWriter`, the template commands can list, save, and delete its templates. The container disposes a store of the host with a dispose at the stop of the host, also through the logging wrapper. A read-only store, for example the embedded store, needs no change. A save gives a new version, so the engines parse the new text.
 

@@ -50,7 +50,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore, IInboxHousekeepi
         int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
             ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
-            : FileFailures.Run(() => _files.WhileNoClaimRuns(() => Claim(maxCount, nowUtc, nowUtc + lease))));
+            : FileFailures.Run(RootPath, () => _files.WhileNoClaimRuns(() => Claim(maxCount, nowUtc, nowUtc + lease))));
 
     /// <inheritdoc />
     public ValueTask<Failure?> CompleteAsync(ReceivedMessage message, DateTime triedAtUtc, CancellationToken ct) =>
@@ -86,18 +86,18 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore, IInboxHousekeepi
         ArgumentNullException.ThrowIfNull(messages);
         return ValueTask.FromResult(messages.Count == 0
             ? 0
-            : FileFailures.Run(() => FailureOr<int>.ForValue(_files.WhileNoClaimRuns(() => ReleaseEach(messages, nowUtc)))));
+            : FileFailures.Run(RootPath, () => FailureOr<int>.ForValue(_files.WhileNoClaimRuns(() => ReleaseEach(messages, nowUtc)))));
     }
 
     /// <inheritdoc />
     public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => FailureOr<int>.ForValue(MessageFiles.DeleteRoot(_testRoot))));
+        ValueTask.FromResult(FileFailures.Run(RootPath, () => FailureOr<int>.ForValue(MessageFiles.DeleteRoot(_testRoot))));
 
     /// <inheritdoc />
     public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
             ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
-            : FileFailures.Run(() => FailureOr<int>.ForValue(_files.WhileNoClaimRuns(() => Purge(finishedBeforeUtc, maxCount)))));
+            : FileFailures.Run(RootPath, () => FailureOr<int>.ForValue(_files.WhileNoClaimRuns(() => Purge(finishedBeforeUtc, maxCount)))));
 
     /// <inheritdoc />
     /// <remarks>It checks that the root folder exists, and creates, reads, and deletes a probe file in the folder of the store (D441).</remarks>
@@ -262,7 +262,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore, IInboxHousekeepi
     private Failure? Update(ReceivedMessage message, Func<DeliveryState, DeliveryState> change)
     {
         ArgumentNullException.ThrowIfNull(message);
-        return FileFailures.Run(() => _files.WhileNoClaimRuns(() =>
+        return FileFailures.Run(RootPath, () => _files.WhileNoClaimRuns(() =>
         {
             var path = MessageFiles.Find(RootOf(message.Flags), MessageFiles.KeyOf(message.Delivery.Id, message.Tenant));
             if (path is null)
@@ -304,7 +304,7 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore, IInboxHousekeepi
         }
 
         var root = RootOf(message.Flags);
-        return FileFailures.Run(() =>
+        return FileFailures.Run(RootPath, () =>
         {
             _files.Add(
                 MessageFiles.MarkerOf(root, message.Tenant, message.Delivery.Id), root, message.Delivery,
@@ -342,19 +342,19 @@ public sealed class FileSystemInboxStore : IInboxDispatchStore, IInboxHousekeepi
             ValueTask.FromResult(store.Add(key, message));
 
         public ValueTask<FailureOr<MessagePage<ReceivedMessageSummary>>> QueryAsync(InboxQuery query, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => FailureOr<MessagePage<ReceivedMessageSummary>>.ForValue(store.Query(key, query))));
+            ValueTask.FromResult(FileFailures.Run(store.RootPath, () => FailureOr<MessagePage<ReceivedMessageSummary>>.ForValue(store.Query(key, query))));
 
         public ValueTask<FailureOr<ReceivedMessage?>> GetAsync(Guid id, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => store.Get(key, id)));
+            ValueTask.FromResult(FileFailures.Run(store.RootPath, () => store.Get(key, id)));
 
         public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => FailureOr<IReadOnlyList<MessageCount>>.ForValue(store.Count(key, query))));
+            ValueTask.FromResult(FileFailures.Run(store.RootPath, () => FailureOr<IReadOnlyList<MessageCount>>.ForValue(store.Count(key, query))));
 
         public ValueTask<FailureOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => FailureOr<int>.ForValue(
+            ValueTask.FromResult(FileFailures.Run(store.RootPath, () => FailureOr<int>.ForValue(
                 store.Change(key, ids, delivery => delivery.RetriedAt(nowUtc, addedTries)))));
 
         public ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => FailureOr<int>.ForValue(store.Change(key, ids, delivery => delivery.CancelledAt(nowUtc)))));
+            ValueTask.FromResult(FileFailures.Run(store.RootPath, () => FailureOr<int>.ForValue(store.Change(key, ids, delivery => delivery.CancelledAt(nowUtc)))));
     }
 }

@@ -18,17 +18,31 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
     private static readonly DateTime _missingFileTimeUtc = DateTime.FromFileTimeUtc(0);
 
     private readonly string _rootPath;
+    private readonly string _requiredRoot;
     private readonly ConcurrentDictionary<TemplateLookup, TemplateSource> _sources = new();
 
     // ponytail: one write lock for each store, and two processes on one folder can race between the check and the move; a lock file if two operators write one part at the same time
     private readonly Lock _writeLock = new();
 
-    /// <summary>Makes the store of a folder.</summary>
+    /// <summary>
+    /// Makes the store of a folder. The folder must exist, and the store never creates it, because a missing folder is often
+    /// a volume that is not mounted: each operation on a missing folder gives <see cref="FailureTypes.Unavailable"/>.
+    /// </summary>
     /// <param name="rootPath">The folder of the template files.</param>
     public FileSystemTemplateStore(string rootPath)
+        : this(rootPath, rootPath)
+    {
+    }
+
+    /// <summary>
+    /// Makes the store of a folder below a root folder, for example the folder of a tenant. Only the root folder must exist.
+    /// The store creates its folder at its first save, and a missing folder gives a miss.
+    /// </summary>
+    internal FileSystemTemplateStore(string rootPath, string requiredRoot)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
         _rootPath = Path.GetFullPath(rootPath);
+        _requiredRoot = Path.GetFullPath(requiredRoot);
     }
 
     /// <summary>
@@ -56,7 +70,7 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
             var writeTicks = WriteTicksOf(path);
             if (writeTicks == 0)
             {
-                return FailureOr<TemplateSource?>.ForValue(null);
+                return MissingRoot() is { } missing ? missing : FailureOr<TemplateSource?>.ForValue(null);
             }
 
             if (_sources.TryGetValue(lookup, out var cached) && cached.Key.Version == writeTicks)
@@ -78,6 +92,11 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
     public ValueTask<FailureOr<IReadOnlyList<TemplateEntry>>> ListAsync(TemplateQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
+        if (MissingRoot() is { } missing)
+        {
+            return ValueTask.FromResult<FailureOr<IReadOnlyList<TemplateEntry>>>(missing);
+        }
+
         try
         {
             IReadOnlyList<TemplateEntry> entries =
@@ -109,6 +128,11 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
             return ValueTask.FromResult<FailureOr<TemplateEntry>>(new Failure(FailureTypes.ValidationFailed, "The template scope must be null or a company id that is not empty. An empty scope has no folder."));
         }
 
+        if (MissingRoot() is { } missing)
+        {
+            return ValueTask.FromResult<FailureOr<TemplateEntry>>(missing);
+        }
+
         try
         {
             lock (_writeLock)
@@ -127,6 +151,11 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
     {
         ct.ThrowIfCancellationRequested();
         var path = TemplateFiles.PathOf(_rootPath, lookup);
+        if (MissingRoot() is { } missing)
+        {
+            return ValueTask.FromResult<Failure?>(missing);
+        }
+
         try
         {
             lock (_writeLock)
@@ -218,6 +247,13 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
             .Where(static entry => entry.Version != 0);
 
     private static Failure Unavailable(Exception exception) => new(FailureTypes.Unavailable, exception.Message, exception);
+
+    private Failure? MissingRoot() =>
+        Directory.Exists(_requiredRoot)
+            ? null
+            : new Failure(
+                FailureTypes.Unavailable,
+                "The root folder of the template store must exist, and the store never creates it, because a missing root folder is often a volume that is not mounted. Create the folder, mount the volume, or correct the root folder of the setup.");
 
     private static long WriteTicksOf(string path)
     {

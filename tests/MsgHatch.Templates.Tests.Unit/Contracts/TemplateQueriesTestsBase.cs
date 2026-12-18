@@ -480,7 +480,7 @@ public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClas
     private ValueTask<IManagementTestHost<T>> AHostAsync(params OrderEmail[] samples) =>
         StartAsync(ManagerHost.Services(b => b
             .UseFileTemplates(folder.Root)
-            .UseTenantTemplateStore((_, key) => new FileSystemTemplateStore(Path.Combine(folder.Parent, "tenants", key.Tenant!.Value.Value)))
+            .UseTenantTemplateStore((_, key) => new FileSystemTemplateStore(Directory.CreateDirectory(Path.Combine(folder.Parent, "tenants", key.Tenant!.Value.Value)).FullName))
             .AddOrderEmailEngine(PlaceholderTemplates.Engine<OrderEmail>, _type.Name, samples: samples)));
 
     private TemplateLookup ALookup(

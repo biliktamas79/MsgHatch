@@ -21,20 +21,17 @@ public sealed class FileSystemAttachmentStore(string rootPath) : IAttachmentStor
 
     /// <inheritdoc />
     public ValueTask<FailureOr<string>> SaveAsync(DateTime createdAtUtc, TenantId? tenant, ReadOnlyMemory<byte> content, CancellationToken ct) =>
-        ValueTask.FromResult(
-            !Directory.Exists(RootPath) ? MissingRootError()
-            : FileFailures.Run(() => Save(createdAtUtc, tenant, content)));
+        ValueTask.FromResult(FileFailures.Run(RootPath, () => Save(createdAtUtc, tenant, content)));
 
     /// <inheritdoc />
     public ValueTask<FailureOr<Stream>> OpenReadAsync(string key, CancellationToken ct) =>
         ValueTask.FromResult(
             !AttachmentKeys.IsValid(key) ? AttachmentKeys.KeyError()
-            : !Directory.Exists(RootPath) ? MissingRootError()
-            : FileFailures.Run(() => Open(key)));
+            : FileFailures.Run(RootPath, () => Open(key)));
 
     /// <inheritdoc />
     public ValueTask<FailureOr<int>> PurgeAsync(DateTime cutoffUtc, CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => Purge(cutoffUtc)));
+        ValueTask.FromResult(FileFailures.Run(RootPath, () => Purge(cutoffUtc)));
 
     private FailureOr<string> Save(DateTime createdAtUtc, TenantId? tenant, ReadOnlyMemory<byte> content)
     {
@@ -62,11 +59,6 @@ public sealed class FileSystemAttachmentStore(string rootPath) : IAttachmentStor
 
     private FailureOr<int> Purge(DateTime cutoffUtc)
     {
-        if (!Directory.Exists(RootPath))
-        {
-            return 0;
-        }
-
         var deleted = 0;
         foreach (var folder in Directory.GetDirectories(RootPath))
         {
@@ -81,8 +73,4 @@ public sealed class FileSystemAttachmentStore(string rootPath) : IAttachmentStor
     }
 
     private string PathOf(string key) => Path.Combine(RootPath, key);
-
-    private static Failure MissingRootError() => new(
-        FailureTypes.Unavailable,
-        "The root folder of the file attachment store does not exist. Mount the folder, or set RootPath of FileAttachmentStoreOptions to the folder of the files.");
 }

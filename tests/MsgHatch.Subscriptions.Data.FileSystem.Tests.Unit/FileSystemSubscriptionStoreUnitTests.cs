@@ -14,6 +14,32 @@ public sealed class FileSystemSubscriptionStoreUnitTests(FileSystemAcmeAndGlobex
         scenario),
       IClassFixture<FileSystemAcmeAndGlobexScenario>
 {
+    [Fact]
+    public async Task AddAsync_NoRootFolder_GivesUnavailableAndCreatesNoFolder()
+    {
+        // Arrange
+        var rootPath = FileSystemSubscriptionStoreTestData.MissingRootPath(); // the root folder does not exist
+        var store = FileSystemSubscriptionStoreTestData.StoresOn(rootPath)(TenantKey.None);
+
+        // Act
+        var error = await store.AddAsync(TestSubscriptions.A(), Ct);
+
+        // Assert
+        Assert.Equal((FailureTypes.Unavailable, false), (error?.Type, Directory.Exists(rootPath)));
+    }
+
+    [Fact]
+    public async Task FindForDeliveryAsync_NoRootFolder_GivesUnavailable()
+    {
+        // Arrange
+        var store = FileSystemSubscriptionStoreTestData.StoresOn(FileSystemSubscriptionStoreTestData.MissingRootPath())(TenantKey.None); // the root folder does not exist
+
+        // Act
+        var subscriptions = await store.FindForDeliveryAsync(new MessageType("A"), [], [], Ct);
+
+        // Assert
+        Assert.Equal(FailureTypes.Unavailable, subscriptions.Failure?.Type);
+    }
     public static TheoryData<string, string, string, int> BrokenFileRows => new()
     {
         { "invalid JSON", "\"id\":", "\"id:", 415 },

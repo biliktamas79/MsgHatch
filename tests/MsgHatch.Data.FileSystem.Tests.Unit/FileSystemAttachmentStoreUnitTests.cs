@@ -69,6 +69,19 @@ public sealed class FileSystemAttachmentStoreUnitTests : AttachmentStoreTestsBas
     }
 
     [Fact]
+    public async Task PurgeAsync_NoRootFolder_GivesUnavailable()
+    {
+        // Arrange
+        var store = new FileSystemAttachmentStore(StoreFolders.Missing()); // the root folder does not exist
+
+        // Act
+        var days = await store.PurgeAsync(Day1, Ct);
+
+        // Assert
+        Assert.Equal(FailureTypes.Unavailable, days.Failure?.Type);
+    }
+
+    [Fact]
     public async Task OpenReadAsync_NoRootFolder_GivesUnavailable_D611()
     {
         // Arrange

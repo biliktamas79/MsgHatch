@@ -16,7 +16,7 @@ namespace MsgHatch.Templates.Liquid.Tests.Unit;
 /// </summary>
 public sealed class LiquidTemplateManagerUnitTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "msghatch-tests", Guid.NewGuid().ToString("N"));
+    private readonly string _root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "msghatch-tests", Guid.NewGuid().ToString("N"))).FullName;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -113,7 +113,6 @@ public sealed class LiquidTemplateManagerUnitTests : IDisposable
     public async Task PreviewTemplateAsync_DraftBodyThatRendersALayout_ShowsTheLayoutOfTheStore_D363()
     {
         // Arrange
-        Directory.CreateDirectory(_root);
         await File.WriteAllTextAsync(Path.Combine(_root, "Partials.en.layout.html"), "<main>{{ content | raw }}</main>", Ct);
         var services = TestHost.CreateServices();
         services.AddMsgHatch(static o => o.DefaultLanguage = "en").UseFileTemplates(_root)

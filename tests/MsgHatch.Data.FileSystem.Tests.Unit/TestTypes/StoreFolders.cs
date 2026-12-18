@@ -5,7 +5,11 @@ namespace MsgHatch.Data.FileSystem.Tests.Unit.TestTypes;
 /// <summary>Shared by the file store tests: a new temporary root folder, and the message files under it.</summary>
 public static class StoreFolders
 {
-    public static string New() => Path.Combine(Path.GetTempPath(), "msghatch-tests", Guid.NewGuid().ToString("N"));
+    /// <summary>A new temporary root folder, which exists, because a file store never creates its root folder.</summary>
+    public static string New() => Directory.CreateDirectory(Missing()).FullName;
+
+    /// <summary>A new path of a root folder that does not exist, for example a volume that is not mounted.</summary>
+    public static string Missing() => Path.Combine(Path.GetTempPath(), "msghatch-tests", Guid.NewGuid().ToString("N"));
 
     /// <summary>The message files of one store, in its folder and in its test folder, in the order of their names.</summary>
     public static IEnumerable<string> MessageFiles(string rootPath, string store) =>
@@ -32,6 +36,13 @@ public static class StoreFolders
     /// <summary>The folder of a file, relative to the root folder, for example <c>inbox/pending</c>.</summary>
     public static string RelativeFolderOf(string rootPath, string path) => Path.GetRelativePath(rootPath, Path.GetDirectoryName(path)!);
 
+    /// <summary>Deletes the root folder with its files, also a file in its place, and creates it again empty.</summary>
+    public static void Reset(string rootPath)
+    {
+        Delete(rootPath);
+        Directory.CreateDirectory(rootPath);
+    }
+
     public static void Delete(string rootPath)
     {
         if (Directory.Exists(rootPath))
@@ -48,6 +59,7 @@ public static class StoreFolders
     /// <summary>Puts a file where the root folder of a store must be, so that each folder operation of the store fails.</summary>
     public static void BlockWithAFile(string rootPath)
     {
+        Delete(rootPath);
         Directory.CreateDirectory(Path.GetDirectoryName(rootPath)!);
         File.WriteAllText(rootPath, "not a folder");
     }

@@ -57,7 +57,7 @@ public sealed class FileSystemOutboxStore
         ChannelId channel, int maxCount, DateTime nowUtc, TimeSpan lease, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
             ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
-            : FileFailures.Run(() => LatestStateOf(channel)?.ToDown() is { } down
+            : FileFailures.Run(RootPath, () => LatestStateOf(channel)?.ToDown() is { } down
                 ? new ClaimResult<OutgoingMessage>([], NextDueAtUtc: null, down)
                 : _files.WhileNoClaimRuns(() => Claim(channel, maxCount, nowUtc, nowUtc + lease))));
 
@@ -67,7 +67,7 @@ public sealed class FileSystemOutboxStore
     {
         ArgumentNullException.ThrowIfNull(message);
         ArgumentNullException.ThrowIfNull(publishTry);
-        return ValueTask.FromResult(FileFailures.Run(() => _files.WhileNoClaimRuns(() => RecordTry(message, publishTry, nextTryAtUtc))));
+        return ValueTask.FromResult(FileFailures.Run(RootPath, () => _files.WhileNoClaimRuns(() => RecordTry(message, publishTry, nextTryAtUtc))));
     }
 
     /// <inheritdoc />
@@ -81,29 +81,29 @@ public sealed class FileSystemOutboxStore
         ArgumentNullException.ThrowIfNull(messages);
         return ValueTask.FromResult(messages.Count == 0
             ? 0
-            : FileFailures.Run(() => FailureOr<int>.ForValue(_files.WhileNoClaimRuns(() => ReleaseEach(messages, nowUtc)))));
+            : FileFailures.Run(RootPath, () => FailureOr<int>.ForValue(_files.WhileNoClaimRuns(() => ReleaseEach(messages, nowUtc)))));
     }
 
     /// <inheritdoc />
     public ValueTask<FailureOr<int>> DeleteTestDataAsync(CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => FailureOr<int>.ForValue(MessageFiles.DeleteRoot(_testRoot))));
+        ValueTask.FromResult(FileFailures.Run(RootPath, () => FailureOr<int>.ForValue(MessageFiles.DeleteRoot(_testRoot))));
 
     /// <inheritdoc />
     public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return ValueTask.FromResult(FileFailures.Run(() => FailureOr<IReadOnlyList<MessageCount>>.ForValue(Count(query, tenant: null))));
+        return ValueTask.FromResult(FileFailures.Run(RootPath, () => FailureOr<IReadOnlyList<MessageCount>>.ForValue(Count(query, tenant: null))));
     }
 
     /// <inheritdoc />
     public ValueTask<FailureOr<int>> PurgeAsync(DateTime finishedBeforeUtc, int maxCount, CancellationToken ct) =>
         ValueTask.FromResult(maxCount < 1
             ? new Failure(FailureTypes.ValidationFailed, $"maxCount must be 1 or more. It is {maxCount}.")
-            : FileFailures.Run(() => FailureOr<int>.ForValue(_files.WhileNoClaimRuns(() => Purge(finishedBeforeUtc, maxCount)))));
+            : FileFailures.Run(RootPath, () => FailureOr<int>.ForValue(_files.WhileNoClaimRuns(() => Purge(finishedBeforeUtc, maxCount)))));
 
     /// <inheritdoc />
     public ValueTask<FailureOr<IReadOnlyList<ChannelDown>>> GetDownChannelsAsync(CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => FailureOr<IReadOnlyList<ChannelDown>>.ForValue(
+        ValueTask.FromResult(FileFailures.Run(RootPath, () => FailureOr<IReadOnlyList<ChannelDown>>.ForValue(
         [
             .. ChannelFolders().Select(static folder => StateFilesOf(folder).LastOrDefault()).OfType<string>()
                 .Select(path => ReadStateFile(path).ToDown()).OfType<ChannelDown>(),
@@ -113,24 +113,24 @@ public sealed class FileSystemOutboxStore
     public ValueTask<FailureOr<bool>> SetChannelDownAsync(ChannelDown down, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(down);
-        return ValueTask.FromResult(FileFailures.Run(
+        return ValueTask.FromResult(FileFailures.Run(RootPath,
             () => ChannelState.Change(() => LatestStateOf(down.Channel), latest => ChannelState.AfterDown(latest, down), TryAddState)));
     }
 
     /// <inheritdoc />
     public ValueTask<FailureOr<IReadOnlyList<ChannelState>>> GetChannelStatesAsync(DateTime fromUtc, CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => FailureOr<IReadOnlyList<ChannelState>>.ForValue(
+        ValueTask.FromResult(FileFailures.Run(RootPath, () => FailureOr<IReadOnlyList<ChannelState>>.ForValue(
             ChannelState.NewestFirst(ChannelFolders().SelectMany(StateFilesOf).Select(ReadStateFile), fromUtc))));
 
     /// <inheritdoc />
     public ValueTask<FailureOr<bool>> SetChannelUpAsync(ChannelId channel, ChannelDownReason? reason, DateTime upAtUtc, CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(
+        ValueTask.FromResult(FileFailures.Run(RootPath,
             () => ChannelState.Change(() => LatestStateOf(channel), latest => ChannelState.AfterUp(latest, channel, reason, upAtUtc), TryAddState)));
 
     /// <inheritdoc />
     public ValueTask<FailureOr<bool>> TryStartChannelCheckAsync(
         ChannelId channel, DateTime nowUtc, DateTime nextCheckAtUtc, CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => FailureOr<bool>.ForValue(TryMoveNextCheck(channel, nowUtc, nextCheckAtUtc))));
+        ValueTask.FromResult(FileFailures.Run(RootPath, () => FailureOr<bool>.ForValue(TryMoveNextCheck(channel, nowUtc, nextCheckAtUtc))));
 
     /// <inheritdoc />
     /// <remarks>It checks that the root folder exists, and creates, reads, and deletes a probe file in the folder of the store (D441).</remarks>
@@ -367,7 +367,7 @@ public sealed class FileSystemOutboxStore
             return new Failure(FailureTypes.ValidationFailed, "The tenant of each outgoing message must be the tenant of the store key. Add the messages through the store of their tenant.");
         }
 
-        return FileFailures.Run(() =>
+        return FileFailures.Run(RootPath, () =>
         {
             foreach (var message in messages)
             {
@@ -503,22 +503,22 @@ public sealed class FileSystemOutboxStore
             ValueTask.FromResult(store.Add(key, messages));
 
         public ValueTask<FailureOr<MessagePage<OutgoingMessageSummary>>> QueryAsync(OutboxQuery query, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => FailureOr<MessagePage<OutgoingMessageSummary>>.ForValue(store.Query(key, query))));
+            ValueTask.FromResult(FileFailures.Run(store.RootPath, () => FailureOr<MessagePage<OutgoingMessageSummary>>.ForValue(store.Query(key, query))));
 
         public ValueTask<FailureOr<OutgoingMessageHistory?>> GetAsync(Guid id, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => store.Get(key, id)));
+            ValueTask.FromResult(FileFailures.Run(store.RootPath, () => store.Get(key, id)));
 
         public ValueTask<FailureOr<IReadOnlyList<MessageCount>>> CountAsync(TrafficQuery query, CancellationToken ct)
         {
             ArgumentNullException.ThrowIfNull(query);
-            return ValueTask.FromResult(FileFailures.Run(() => FailureOr<IReadOnlyList<MessageCount>>.ForValue(store.Count(query, key))));
+            return ValueTask.FromResult(FileFailures.Run(store.RootPath, () => FailureOr<IReadOnlyList<MessageCount>>.ForValue(store.Count(query, key))));
         }
 
         public ValueTask<FailureOr<int>> RetryAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, int addedTries, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => FailureOr<int>.ForValue(
+            ValueTask.FromResult(FileFailures.Run(store.RootPath, () => FailureOr<int>.ForValue(
                 store.Change(key, ids, message => Retried(message, nowUtc, addedTries)))));
 
         public ValueTask<FailureOr<int>> CancelAsync(IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
-            ValueTask.FromResult(FileFailures.Run(() => FailureOr<int>.ForValue(store.Change(key, ids, message => Cancelled(message, nowUtc)))));
+            ValueTask.FromResult(FileFailures.Run(store.RootPath, () => FailureOr<int>.ForValue(store.Change(key, ids, message => Cancelled(message, nowUtc)))));
     }
 }

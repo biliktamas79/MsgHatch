@@ -190,16 +190,30 @@ public sealed class FileSystemTemplateStoreWriterUnitTests(TemplateFolder folder
     }
 
     [Fact]
-    public async Task ListAsync_MissingRootFolder_GivesNoEntry()
+    public async Task ListAsync_MissingRootFolder_GivesUnavailable()
     {
         // Arrange
-        var store = new FileSystemTemplateStore(Path.Combine(folder.Parent, "missing"));
+        var store = new FileSystemTemplateStore(Path.Combine(folder.Parent, "missing")); // the root folder does not exist
 
         // Act
         var entries = await store.ListAsync(new TemplateQuery(), Ct);
 
         // Assert
-        Assert.Empty(entries.Value);
+        Assert.Equal(FailureTypes.Unavailable, entries.Failure?.Type);
+    }
+
+    [Fact]
+    public async Task SaveAsync_MissingRootFolder_GivesUnavailableAndCreatesNoFolder()
+    {
+        // Arrange
+        var rootPath = Path.Combine(folder.Parent, "not-mounted"); // the root folder does not exist
+        var store = new FileSystemTemplateStore(rootPath);
+
+        // Act
+        var entry = await store.SaveAsync(ALookup(), "Text", 0, Ct);
+
+        // Assert
+        Assert.Equal((FailureTypes.Unavailable, false), (entry.Failure?.Type, Directory.Exists(rootPath)));
     }
 
     [Fact]

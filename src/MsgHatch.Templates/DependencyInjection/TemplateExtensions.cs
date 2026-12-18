@@ -101,7 +101,7 @@ public static class TemplateExtensions
     public static MsgHatchBuilder UseTenantFileTemplates(this MsgHatchBuilder builder, string rootPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
-        return builder.UseTenantTemplateStore((_, key) => new FileSystemTemplateStore(TenantFolderOf(rootPath, key)));
+        return builder.UseTenantTemplateStore((_, key) => new FileSystemTemplateStore(TenantFolderOf(rootPath, key), rootPath));
     }
 
     /// <summary>

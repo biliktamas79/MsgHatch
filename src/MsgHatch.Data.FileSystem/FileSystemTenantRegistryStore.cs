@@ -32,14 +32,14 @@ public sealed class FileSystemTenantRegistryStore : ITenantRegistryStore
 
     /// <inheritdoc />
     public ValueTask<FailureOr<IReadOnlyList<TenantEntry>>> GetTenantsAsync(CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => FailureOr<IReadOnlyList<TenantEntry>>.ForValue(
+        ValueTask.FromResult(FileFailures.Run(RootPath, () => FailureOr<IReadOnlyList<TenantEntry>>.ForValue(
             Directory.Exists(_tenants)
                 ? [.. Directory.EnumerateFiles(_tenants, "*.json").Select(ReadFile).OrderBy(static entry => entry.Tenant.Value, StringComparer.Ordinal)]
                 : [])));
 
     /// <inheritdoc />
     public ValueTask<FailureOr<TenantEntry?>> GetTenantAsync(TenantId tenant, CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() =>
+        ValueTask.FromResult(FileFailures.Run(RootPath, () =>
         {
             var path = PathOf(tenant);
             return FailureOr<TenantEntry?>.ForValue(File.Exists(path) ? ReadFile(path) : null);
@@ -49,12 +49,12 @@ public sealed class FileSystemTenantRegistryStore : ITenantRegistryStore
     public ValueTask<Failure?> SaveTenantAsync(TenantEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        return ValueTask.FromResult(FileFailures.Run(() => entry.Revision == 1 ? Create(entry) : Replace(entry)));
+        return ValueTask.FromResult(FileFailures.Run(RootPath, () => entry.Revision == 1 ? Create(entry) : Replace(entry)));
     }
 
     /// <inheritdoc />
     public ValueTask<Failure?> DeleteTenantAsync(TenantId tenant, CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => Delete(PathOf(tenant))));
+        ValueTask.FromResult(FileFailures.Run(RootPath, () => Delete(PathOf(tenant))));
 
     private string PathOf(TenantId tenant)
     {

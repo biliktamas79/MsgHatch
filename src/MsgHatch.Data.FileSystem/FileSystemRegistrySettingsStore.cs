@@ -34,7 +34,7 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
 
     /// <inheritdoc />
     public ValueTask<FailureOr<RegistryEntries>> GetEntriesAsync(CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => FailureOr<RegistryEntries>.ForValue(new RegistryEntries(
+        ValueTask.FromResult(FileFailures.Run(RootPath, () => FailureOr<RegistryEntries>.ForValue(new RegistryEntries(
             [.. ReadAll(_channels, FileStoreJsonContext.Default.ChannelEntry).OrderBy(static entry => entry.Channel.Name, StringComparer.Ordinal)],
             [.. ReadAll(_messageTypes, FileStoreJsonContext.Default.MessageTypeEntry).OrderBy(static entry => entry.Type.Name, StringComparer.Ordinal)]))));
 
@@ -42,7 +42,7 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
     public ValueTask<Failure?> SaveChannelEntryAsync(ChannelEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        return ValueTask.FromResult(FileFailures.Run(() => Save(
+        return ValueTask.FromResult(FileFailures.Run(RootPath, () => Save(
             PathOf(_channels, entry.Channel.Name), entry, entry.Revision, FileStoreJsonContext.Default.ChannelEntry, static stored => stored.Revision)));
     }
 
@@ -50,18 +50,18 @@ public sealed class FileSystemRegistrySettingsStore : IRegistrySettingsStore
     public ValueTask<Failure?> SaveMessageTypeEntryAsync(MessageTypeEntry entry, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        return ValueTask.FromResult(FileFailures.Run(() => Save(
+        return ValueTask.FromResult(FileFailures.Run(RootPath, () => Save(
             PathOf(_messageTypes, entry.Type.Name), entry, entry.Revision, FileStoreJsonContext.Default.MessageTypeEntry,
             static stored => stored.Revision)));
     }
 
     /// <inheritdoc />
     public ValueTask<Failure?> DeleteChannelEntryAsync(ChannelId channel, CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => Delete(PathOf(_channels, channel.Name))));
+        ValueTask.FromResult(FileFailures.Run(RootPath, () => Delete(PathOf(_channels, channel.Name))));
 
     /// <inheritdoc />
     public ValueTask<Failure?> DeleteMessageTypeEntryAsync(MessageType type, CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => Delete(PathOf(_messageTypes, type.Name))));
+        ValueTask.FromResult(FileFailures.Run(RootPath, () => Delete(PathOf(_messageTypes, type.Name))));
 
     private static string PathOf(string folder, string name)
     {
