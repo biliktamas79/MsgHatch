@@ -7,7 +7,7 @@ MsgHatch delivers each message by email, as a real-time UI update with SignalR, 
 
 MsgHatch targets .NET 10. Its license is the Apache License 2.0.
 
-**Status:** version 0.30.0, in development, with no published package. The [roadmap](docs/roadmap.md) has the plan and the history of each phase.
+**Status:** version 0.31.0, in development, with no published package. The [roadmap](docs/roadmap.md) has the plan and the history of each phase.
 
 The [design](docs/design.md) holds the requirements, the decisions, and the architecture. The [store guide](docs/stores.md) explains the stores.
 
