@@ -203,7 +203,7 @@ public sealed class AdminUiApplicationUnitTests
 
         // Assert
         Assert.Equal(
-            ["Channels", "Message types", "Tenants", "Subscriptions", "Templates", "Verification", "Traffic", "Live traffic", "Simulator", "Outbox", "Inbox"],
+            ["Channels", "Message types", "Tenants", "Subscriptions", "Templates", "Template files", "Verification", "Traffic", "Live traffic", "Simulator", "Outbox", "Inbox"],
             links.Select(static match => match.Groups["text"].Value));
     }
 
@@ -212,6 +212,7 @@ public sealed class AdminUiApplicationUnitTests
     [InlineData("/msghatch/subscriptions/00000000-0000-0000-0000-000000000001", "Subscriptions")]
     [InlineData("/msghatch/subscriptions/verification", "Verification")]
     [InlineData("/msghatch/templates", "Templates")]
+    [InlineData("/msghatch/template-files", "Template files")]
     [InlineData("/msghatch/channels", "Channels")]
     [InlineData("/msghatch/channels/Email", "Channels")]
     [InlineData("/msghatch/channels/Email/edit", "Channels")]

@@ -9386,9 +9386,14 @@ Version 0.32.0 lets an operator list, upload, download, and delete the static fi
 
 #### Starting point
 
-The phase starts at the end of phase 87, at the version 0.31.0. These facts of the design hold on `509c6fb5`:
+The phase starts at the end of phase 87, at the version 0.31.0. The facts below were written on `509c6fb5`, and a check on `5262ba6d` gave them again:
 - `ITemplateQueries` and `ITemplateCommands` handle text parts. The template route group accepts only JSON, and its body has at most 8 MiB (section 4.22).
 - `MessageContentPanel` reads the content of a message only after a click on "Show content", and the content needs the role `DeliveryContent` (section 4.24).
+
+The check on `5262ba6d` found 3 more facts, which phases 86 and 87 made:
+- The text routes accepted the kind `File`, because `KindOf` of `TemplateRoutes` parsed each name of `TemplatePartKind`, and `TemplateLookupRules.Check` had no rule of the kind. So a `DELETE` of a text route with the kind `File` deleted the text file of the part with the same name. The phase adds the rule of the kind to `Check`, and a test shows that the text stays.
+- The template list page offered only `PlainText` and `Html` in its kind filter, but showed the rows of each kind. The phase hides the rows of the kind `File`, because the page "Template files" shows them.
+- Section 4.22 said that the template API and the admin UI do not show the static files. The docs item changes this text.
 
 #### Items
 
@@ -9430,17 +9435,55 @@ Each test fails first, before the code that makes it pass.
 
 #### Commits
 
-There is one commit for each concern. The status is planned, and the version is 0.32.0.
+There is one commit for each concern. The status is done, and the version is 0.32.0.
 
-1. "Add the template files to the template writer and the management API" (items 88.1 and 88.2)
-2. "Add the page of the template files" (item 88.3)
-3. "Add the download of an attachment to the delivery API and pages" (item 88.4)
-4. "Raise the version to 0.32.0" (the version item)
-5. The records of the phase end (the docs item)
+1. `a337231c` "Add the template files to the template writer and the management API" (items 88.1 and 88.2)
+2. `728dbe34` "Add the page of the template files" (item 88.3)
+3. `c6163311` "Add the download of an attachment to the delivery API and pages" (item 88.4)
+4. `874a6b7b` "Raise the version to 0.32.0" (the version item)
+5. `20cb61a8` "Keep the unknown kind of a template response" (a fix of commit 1, which the run of `coverage.ps1` found)
+6. The records of the phase end (the docs item)
 
 #### Done when
 
 The build has no errors and no warnings. Each unit test project passes with `pwsh ./coverage.ps1`. `pwsh ./pack.ps1` passes with 46 packages of 0.32.0, and `pwsh ./aot-check.ps1` passes. `AdminUiExample` uploads and downloads a file against `ExampleApp`.
+
+#### Results of the checks before the code
+
+The checks ran on 2026-12-18, on Windows 11 build 26300 with the .NET SDK 10.0.405 (runtime 10.0.16).
+
+- `InputFile` (the ASP.NET Core documentation "File uploads", read through Context7): `IBrowserFile.OpenReadStream` reads at most 512,000 bytes by default, and a larger file gives an `IOException`. The parameter `maxAllowedSize` raises the limit. In Interactive Server mode, `InputFile` sends the bytes in messages of the circuit, each below `MaximumReceiveMessageSize`. So the page reads with the limit of 10,485,760 bytes, and a host needs no larger message size for an upload. The probe at the phase end confirmed it: `AdminUiExample`, whose hub has the limit of 4 MiB, uploaded a file of 6 MiB.
+- `MsgHatch.SourceGeneration.Http` cannot write a body of bytes or a response stream: a body type needs a `JsonTypeInfo` property in the request context (`MSGHATCH010`), and a method returns only `Task<FailureOr<TResponse>>` with a JSON response or `Task<Failure?>` (`MSGHATCH009`). So the client packages write the 3 calls of the static files and the download of an attachment by hand, with the shared source `src/Shared/RawApiCalls.cs`.
+- The documentation "File downloads" of Blazor gives a stream to the browser with `DotNetStreamReference` and a small JavaScript module, which makes a blob and an object URL. The bytes go through the connection of the circuit, so the link holds no token and no address of the API. `AdminDownloads` of `MsgHatch.AdminUI.Blazor` does this for both admin UI packages.
+
+None of the checks contradicts a decision.
+
+#### Checked facts of the implementation
+
+| Fact | Source |
+|---|---|
+| A `DELETE` of the text route with the kind `File` deleted `T.en.subject.txt` on `5262ba6d`. The rule of the kind in `TemplateLookupRules.Check` keeps the text, and a break run of the rule fails the test. | `TemplateCommandsTestsBase`, break run |
+| The rule of the kind in `Check` also refused the kind -1 of a response, so `ToEntry` gave an error for a kind that the client does not know, against D549. The first run of `coverage.ps1` found it in `MsgHatch.Templates.Api.Contracts.Tests.Unit`, which the runs of the single test projects left out. Commit 5 gives such a kind the rules of a text with no rule of the kind. | `TemplateEndpointJsonUnitTests`, `20cb61a8` |
+| The routes of the files are an inner route group with the body limit `MaxFileBytes`, so the JSON routes keep 8 MiB. On Kestrel, with `MaxFileBytes` 16, a body of 16 bytes passes and a body of 17 bytes gives 413. `TestServer` does not apply the limit. | `TemplateEndpointsUnitTests` |
+| A 413 of the server has no `errorType`, so the hand-written client gives `ValidationFailed` for it. | `TemplateApiClientRequestsUnitTests` |
+| The page reads the browser file with the limit of `OpenReadStream` before any call, so a file of 10 MiB and 1 byte makes no API call after the load of the list. A check of the size in the page duplicated this limit, and a break run of it failed no test, so the page has no such check. | `TemplateFileListPageUnitTests`, break run |
+| The core reads the files of an outgoing message through `IAttachmentEnvelope` and `IAttachmentReference`, because `MsgHatch` cannot reference `MsgHatch.Channels.Email`. `EmailMessage` implements the envelope interface explicitly, so its public API keeps `Attachments` of the type `IReadOnlyList<EmailAttachment>?`. | `EmailMessageUnitTests`, `DeliveryQueriesTestsBase` |
+| The route of an attachment has the constraint `{position:int}`. The authorization test of `ExampleApp` fills an `int` value of a route with `0`, so `tests/Shared/RouteGroupHost.cs` changes. | `ExampleApplicationUnitTests` |
+| The test of the log of a download first checked the message id in the whole text of the record, which the error text of the manager also holds, so its break run passed. The test now reads the structured property `OutgoingMessageId`. | `DeliveryLoggingWrappersUnitTests`, break run |
+| Each new test failed first in a break run of its line, with the file restored by a copy with a new time and checked by `cmp`: 36 break runs for items 88.1 and 88.2, 16 for item 88.3, and 18 for item 88.4. A break run that failed no test or did not compile got a second break run after the fix of the test or of the tree, 4 in all. The new menu row of `AdminUiExample` failed its 2 tests before the link. | break runs, `AdminUiApplicationUnitTests` |
+| Exit 0 on `20cb61a8` with the changes of the docs item, with 54 test projects, 11,914 passed tests, 2 skipped tests of Linux in `MsgHatch.Dispatch.NamedPipes.Tests.Unit`, no failed test, and the line coverage 96.8 %. The first run on `874a6b7b` ended with exit 1 at the test of D549 above. | `pwsh ./coverage.ps1` |
+| Exit 0 on `20cb61a8`: "46 packages of version 0.32.0 pass the checks, with 13 exact pairs and the dependencies Latest, and tests/PackageSmoke publishes against them." The first run on `874a6b7b` gave the same result. | `pwsh ./pack.ps1` |
+| Exit 0 on `20cb61a8`: "34 AOT packages pass the checks, and the trimmed publish of tests/AotProbe gives only the allowed warnings." The first run on `874a6b7b` gave the same result, with no download. | `pwsh ./aot-check.ps1` |
+| On `20cb61a8`, `AdminUiExample`, whose hub has the limit of 4 MiB, uploaded a file of 6,291,456 bytes through the page "Template files" to `ExampleApp`. The file store wrote `Templates/Attachments/en.probe-6mib.bin` in the build output with the same SHA-256. The download gave a blob with the name `probe-6mib.bin` and the same size and SHA-256, which a hook of the page kept, so no file went to the disk. The delete removed the file, and `ExampleApp` logged the events 2035 and 2037. | `AdminUiExample` and `ExampleApp` in the browser of the session |
+
+Not run in this session: the integration test projects, also the Resend and SES projects, which send real emails with the account of the owner.
+
+#### Open points
+
+- The page "Template files" reads at most 10,485,760 bytes, the default `MaxFileBytes`, with the comment `ponytail: ...`. A host that raises `MaxFileBytes` uploads larger files only through the API, until `AddMsgHatchTemplatesAdminUI` gets an option.
+- The client of `MsgHatch.Api.Client` keeps the bytes of a downloaded attachment in memory, at most the attachment limit of an email, with a `ponytail:` comment.
+- `MessageContentPanel` reads the names of the files from the member `envelope.attachments` of the JSON content. An envelope of another channel with files and another JSON shape shows no download button.
+- The 4 options tables of the endpoint options of phase 86 have no JSON example.
 
 ### Later phases
 
