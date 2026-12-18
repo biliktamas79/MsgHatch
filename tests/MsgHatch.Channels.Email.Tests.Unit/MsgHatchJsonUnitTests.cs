@@ -70,6 +70,23 @@ public sealed class MsgHatchJsonUnitTests
     }
 
     [Fact]
+    public async Task Serialize_EmailMessageWithAFile_WritesItsNameAsFileNameInTheListAttachmentsOfTheEnvelope_D617()
+    {
+        // Arrange
+        await using var provider = AnEmailRegistration();
+        var json = provider.GetRequiredService<MsgHatchJson>();
+        var sample = Assert.IsType<OutgoingMessage<EmailMessage>>(json.DeserializeOutgoing(Sample("OutgoingEmailMessage.v1.json")).Value);
+        var file = new EmailAttachment { FileName = "terms.pdf", ContentType = "application/pdf", Length = 5, Key = "k1" };
+        var message = sample with { Envelope = sample.Envelope with { Attachments = [file] } };
+
+        // Act
+        var written = json.Serialize(message);
+
+        // Assert
+        Assert.Equal("terms.pdf", JsonNode.Parse(written.Value)!["envelope"]?["attachments"]?[0]?["fileName"]?.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Deserialize_EmailMessageWithNoTo_GivesSerializationFailed()
     {
         // Arrange
