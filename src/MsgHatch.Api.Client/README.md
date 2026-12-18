@@ -21,7 +21,7 @@ services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None)
 
 Each interface has its own named HTTP client. The host adds its handlers with `configureHttp`, for example a handler that adds a token. Each setup method binds its options from its own section under the root of `AddMsgHatch`, by default `MsgHatch:RegistryApiClient` and `MsgHatch:DeliveryApiClient`, and a value from code wins. An overload takes the base address: `UseRegistryApiClient(new Uri("https://api.example.com/"))`.
 
-`GetOutgoingAttachmentAsync` of the delivery client reads one attachment file of an outgoing message with its file name and its content type, and keeps the bytes in memory, at most the attachment limit of an email. A negative position gives `FailureTypes.ValidationFailed` with no HTTP call.
+`GetOutgoingAttachmentAsync` of the delivery client reads one attachment file of an outgoing message with its file name and its content type, and gives a stream that reads the response body while it comes. Dispose the stream, because it holds the response open. A negative position gives `FailureTypes.ValidationFailed` with no HTTP call.
 
 `UseTenantApiClient` selects the client of `ITenantQueries` and `ITenantCommands` of the tenant routes of `MapMsgHatchTenants`, with the options of the section `TenantApiClient`. Each call runs `TenantEntryRules` first, and a command of a tenant key gives `Rejected`, with no HTTP call.
 

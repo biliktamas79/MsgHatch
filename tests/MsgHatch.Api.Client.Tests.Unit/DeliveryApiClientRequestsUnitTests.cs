@@ -183,7 +183,7 @@ public sealed class DeliveryApiClientRequestsUnitTests
     [Theory]
     [InlineData("no Content-Disposition", null, "application/pdf")]
     [InlineData("no Content-Type", "attachment; filename=terms.pdf", null)]
-    public async Task GetOutgoingAttachmentAsync_ResponseWithNoNameOrNoContentType_GivesSerializationFailed_D617(string row, string? disposition, string? contentType)
+    public async Task GetOutgoingAttachmentAsync_ResponseWithNoNameOrNoContentType_GivesSerializationFailedAndDisposesTheResponse_D617(string row, string? disposition, string? contentType)
     {
         // Arrange
         var handler = new AttachmentHandler(disposition, contentType);
@@ -196,8 +196,43 @@ public sealed class DeliveryApiClientRequestsUnitTests
 
         // Assert
         Assert.Equal(
-            (row, FailureTypes.SerializationFailed, "/delivery/outbox/7d2e4b1a-5c3f-5a9e-8b10-4f6a2d9c0e31/attachments/2?tenantId=t1"),
-            (row, attachment.Failure?.Type, Assert.Single(handler.Uris).PathAndQuery));
+            (row, FailureTypes.SerializationFailed, "/delivery/outbox/7d2e4b1a-5c3f-5a9e-8b10-4f6a2d9c0e31/attachments/2?tenantId=t1", true),
+            (row, attachment.Failure?.Type, Assert.Single(handler.Uris).PathAndQuery, handler.Body.Disposed));
+    }
+
+    [Fact]
+    public async Task GetOutgoingAttachmentAsync_File_GivesTheBytesOfTheResponseThatStaysOpen_D617()
+    {
+        // Arrange
+        var handler = new AttachmentHandler("attachment; filename=terms.pdf", "application/pdf");
+        await using var provider = AProvider(handler);
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        var attachment = await scope.ServiceProvider.GetRequiredKeyedService<IDeliveryQueries>(_t1).GetOutgoingAttachmentAsync(Guid.NewGuid(), 0, Ct);
+
+        // Assert
+        await using var content = attachment.Value.Content;
+        var open = !handler.Body.Disposed;
+        using var copy = new MemoryStream();
+        await content.CopyToAsync(copy, Ct);
+        Assert.Equal((true, "terms.pdf", "application/pdf", "0102"), (open, attachment.Value.FileName, attachment.Value.ContentType, Convert.ToHexString(copy.ToArray())));
+    }
+
+    [Fact]
+    public async Task GetOutgoingAttachmentAsync_DisposeOfTheContent_DisposesTheResponse_D617()
+    {
+        // Arrange
+        var handler = new AttachmentHandler("attachment; filename=terms.pdf", "application/pdf");
+        await using var provider = AProvider(handler);
+        await using var scope = provider.CreateAsyncScope();
+        var attachment = await scope.ServiceProvider.GetRequiredKeyedService<IDeliveryQueries>(_t1).GetOutgoingAttachmentAsync(Guid.NewGuid(), 0, Ct);
+
+        // Act
+        await attachment.Value.Content.DisposeAsync();
+
+        // Assert
+        Assert.True(handler.Body.Disposed);
     }
 
     [Fact]
@@ -320,13 +355,27 @@ public sealed class DeliveryApiClientRequestsUnitTests
     {
         public List<Uri> Uris { get; } = [];
 
+        public TrackedStream Body { get; } = new([1, 2]);
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Uris.Add(request.RequestUri!);
-            var content = new ByteArrayContent([1, 2]);
+            var content = new StreamContent(Body);
             content.Headers.TryAddWithoutValidation("Content-Disposition", disposition);
             content.Headers.TryAddWithoutValidation("Content-Type", contentType);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }
+    }
+
+    /// <summary>The body of a response, which records its dispose.</summary>
+    private sealed class TrackedStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        public bool Disposed { get; private set; }
+
+        protected override void Dispose(bool disposing)
+        {
+            Disposed = true;
+            base.Dispose(disposing);
         }
     }
 }

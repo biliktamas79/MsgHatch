@@ -48,6 +48,36 @@ internal static class RawApiCalls
         }
     }
 
+    /// <summary>
+    /// Sends a request, and gives a response with a success status to <paramref name="read"/>, which owns the response when it
+    /// gives a value, for example through a stream of the body. A failure of the read and each other status dispose the
+    /// response, and each other status gives the error of its problem details.
+    /// </summary>
+    public static async Task<FailureOr<T>> SendAndKeepAsync<T>(
+        HttpClient client, HttpRequestMessage request, Func<HttpResponseMessage, CancellationToken, Task<FailureOr<T>>> read, CancellationToken ct)
+    {
+        HttpResponseMessage? response = null;
+        try
+        {
+            response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            FailureOr<T> result = response.IsSuccessStatusCode ? await read(response, ct).ConfigureAwait(false) : await ErrorOfAsync(response, ct).ConfigureAwait(false);
+            if (result.IsSuccess)
+            {
+                response = null;
+            }
+
+            return result;
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or HttpRequestException or IOException or JsonException)
+        {
+            return FailureOf(exception, ct);
+        }
+        finally
+        {
+            response?.Dispose();
+        }
+    }
+
     private static async Task<Failure> ErrorOfAsync(HttpResponseMessage response, CancellationToken ct)
     {
         var status = (int)response.StatusCode;
