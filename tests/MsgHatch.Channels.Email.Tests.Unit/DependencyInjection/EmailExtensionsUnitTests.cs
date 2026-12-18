@@ -22,7 +22,7 @@ using HealthReports = MsgHatch.Tests.Unit.TestTypes.HealthReports;
 namespace MsgHatch.Channels.Email.Tests.Unit.DependencyInjection;
 
 /// <summary>The setup methods of the email package (section 4.7), and its startup validation rules.</summary>
-public sealed class EmailExtensionsUnitTests(TemplateFolder folder) : IClassFixture<TemplateFolder>
+public sealed partial class EmailExtensionsUnitTests(TemplateFolder folder) : IClassFixture<TemplateFolder>
 {
     private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));
 

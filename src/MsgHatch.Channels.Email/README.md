@@ -61,6 +61,30 @@ The `ValidationFailed` error of a bad address names its list, its position, and 
 
 The example app of the repository shows a complete registration: [`ExampleSetup.cs`](https://github.com/biliktamas79/MsgHatch/blob/main/examples/ExampleApp/ExampleSetup.cs).
 
+## Attachments
+
+An email registration can attach files with the parameter `attachments` of `AsEmail`:
+
+- `WithAttachments` selects the files of a payload as `EmailAttachmentSource` values: a file name, a content type, and the bytes. The payload loader loads them with the payload of each route. One source object that the payloads of several routes share gets one save.
+- `WithRenderedAttachment` declares an optional `PlainText` part of the template, for example a calendar invite. The composer renders it in the language and the scope of the html body, and attaches the UTF-8 bytes. A missing template of the part gives no attachment. The template queries and the admin UI show the part.
+
+[//]: # (snippet: attachments)
+```csharp
+message.WithPayload<OrderEmail, OrderLoader>(static p => p.AsEmail(
+    "OrderEmail",
+    configure: static c => c.WithRetry(static r => r.Expiry = TimeSpan.FromDays(2)),
+    attachments: static a => a
+        .WithAttachments(static order => [InvoiceOf(order)])
+        .WithRenderedAttachment("invite", "invite.ics", "text/calendar")));
+```
+
+`InvoiceOf` is code of the host that gives the bytes of the invoice of an order. A registration with attachments needs two things at the start of the host:
+
+- An attachment store, for example `UseFileAttachmentStore` of `MsgHatch.Data.FileSystem`. The composer saves each file in the store before the outbox stores the email, and the outbox keeps only the key of each file.
+- An `Expiry` of the retry options of the registration, because `PurgeAsync` of the delivery commands deletes the files by age.
+
+A route whose files break a rule fails alone with `ValidationFailed`: more files or more bytes than `EmailAttachmentOptions` allow, a file name with no character, more than 255 characters, a control character, `/`, or `\`, or a content type that is not `type/subtype`. The error names the position of the file, and never its name, because a file name can hold personal data.
+
 ## Health check
 
 `WithEmailHealthCheck` adds the health check of the email channel with `WithChannelHealthCheck` of `MsgHatch`: the registration `msghatch-channel-Email` with the options of the section `ChannelCheck:Email` under the root. Call it after the setup method of the email client, for example `UseAmazonSes`, so the options of the check are next to the setup of the channel, for example `WithEmailHealthCheck(options => options.DownStatus = HealthStatus.Unhealthy)`. The check gives the stored state of the channel, and checks the provider of an idle channel in the background. The section "Health checks" of the README of `MsgHatch` has the results and the options.
@@ -111,6 +135,26 @@ message.WithPayload<OrderEmail, OrderLoader>(static p => p
 ```
 
 The settings of a subscription have no `From`, so a person with the right to write subscriptions cannot send as another address of the domain.
+
+The limits of the attachments of one email are `EmailAttachmentOptions` in the section `EmailAttachments` under the root of `AddMsgHatch`, by default `MsgHatch:EmailAttachments`. Each email registration with attachments shares them. Amazon SES and Resend allow 40 MB for each email after the Base64 encoding, and many mail servers accept less:
+
+[//]: # (options: EmailAttachmentOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `MaxCount` | `int` | `10` | 1 to 100. The most attachments of one email. |
+| `MaxTotalBytes` | `int` | `10485760` | 1 or more. The most bytes of all attachments of one email, 10 MiB by default. |
+
+[//]: # (snippet: attachment-options)
+```json
+{
+  "MsgHatch": {
+    "EmailAttachments": {
+      "MaxCount": 5,
+      "MaxTotalBytes": 5242880
+    }
+  }
+}
+```
 
 ## Links
 

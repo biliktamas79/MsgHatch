@@ -5,7 +5,9 @@ using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Routing;
+using MsgHatch.Templates.Management;
 using MsgHatch.Templates.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 using NSubstitute;
@@ -22,7 +24,7 @@ public sealed class ReadmeUnitTests
     public void Readme_Snippets_EqualTheirSources() => ReadmeCheck.AssertSnippets();
 
     [Fact]
-    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables(typeof(EmailSenderOptions));
+    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables(typeof(EmailSenderOptions), typeof(EmailAttachmentOptions));
 
     [Fact]
     public async Task UseEmailClient_ClientOfTheHost_ResolvesTheEmailClient()
@@ -97,6 +99,54 @@ public sealed class ReadmeUnitTests
         // Assert
         Assert.Equal(("Order Desk <desk@example.com>", "Support <support@example.com>"), (options.From, options.ReplyTo));
     }
+
+    [Fact]
+    public async Task AsEmail_AttachmentsOfTheReadme_PassTheStartupValidationAndDeclareThePart()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatchWithStores().UseTestTemplates().UseInMemoryAttachmentStore().AddTestEvent(static message =>
+        {
+            #region readme:attachments
+            message.WithPayload<OrderEmail, OrderLoader>(static p => p.AsEmail(
+                "OrderEmail",
+                configure: static c => c.WithRetry(static r => r.Expiry = TimeSpan.FromDays(2)),
+                attachments: static a => a
+                    .WithAttachments(static order => [InvoiceOf(order)])
+                    .WithRenderedAttachment("invite", "invite.ics", "text/calendar")));
+            #endregion
+        });
+        await using var provider = services.Build();
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        var exception = Record.Exception(provider.GetRequiredService<IStartupValidator>().Validate);
+        var parts = await scope.ServiceProvider.GetRequiredService<ITemplateQueries>().GetTemplatePartsAsync(
+            new MessageType("TestEvent"), TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(((Exception?)null, true), (exception, parts.Value.Any(static part => part.Part.Name == "invite")));
+    }
+
+    [Fact]
+    public async Task AsEmail_AttachmentOptionsOfTheReadme_BindTheLimits()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("attachment-options.json"));
+        services.AddMsgHatchWithStores().UseTestTemplates().UseInMemoryAttachmentStore().AddTestEvent(static m => m.WithPayload<OrderEmail, OrderLoader>(
+            static p => p.AsEmail("OrderEmail", attachments: static a => a.WithAttachments(static order => [InvoiceOf(order)]))));
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<EmailAttachmentOptions>>().Value;
+
+        // Assert
+        Assert.Equal((5, 5_242_880), (options.MaxCount, options.MaxTotalBytes));
+    }
+
+    /// <summary>The invoice of an order, as the code of a host gives it.</summary>
+    private static EmailAttachmentSource InvoiceOf(OrderEmail order) =>
+        new() { FileName = $"invoice-{order.Name}.pdf", ContentType = "application/pdf", Content = "%PDF-1.7"u8.ToArray() };
 
     private sealed class SmtpEmailClient : IEmailClient
     {

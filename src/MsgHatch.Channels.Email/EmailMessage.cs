@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace MsgHatch.Channels.Email;
 
 /// <summary>
@@ -34,4 +36,12 @@ public sealed partial record EmailMessage
     /// <summary>The addresses of a reply, or null for the sender.</summary>
     [SequenceEquality]
     public IReadOnlyList<EmailAddress>? ReplyTo { get; init; }
+
+    /// <summary>
+    /// The attachments, or null for none (D612). The JSON has no member for null, so the JSON of an email with no
+    /// attachment does not change.
+    /// </summary>
+    [SequenceEquality]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<EmailAttachment>? Attachments { get; init; }
 }

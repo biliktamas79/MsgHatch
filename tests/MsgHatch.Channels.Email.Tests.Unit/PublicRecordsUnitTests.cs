@@ -21,6 +21,19 @@ public sealed class PublicRecordsUnitTests
             HtmlBody = "<p>Body</p>",
             Cc = [TestAddresses.An("copy@acme.example")],
         } },
+        { "message with attachments", new EmailMessage
+        {
+            To = [TestAddresses.An("user@acme.example")],
+            Subject = "Subject",
+            HtmlBody = "<p>Body</p>",
+            Attachments = [new EmailAttachment { FileName = "terms.pdf", ContentType = "application/pdf", Length = 5, Key = "key" }],
+        }, new EmailMessage
+        {
+            To = [TestAddresses.An("user@acme.example")],
+            Subject = "Subject",
+            HtmlBody = "<p>Body</p>",
+            Attachments = [new EmailAttachment { FileName = "terms.pdf", ContentType = "application/pdf", Length = 5, Key = "key" }],
+        } },
         { "settings", new EmailChannelSettings(To: [TestAddresses.An("user@acme.example")], ReplyTo: [TestAddresses.An("reply@acme.example")]), new EmailChannelSettings(To: [TestAddresses.An("user@acme.example")], ReplyTo: [TestAddresses.An("reply@acme.example")]) },
     };
 

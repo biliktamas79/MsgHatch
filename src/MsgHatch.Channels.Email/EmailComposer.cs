@@ -16,7 +16,8 @@ namespace MsgHatch.Channels.Email;
 /// <c>ReplyTo</c> of the settings or else of the sender options, and the <c>From</c> of the sender options (D351, D354). A
 /// route with an address that breaks a rule of D355 fails alone. The composer reads the address of a route and the
 /// addresses of the sender options as <see cref="EmailAddress"/> values (D389). A composer is a tenant service (D126), so it gets the
-/// loader and the engine of its key.
+/// loader and the engine of its key. A registration with attachments also gives the files of the host and the rendered parts
+/// of each route, saved in the attachment store (D607).
 /// </summary>
 /// <typeparam name="TEvent">The type of the domain event.</typeparam>
 /// <typeparam name="TPayload">The type of the template payload.</typeparam>
@@ -26,8 +27,10 @@ namespace MsgHatch.Channels.Email;
 /// The sender options of the registration, or null for no sender and no Reply-To of the options. Their validation runs
 /// before the composer, so an address in them that is not valid throws <see cref="ArgumentException"/>.
 /// </param>
-internal sealed class EmailComposer<TEvent, TPayload>(
-    IPayloadLoader<TEvent, TPayload> loader, ITemplateEngine<TPayload> engine, EmailSenderOptions? sender = null)
+/// <param name="attachments">The attachments of the registration, or null for a registration with no attachment.</param>
+internal sealed partial class EmailComposer<TEvent, TPayload>(
+    IPayloadLoader<TEvent, TPayload> loader, ITemplateEngine<TPayload> engine, EmailSenderOptions? sender = null,
+    EmailAttachmentSetup<TPayload>? attachments = null)
     : IEnvelopeComposer<TEvent, EmailMessage>
 {
     private const string _subjectPart = EmailChannel.SubjectPart;
@@ -54,26 +57,27 @@ internal sealed class EmailComposer<TEvent, TPayload>(
         }
 
         var emails = new FailureOr<EmailMessage>[routes.Length];
+        var context = new ComposeContext(message, attachments is null ? null : new Dictionary<EmailAttachmentSource, string>(ReferenceEqualityComparer.Instance));
         foreach (var group in RouteGrouping.ByLanguageAndScope(routes))
         {
-            await ComposeGroupAsync(message.Type, group, payloads.Value, emails, ct);
+            await ComposeGroupAsync(context, group, payloads.Value, emails, ct);
         }
 
         return FailureOr<IReadOnlyList<FailureOr<EmailMessage>>>.ForValue(emails);
     }
 
     private async ValueTask ComposeGroupAsync(
-        MessageType type, RouteGroup<(string Language, string? TemplateScope)> group, IReadOnlyList<TPayload> payloads,
+        ComposeContext context, RouteGroup<(string Language, string? TemplateScope)> group, IReadOnlyList<TPayload> payloads,
         FailureOr<EmailMessage>[] emails, CancellationToken ct)
     {
-        var template = await PrepareAsync(type, group.Key.Language, group.Key.TemplateScope, ct);
+        var template = await PrepareAsync(context.Message.Type, group.Key.Language, group.Key.TemplateScope, ct);
         for (var index = 0; index < group.Routes.Length; index++)
         {
             var position = group.Positions.Span[index];
             var route = group.Routes.Span[index];
             emails[position] = template.IsFailure
                 ? template.Failure
-                : await RenderAsync(template.Value, route, payloads[position], ct);
+                : await RenderAsync(context, template.Value, route, payloads[position], ct);
         }
     }
 
@@ -109,14 +113,23 @@ internal sealed class EmailComposer<TEvent, TPayload>(
             return text.Failure;
         }
 
-        return new EmailTemplate(subject.Value, html.Value, text.IsFailure ? null : text.Value, culture);
+        var rendered = attachments is null
+            ? FailureOr<ITemplate<TPayload>?[]?>.ForValue(null)
+            : await PrepareRenderedAttachmentsAsync(attachments, html.Value.Lookup, ct);
+        if (rendered.IsFailure)
+        {
+            return rendered.Failure;
+        }
+
+        return new EmailTemplate(subject.Value, html.Value, text.IsFailure ? null : text.Value, culture, rendered.Value);
     }
 
     /// <summary>The optional text body in the language and scope where the html body was found, so no email mixes two languages (D214).</summary>
     private static TemplateRequest TextBodyLike(TemplateLookup html) =>
         new(html.Type, html.Language, html.Scope, _bodyPart, TemplatePartKind.PlainText, Optional: true);
 
-    private async ValueTask<FailureOr<EmailMessage>> RenderAsync(EmailTemplate template, MessageRoute route, TPayload payload, CancellationToken ct)
+    private async ValueTask<FailureOr<EmailMessage>> RenderAsync(
+        ComposeContext context, EmailTemplate template, MessageRoute route, TPayload payload, CancellationToken ct)
     {
         var addresses = AddressesOf(route);
         if (addresses.IsFailure)
@@ -150,6 +163,14 @@ internal sealed class EmailComposer<TEvent, TPayload>(
             return text.Failure;
         }
 
+        var files = attachments is null
+            ? FailureOr<IReadOnlyList<EmailAttachment>?>.ForValue(null)
+            : await AttachmentsOfAsync(attachments, context, template, route, payload, ct);
+        if (files.IsFailure)
+        {
+            return files.Failure;
+        }
+
         return html.Value is null && text.Value is null
             ? new Failure(
                 FailureTypes.TemplateInvalid,
@@ -164,6 +185,7 @@ internal sealed class EmailComposer<TEvent, TPayload>(
                 Cc = addresses.Value.Cc,
                 Bcc = addresses.Value.Bcc,
                 ReplyTo = addresses.Value.ReplyTo,
+                Attachments = files.Value,
             };
     }
 
@@ -220,7 +242,7 @@ internal sealed class EmailComposer<TEvent, TPayload>(
             ? $"The addresses come from the email settings of the route to {TargetOf(route.Target)}."
             : $"Address 1 of To is the address of {TargetOf(route.Target)}, and the other addresses come from the email settings of the route.";
 
-    private static string TargetOf(DeliveryTarget target) => target.Kind switch
+    internal static string TargetOf(DeliveryTarget target) => target.Kind switch
     {
         DeliveryTargetKind.User => $"user {target.Id}",
         DeliveryTargetKind.Company => $"company {target.Id}",
@@ -250,7 +272,14 @@ internal sealed class EmailComposer<TEvent, TPayload>(
     private readonly record struct EmailAddressLists(
         IReadOnlyList<EmailAddress> To, IReadOnlyList<EmailAddress>? Cc, IReadOnlyList<EmailAddress>? Bcc, IReadOnlyList<EmailAddress>? ReplyTo);
 
-    /// <summary>The prepared parts of the emails of one group of routes, and the culture of their language.</summary>
+    /// <summary>
+    /// The prepared parts of the emails of one group of routes, the culture of their language, and the prepared rendered
+    /// attachments, with null for a part with no template, or null for a registration with no rendered attachment.
+    /// </summary>
     private readonly record struct EmailTemplate(
-        ITemplate<TPayload> Subject, ITemplate<TPayload> Html, ITemplate<TPayload>? Text, CultureInfo Culture);
+        ITemplate<TPayload> Subject, ITemplate<TPayload> Html, ITemplate<TPayload>? Text, CultureInfo Culture,
+        ITemplate<TPayload>?[]? RenderedAttachments);
+
+    /// <summary>The received message of one compose call, and the key of each saved source of the call by reference, or null with no attachment.</summary>
+    private readonly record struct ComposeContext(ReceivedMessage<TEvent> Message, Dictionary<EmailAttachmentSource, string>? Keys);
 }

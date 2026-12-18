@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using MsgHatch.Domain.Attachments;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Health;
 using MsgHatch.Domain.Identity;
@@ -72,14 +73,18 @@ public static class EmailExtensions
     /// The change of the sender options of this registration. A value from this action wins over the sections
     /// <c>EmailSender</c> and <c>EmailSender:{name}</c> under the root of <c>AddMsgHatch</c>.
     /// </param>
+    /// <param name="attachments">
+    /// The attachments of the emails (D607), or null for none. A registration with attachments needs an attachment store
+    /// and an <c>Expiry</c> of its retry options (D609).
+    /// </param>
     /// <returns>The builder of the payload type.</returns>
     public static PayloadBuilder<TEvent, TPayload> AsEmail<TEvent, TPayload>(
         this PayloadBuilder<TEvent, TPayload> payload, string name, Action<ChannelBuilder<EmailMessage>>? configure = null,
-        Action<EmailSenderOptions>? sender = null)
+        Action<EmailSenderOptions>? sender = null, Action<EmailAttachmentBuilder<TPayload>>? attachments = null)
         where TPayload : IPlaceholderPayload<TPayload>
     {
         ArgumentNullException.ThrowIfNull(payload);
-        return Register(payload, name, PlaceholderTemplates.EngineName, PlaceholderTemplates.Engine<TPayload>, configure, sender);
+        return Register(payload, name, PlaceholderTemplates.EngineName, PlaceholderTemplates.Engine<TPayload>, configure, sender, attachments);
     }
 
     /// <summary>
@@ -97,13 +102,18 @@ public static class EmailExtensions
     /// The change of the sender options of this registration. A value from this action wins over the sections
     /// <c>EmailSender</c> and <c>EmailSender:{name}</c> under the root of <c>AddMsgHatch</c>.
     /// </param>
+    /// <param name="attachments">
+    /// The attachments of the emails (D607), or null for none. A registration with attachments needs an attachment store
+    /// and an <c>Expiry</c> of its retry options (D609).
+    /// </param>
     /// <returns>The builder of the payload type.</returns>
     public static PayloadBuilder<TEvent, TPayload> AsEmail<TEvent, TPayload>(
         this PayloadBuilder<TEvent, TPayload> payload, string name, ITemplateEngineFactory engine,
-        Action<ChannelBuilder<EmailMessage>>? configure = null, Action<EmailSenderOptions>? sender = null)
+        Action<ChannelBuilder<EmailMessage>>? configure = null, Action<EmailSenderOptions>? sender = null,
+        Action<EmailAttachmentBuilder<TPayload>>? attachments = null)
     {
         ArgumentNullException.ThrowIfNull(engine);
-        return Register(payload, name, engine.Name, engine.Create<TPayload>, configure, sender);
+        return Register(payload, name, engine.Name, engine.Create<TPayload>, configure, sender, attachments);
     }
 
     private static MsgHatchBuilder AddEmailChannel(MsgHatchBuilder builder) =>
@@ -111,18 +121,51 @@ public static class EmailExtensions
 
     private static PayloadBuilder<TEvent, TPayload> Register<TEvent, TPayload>(
         PayloadBuilder<TEvent, TPayload> payload, string name, string engineName, Func<IServiceProvider, TenantKey, ITemplateEngine<TPayload>> engine,
-        Action<ChannelBuilder<EmailMessage>>? configure, Action<EmailSenderOptions>? sender)
+        Action<ChannelBuilder<EmailMessage>>? configure, Action<EmailSenderOptions>? sender, Action<EmailAttachmentBuilder<TPayload>>? attachments)
     {
         ArgumentNullException.ThrowIfNull(payload);
         var contentType = $"{EmailChannel.Id.Name}:{name}";
         AddEmailChannel(payload.Parent);
         AddSenderOptions(payload.Parent, contentType, name, sender);
-        return payload.AddTemplateEngine(contentType, engineName, EmailChannel.TemplateParts, engine).AsChannel(
+        var files = new EmailAttachmentBuilder<TPayload>();
+        attachments?.Invoke(files);
+        if (files.HasAttachments)
+        {
+            AddAttachmentOptions(payload.Parent, contentType);
+        }
+
+        return payload.AddTemplateEngine(contentType, engineName, PartsOf(files), engine).AsChannel(
             EmailChannel.Id, name, 1, EmailJson.Default.EmailMessage,
             (tenantServices, _) => new EmailComposer<TEvent, TPayload>(
                 tenantServices.GetRequiredService<IPayloadLoader<TEvent, TPayload>>(), tenantServices.GetRequiredService<ITemplateEngine<TPayload>>(),
-                tenantServices.GetRequiredService<IOptionsMonitor<EmailSenderOptions>>().Get(contentType)),
+                tenantServices.GetRequiredService<IOptionsMonitor<EmailSenderOptions>>().Get(contentType),
+                files.HasAttachments ? AttachmentSetupOf(tenantServices, files) : null),
             configure: configure);
+    }
+
+    /// <summary>The parts of the email, and the declared rendered attachments as optional <c>PlainText</c> parts (D220, D607).</summary>
+    private static TemplatePart[] PartsOf<TPayload>(EmailAttachmentBuilder<TPayload> files) =>
+        files.Rendered.Count == 0
+            ? EmailChannel.TemplateParts
+            : [.. EmailChannel.TemplateParts, .. files.Rendered.Select(static rendered => new TemplatePart(rendered.Part, TemplatePartKind.PlainText))];
+
+    private static EmailAttachmentSetup<TPayload> AttachmentSetupOf<TPayload>(IServiceProvider services, EmailAttachmentBuilder<TPayload> files) =>
+        new(files, services.GetRequiredService<IAttachmentStore>(), services.GetRequiredService<IOptions<EmailAttachmentOptions>>().Value);
+
+    /// <summary>
+    /// Records the content type for the expiry check and the purge (D608, D609), and binds the shared limits of the
+    /// attachments from the section <c>EmailAttachments</c> under the root of <c>AddMsgHatch</c> (D610).
+    /// </summary>
+    private static void AddAttachmentOptions(MsgHatchBuilder builder, string contentType)
+    {
+        builder.AddAttachmentContentType(contentType);
+        if (builder.Services.Any(static descriptor => descriptor.ServiceType == typeof(IValidateOptions<EmailAttachmentOptions>)))
+        {
+            return;
+        }
+
+        builder.Services.AddOptions<EmailAttachmentOptions>().BindConfiguration(builder.SectionPathOf(EmailAttachmentOptions.SectionKey)).ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<EmailAttachmentOptions>, EmailAttachmentOptionsValidator>();
     }
 
     private static void AddSenderOptions(MsgHatchBuilder builder, string contentType, string name, Action<EmailSenderOptions>? sender)

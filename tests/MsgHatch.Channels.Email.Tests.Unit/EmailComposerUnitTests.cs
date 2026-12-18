@@ -10,7 +10,7 @@ using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestAddresses;
 namespace MsgHatch.Channels.Email.Tests.Unit;
 
 /// <summary>The email composer (section 4.8, step 4), with a loader and an engine substitute.</summary>
-public sealed class EmailComposerUnitTests
+public sealed partial class EmailComposerUnitTests
 {
     private const string _unique = "Each address of To, Cc, and Bcc must be unique, with no regard to case.";
 

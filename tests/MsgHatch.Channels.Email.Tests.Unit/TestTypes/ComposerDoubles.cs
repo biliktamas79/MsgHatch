@@ -1,8 +1,11 @@
 using System.Globalization;
+using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Channels.Email.DependencyInjection;
+using MsgHatch.Domain.Attachments;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
 using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Tests.Unit.TestTypes;
@@ -14,7 +17,8 @@ namespace MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 /// <summary>
 /// Shared by the composer tests: a loader substitute and an engine substitute that record their calls. By default,
 /// the loader gives one payload for each route with the target id as its name, and each part renders the name: the
-/// subject <c>Subject {name}</c>, the html body <c>&lt;p&gt;{name}&lt;/p&gt;</c>, and the text body <c>Text {name}</c>.
+/// subject <c>Subject {name}</c>, the html body <c>&lt;p&gt;{name}&lt;/p&gt;</c>, and the text body <c>Text {name}</c>. The
+/// attachment store substitute gives the key <c>key-{content}</c> of the UTF-8 content of a file.
 /// </summary>
 public sealed class ComposerDoubles
 {
@@ -35,7 +39,21 @@ public sealed class ComposerDoubles
             Prepares.Add(request);
             return ValueTask.FromResult(PrepareResult(request));
         });
+        AttachmentStore = Substitute.For<IAttachmentStore>();
+        AttachmentStore.SaveAsync(default, default, default, default).ReturnsForAnyArgs(static call =>
+            ValueTask.FromResult(FailureOr<string>.ForValue($"key-{Encoding.UTF8.GetString(call.ArgAt<ReadOnlyMemory<byte>>(2).Span)}")));
     }
+
+    public IAttachmentStore AttachmentStore { get; }
+
+    /// <summary>The attachments of the registration, or null for none.</summary>
+    public Action<EmailAttachmentBuilder<TestPayload>>? Attachments { get; set; }
+
+    /// <summary>The configuration of the host, for example the limits of the attachments.</summary>
+    public Dictionary<string, string?> Configuration { get; } = [];
+
+    /// <summary>The tenant of the received message.</summary>
+    public TenantId? Tenant { get; set; }
 
     public IPayloadLoader<TestEvent, TestPayload> Loader { get; }
 
@@ -67,16 +85,17 @@ public sealed class ComposerDoubles
     /// <summary>Composes with the composer of <c>AsEmail</c> from the setup, because the composer type is internal (D380).</summary>
     public async ValueTask<FailureOr<IReadOnlyList<FailureOr<EmailMessage>>>> ComposeAsync(params MessageRoute[] routes)
     {
-        var services = TestHost.CreateServices();
-        services.AddMsgHatchWithStores(enableLogging: false).AddTestEvent(m => m.WithPayload<TestPayload>(
+        var services = TestHost.CreateServices(configuration: Configuration);
+        services.AddMsgHatchWithStores(enableLogging: false).UseAttachmentStore(_ => AttachmentStore).AddTestEvent(m => m.WithPayload<TestPayload>(
             (_, _) => Loader,
             p => p.AsEmail(
                 "TestEmail", new TestEngineFactory((_, _) => Engine),
-                sender: options => (options.From, options.ReplyTo) = (Sender?.From, Sender?.ReplyTo))));
+                sender: options => (options.From, options.ReplyTo) = (Sender?.From, Sender?.ReplyTo),
+                attachments: Attachments)));
         await using var provider = services.Build();
         await using var scope = provider.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<IEnvelopeComposer<TestEvent, EmailMessage>>()
-            .ComposeAsync(TestMessages.AReceivedMessage(new TestEvent("1001")), routes, TestContext.Current.CancellationToken);
+            .ComposeAsync(TestMessages.AReceivedMessage(new TestEvent("1001"), Tenant), routes, TestContext.Current.CancellationToken);
     }
 
     public FailureOr<ITemplate<TestPayload>> TheTemplate(TemplateRequest request) =>

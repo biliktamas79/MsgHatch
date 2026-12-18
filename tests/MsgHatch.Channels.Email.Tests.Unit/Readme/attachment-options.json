@@ -1,0 +1,8 @@
+{
+  "MsgHatch": {
+    "EmailAttachments": {
+      "MaxCount": 5,
+      "MaxTotalBytes": 5242880
+    }
+  }
+}

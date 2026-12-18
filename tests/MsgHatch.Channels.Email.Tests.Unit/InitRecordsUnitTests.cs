@@ -7,7 +7,9 @@ public sealed class InitRecordsUnitTests
 {
     public static TheoryData<string, string[]> Rows => new()
     {
-        { "MsgHatch.Channels.Email.EmailMessage", ["TextBody", "From", "Cc", "Bcc", "ReplyTo"] },
+        { "MsgHatch.Channels.Email.EmailMessage", ["TextBody", "From", "Cc", "Bcc", "ReplyTo", "Attachments"] },
+        { "MsgHatch.Channels.Email.EmailAttachment", [] },
+        { "MsgHatch.Channels.Email.EmailAttachmentSource", [] },
     };
 
     [Theory]
