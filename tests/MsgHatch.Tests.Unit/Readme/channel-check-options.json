@@ -1,0 +1,15 @@
+{
+  "MsgHatch": {
+    "ChannelCheck": {
+      "Email": {
+        "Name": "email-channel",
+        "Tags": [ "ready" ],
+        "Timeout": "00:00:15",
+        "DownStatus": "Unhealthy",
+        "CacheDuration": "00:00:10",
+        "TrafficWindow": "00:02:00",
+        "ProviderCheckAfter": "00:10:00"
+      }
+    }
+  }
+}

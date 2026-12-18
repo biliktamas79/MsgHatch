@@ -1,0 +1,9 @@
+{
+  "MsgHatch": {
+    "RegistryApiClient": {
+      "BaseAddress": "https://msghatch.example.com/",
+      "Prefix": "/admin/registry",
+      "Timeout": "00:01:00"
+    }
+  }
+}

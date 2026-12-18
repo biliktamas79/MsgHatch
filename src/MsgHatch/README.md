@@ -230,6 +230,20 @@ The dispatch check has the options section `DispatchCheck` under the root, by de
 | `Timeout` | `TimeSpan?` | none | 1 millisecond to 5 minutes. The time limit of a run. |
 | `FailureStatus` | `HealthStatus` | `Unhealthy` | `Unhealthy` or `Degraded`. The status when a dispatch loop does not run. |
 
+[//]: # (snippet: dispatch-check-options)
+```json
+{
+  "MsgHatch": {
+    "DispatchCheck": {
+      "Name": "dispatch-loops",
+      "Tags": [ "live" ],
+      "Timeout": "00:00:10",
+      "FailureStatus": "Degraded"
+    }
+  }
+}
+```
+
 The inbox store check and the outbox store check have the named options `Inbox` and `Outbox` in the section `StoreCheck` under the root, by default `MsgHatch:StoreCheck`:
 
 [//]: # (options: StoreCheckOptions)
@@ -242,6 +256,28 @@ The inbox store check and the outbox store check have the named options `Inbox` 
 | `CacheDuration` | `TimeSpan` | `00:00:05` | 0 to 5 minutes. The time that the check keeps the result of the store. 0 turns the cache off. |
 | `TrafficWindow` | `TimeSpan` | `00:01:00` | 0 to 1 hour. The greatest age of a successful claim of a loop of the store that the check accepts in place of a store call. 0 turns this off. |
 
+[//]: # (snippet: store-check-options)
+```json
+{
+  "MsgHatch": {
+    "StoreCheck": {
+      "Inbox": {
+        "Name": "inbox-database",
+        "Tags": [ "ready" ],
+        "Timeout": "00:00:10",
+        "FailureStatus": "Degraded",
+        "CacheDuration": "00:00:10",
+        "TrafficWindow": "00:02:00"
+      },
+      "Outbox": {
+        "Name": "outbox-database",
+        "CacheDuration": "00:00:20"
+      }
+    }
+  }
+}
+```
+
 The backlog check has the options section `BacklogCheck` under the root, by default `MsgHatch:BacklogCheck`:
 
 [//]: # (options: BacklogCheckOptions)
@@ -252,6 +288,21 @@ The backlog check has the options section `BacklogCheck` under the root, by defa
 | `Timeout` | `TimeSpan?` | none | 1 millisecond to 5 minutes. The time limit of a run. |
 | `CacheDuration` | `TimeSpan` | `00:01:00` | 0 to 5 minutes. The time that the check keeps the counts. A count reads each pending message. 0 turns the cache off. |
 | `StuckAfter` | `TimeSpan` | `00:15:00` | 1 minute to 1 day. The greatest age of the oldest due message of a channel with the status `Healthy`. |
+
+[//]: # (snippet: backlog-check-options)
+```json
+{
+  "MsgHatch": {
+    "BacklogCheck": {
+      "Name": "outbox-backlog-age",
+      "Tags": [ "ready" ],
+      "Timeout": "00:00:20",
+      "CacheDuration": "00:02:00",
+      "StuckAfter": "00:30:00"
+    }
+  }
+}
+```
 
 A channel check has the named options of the channel name in the section `ChannelCheck` under the root, by default `MsgHatch:ChannelCheck`:
 
@@ -265,6 +316,25 @@ A channel check has the named options of the channel name in the section `Channe
 | `CacheDuration` | `TimeSpan` | `00:00:05` | 0 to 5 minutes. The time that the check keeps the state that it read. 0 turns the cache off. |
 | `TrafficWindow` | `TimeSpan` | `00:01:00` | 0 to 1 hour. The greatest age of a claim of the outbox loop of the channel whose down state the check accepts in place of a store call. 0 turns this off. |
 | `ProviderCheckAfter` | `TimeSpan?` | `00:05:00` | 1 minute to 1 day. The greatest age of the last answer of the provider before a run starts a provider check. Only code sets null, which turns the provider check off. |
+
+[//]: # (snippet: channel-check-options)
+```json
+{
+  "MsgHatch": {
+    "ChannelCheck": {
+      "Email": {
+        "Name": "email-channel",
+        "Tags": [ "ready" ],
+        "Timeout": "00:00:15",
+        "DownStatus": "Unhealthy",
+        "CacheDuration": "00:00:10",
+        "TrafficWindow": "00:02:00",
+        "ProviderCheckAfter": "00:10:00"
+      }
+    }
+  }
+}
+```
 
 ## Traces and logs
 
@@ -402,6 +472,17 @@ The traffic monitor keeps about 53 B for a closed second of a tenant with no tra
 | `EnableLogging` | `bool` | `true` | Adds or removes all logging wrappers. |
 | `Roles` | `MsgHatchRoles` | `Consumer, Publisher` | The roles of the host. |
 
+[//]: # (snippet: msghatch-options)
+```json
+{
+  "MsgHatch": {
+    "DefaultLanguage": "hu-HU",
+    "EnableLogging": false,
+    "Roles": "Publisher"
+  }
+}
+```
+
 The dispatch loop of the inbox has the options `InboxOptions` with the name `Inbox`, and the dispatch loops of the outbox have the options `OutboxOptions` with the name `Outbox`, in the section `Dispatch` under the root, by default `MsgHatch:Dispatch:Inbox` and `MsgHatch:Dispatch:Outbox`. Both derive from `DispatchOptions`. `ConfigureInboxDispatch` and `ConfigureOutboxDispatch` change them in code. `OutboxOptions` has each row of this table except `UnknownTenant`:
 
 [//]: # (options: InboxOptions)
@@ -416,6 +497,30 @@ The dispatch loop of the inbox has the options `InboxOptions` with the name `Inb
 | `EnablePolling` | `bool` | `true` | Set it to false only where a signal reaches each loop, for example in one process. |
 | `UnknownTenant` | `UnknownTenantHandling` | `Refuse` | What `AcceptAsync` and `ProcessAsync` do with an event of a tenant that the `ITenantSource` of the host does not know. `Refuse` gives `FailureTypes.NotFound`, stores nothing, and resolves no keyed service of that tenant. `Store` stores the message in the store of that tenant, and logs the Warning event 1014, but it keeps the growth of the keyed services for each new tenant id. With `Refuse`, an error of the tenant source ends the call with that error. A host with no tenant source and an event with no tenant get no check. |
 
+[//]: # (snippet: dispatch-options)
+```json
+{
+  "MsgHatch": {
+    "Dispatch": {
+      "Inbox": {
+        "MaxDegreeOfParallelism": 4,
+        "QueueCapacity": 32,
+        "Lease": "00:02:00",
+        "LeaseSafetyMargin": "00:00:20",
+        "PollInterval": "00:00:02",
+        "MaxPollInterval": "00:01:00",
+        "EnablePolling": false,
+        "UnknownTenant": "Store"
+      },
+      "Outbox": {
+        "MaxDegreeOfParallelism": 16,
+        "PollInterval": "00:00:02"
+      }
+    }
+  }
+}
+```
+
 The retries have the named options `Inbox`, a channel name, or the content type of one registration in the section `Retry` under the root, by default `MsgHatch:Retry`:
 
 [//]: # (options: RetryOptions)
@@ -426,6 +531,27 @@ The retries have the named options `Inbox`, a channel name, or the content type 
 | `MaxDelay` | `TimeSpan` | `00:15:00` | 1 second to 7 days, and not less than `BaseDelay`. |
 | `Expiry` | `TimeSpan?` | none | 1 second to 30 days. The time after the accept of the event after which a message is not sent. Not for `Inbox`. |
 
+[//]: # (snippet: retry-options)
+```json
+{
+  "MsgHatch": {
+    "Retry": {
+      "Inbox": {
+        "MaxTryCount": 10,
+        "BaseDelay": "00:00:10",
+        "MaxDelay": "00:30:00"
+      },
+      "Email": {
+        "MaxTryCount": 5,
+        "BaseDelay": "00:00:02",
+        "MaxDelay": "00:10:00",
+        "Expiry": "1.00:00:00"
+      }
+    }
+  }
+}
+```
+
 The automatic down state of a channel has the named options of the channel name in the section `ChannelDown` under the root, by default `MsgHatch:ChannelDown`:
 
 [//]: # (options: ChannelDownOptions)
@@ -433,6 +559,20 @@ The automatic down state of a channel has the named options of the channel name 
 |---|---|---|---|
 | `ErrorThreshold` | `int` | `5` | 1 to 1000. The transient errors in a row after which a dispatch loop marks the channel down. |
 | `CheckInterval` | `TimeSpan` | `00:00:30` | 1 second to 1 hour. The time between two health checks of a down channel. |
+
+[//]: # (snippet: channel-down-options)
+```json
+{
+  "MsgHatch": {
+    "ChannelDown": {
+      "Email": {
+        "ErrorThreshold": 3,
+        "CheckInterval": "00:01:00"
+      }
+    }
+  }
+}
+```
 
 A test message, with `MessageFlags.Test`, follows the named options of the channel name in the section `TestDelivery` under the root, by default `MsgHatch:TestDelivery`:
 
@@ -442,6 +582,20 @@ A test message, with `MessageFlags.Test`, follows the named options of the chann
 | `Mode` | `TestDeliveryMode` | `Suppress` | How the channel handles a test message. |
 | `RedirectTo` | `string?` | none | At most 256 characters. The test address or group of the mode `Redirect`, which needs it. |
 
+[//]: # (snippet: test-delivery-options)
+```json
+{
+  "MsgHatch": {
+    "TestDelivery": {
+      "SignalR": {
+        "Mode": "Redirect",
+        "RedirectTo": "qa-team"
+      }
+    }
+  }
+}
+```
+
 The stored registry, of `UseStoredRegistry`, reads its settings again after an interval. Its section is `Registry` under the root, by default `MsgHatch:Registry`:
 
 [//]: # (options: RegistryOptions)
@@ -449,12 +603,34 @@ The stored registry, of `UseStoredRegistry`, reads its settings again after an i
 |---|---|---|---|
 | `RefreshInterval` | `TimeSpan` | `00:00:30` | 1 second to 1 hour. A write of another process is visible after it. |
 
+[//]: # (snippet: registry-options)
+```json
+{
+  "MsgHatch": {
+    "Registry": {
+      "RefreshInterval": "00:01:00"
+    }
+  }
+}
+```
+
 The traffic monitoring of `UseTrafficMonitoring` keeps its closed seconds for an interval. Its section is `Traffic` under the root, by default `MsgHatch:Traffic`:
 
 [//]: # (options: TrafficOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
 | `HistorySeconds` | `int` | `600` | 60 to 3600. The closed seconds that the monitor keeps for each tenant. |
+
+[//]: # (snippet: traffic)
+```json
+{
+  "MsgHatch": {
+    "Traffic": {
+      "HistorySeconds": 900
+    }
+  }
+}
+```
 
 The tenant cache of `UseStoredTenants` and `UseTenantCache`. Its section is `TenantCache` under the root, by default `MsgHatch:TenantCache`:
 
@@ -464,12 +640,13 @@ The tenant cache of `UseStoredTenants` and `UseTenantCache`. Its section is `Ten
 | `Expiration` | `TimeSpan` | `00:00:30` | 1 second to 1 hour. A change in another process with no shared cache counts after it. |
 | `KeyPrefix` | `string` | `msghatch:tenants` | Letters, digits, `:`, `_`, and `-` only. The start of the cache key. |
 
-[//]: # (snippet: traffic)
+[//]: # (snippet: tenant-cache-options)
 ```json
 {
   "MsgHatch": {
-    "Traffic": {
-      "HistorySeconds": 900
+    "TenantCache": {
+      "Expiration": "00:01:00",
+      "KeyPrefix": "shop:tenants"
     }
   }
 }
@@ -499,30 +676,6 @@ The traces of the inbox stage have the section `Telemetry` under the root, by de
 | Option | Type | Default | Rule |
 |---|---|---|---|
 | `InboxTrace` | `InboxTraceMode` | `Link` | `Link` or `Parent`. A value that the enum does not define fails. The trace of the `process` span of the inbox processor. |
-
-[//]: # (snippet: options)
-```json
-{
-  "MsgHatch": {
-    "DefaultLanguage": "en",
-    "Dispatch": {
-      "Outbox": {
-        "MaxDegreeOfParallelism": 16,
-        "PollInterval": "00:00:02"
-      }
-    },
-    "Retry": {
-      "Inbox": {
-        "MaxTryCount": 10,
-        "MaxDelay": "00:30:00"
-      }
-    },
-    "Registry": {
-      "RefreshInterval": "00:01:00"
-    }
-  }
-}
-```
 
 The sections of a channel under the root, for example `Retry:Email`, `ChannelDown:Email`, and `TestDelivery:Email`, by default `MsgHatch:Retry:Email`, `MsgHatch:ChannelDown:Email`, and `MsgHatch:TestDelivery:Email`, bind for each message type that the host registers on that channel.
 

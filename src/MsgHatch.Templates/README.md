@@ -86,6 +86,17 @@ The engine parses each template version of a template store one time, and keeps 
 |---|---|---|---|
 | `RootPath` | `string` | none | Required. The folder of the template files. |
 
+[//]: # (snippet: file-template-options)
+```json
+{
+  "MsgHatch": {
+    "FileTemplates": {
+      "RootPath": "Content/Templates"
+    }
+  }
+}
+```
+
 The first registration of a template engine binds `TemplateCacheOptions` from the section `TemplateCache` under the root of `AddMsgHatch`, by default `MsgHatch:TemplateCache`. A cache reads the value one time, so a change needs a restart of the host.
 
 [//]: # (options: TemplateCacheOptions)
@@ -93,12 +104,12 @@ The first registration of a template engine binds `TemplateCacheOptions` from th
 |---|---|---|---|
 | `MaxEntries` | `int` | `1024` | From 1 to 1,000,000. The limit of each parse cache: the parsed templates of one template store for each engine, and the parsed partials of the Liquid engine. An add at the limit clears the cache first. The limit is not exact: parallel adds can exceed it by a few entries, so a cache holds about this count. |
 
-[//]: # (snippet: options)
+[//]: # (snippet: template-cache-options)
 ```json
 {
   "MsgHatch": {
-    "FileTemplates": {
-      "RootPath": "Templates"
+    "TemplateCache": {
+      "MaxEntries": 2048
     }
   }
 }

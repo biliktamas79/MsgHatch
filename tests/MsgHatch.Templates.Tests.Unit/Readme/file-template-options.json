@@ -1,7 +1,7 @@
 {
   "MsgHatch": {
     "FileTemplates": {
-      "RootPath": "Templates"
+      "RootPath": "Content/Templates"
     }
   }
 }

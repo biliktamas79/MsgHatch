@@ -41,8 +41,11 @@ public static class NoticeChannel
 {
     public static readonly ChannelId Id = new("Notices");
 
-    public static MsgHatchBuilder AddNoticeChannel(this MsgHatchBuilder builder) =>
+    public static MsgHatchBuilder AddNoticeChannel(this MsgHatchBuilder builder) => builder.AddNoticeChannel(Id);
+
+    /// <summary>The same channel under another id, for a README example that names a channel such as <c>Email</c>.</summary>
+    public static MsgHatchBuilder AddNoticeChannel(this MsgHatchBuilder builder, ChannelId id) =>
         builder.AddChannelType(
-            new ChannelDescriptor<TestChannelSettings>(Id, "Notices", ChannelFeatures.None), 1, TestJsonContext.Default.TestChannelSettings,
+            new ChannelDescriptor<TestChannelSettings>(id, id.Name, ChannelFeatures.None), 1, TestJsonContext.Default.TestChannelSettings,
             Substitute.For<IChannelSettingsValidator>());
 }

@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Caching;
@@ -141,25 +142,220 @@ public sealed class ReadmeUnitTests
     }
 
     [Fact]
-    public async Task AddMsgHatch_SettingsOfTheReadme_BindsEachOption()
+    public async Task AddMsgHatch_SetupOfTheReadme_RegistersTheStoresAndTheLanguageOfTheCode()
     {
         // Arrange
-        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("options.json"));
+        var services = TestHost.CreateServices();
 
         // Act
         #region readme:setup
         services.AddMsgHatch(o => o.DefaultLanguage = "hu")
             .UseInMemoryStores();
         #endregion
-        services.AddMsgHatch().UseStoredRegistry();
         await using var provider = services.Build();
 
         // Assert
         Assert.NotNull(provider.GetRequiredService<IOutboxStore>());
         Assert.Equal("hu", provider.GetRequiredService<IOptions<MsgHatchOptions>>().Value.DefaultLanguage);
-        Assert.Equal(16, provider.GetRequiredService<IOptionsMonitor<OutboxOptions>>().Get("Outbox").MaxDegreeOfParallelism);
-        Assert.Equal(10, provider.GetRequiredService<IOptionsMonitor<RetryOptions>>().Get("Inbox").MaxTryCount);
-        Assert.Equal(TimeSpan.FromMinutes(1), provider.GetRequiredService<IOptions<RegistryOptions>>().Value.RefreshInterval);
+    }
+
+    [Fact]
+    public async Task AddMsgHatch_SettingsOfTheReadme_BindsTheMsgHatchOptions()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("msghatch-options.json"));
+        services.AddMsgHatch().UseInMemoryStores();
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<MsgHatchOptions>>().Value;
+
+        // Assert
+        Assert.Equal(("hu-HU", false, MsgHatchRoles.Publisher), (options.DefaultLanguage, options.EnableLogging, options.Roles));
+    }
+
+    [Fact]
+    public async Task AddMsgHatch_DispatchSettingsOfTheReadme_BindsTheOptionsOfTheInboxAndTheOutbox()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("dispatch-options.json"));
+        services.AddMsgHatch().UseInMemoryStores();
+        await using var provider = services.Build();
+        var monitor = provider.GetRequiredService<IOptionsMonitor<InboxOptions>>();
+
+        // Act
+        var inbox = monitor.Get("Inbox");
+        var outbox = provider.GetRequiredService<IOptionsMonitor<OutboxOptions>>().Get("Outbox");
+
+        // Assert
+        Assert.Equal(
+            (4, 32, TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(2), TimeSpan.FromMinutes(1), false, UnknownTenantHandling.Store),
+            (inbox.MaxDegreeOfParallelism, inbox.QueueCapacity, inbox.Lease, inbox.LeaseSafetyMargin, inbox.PollInterval, inbox.MaxPollInterval, inbox.EnablePolling, inbox.UnknownTenant));
+        Assert.Equal((16, TimeSpan.FromSeconds(2)), (outbox.MaxDegreeOfParallelism, outbox.PollInterval));
+    }
+
+    [Fact]
+    public async Task AddMessage_RetrySettingsOfTheReadme_BindTheOptionsOfTheInboxAndOfTheChannel()
+    {
+        // Arrange
+        var emailChannel = new ChannelId("Email");
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("retry-options.json"));
+        services.AddMsgHatch()
+            .AddNoticeChannel(emailChannel)
+            .UseInMemoryStores()
+            .AddMessage("OrderPlaced", 1, AppJsonContext.Default.OrderPlaced, m => m
+                .WithRouter<OrderPlacedRouter>()
+                .AsChannel<OrderNotice, OrderNoticeComposer>(emailChannel, "OrderNotice", 1, AppJsonContext.Default.OrderNotice));
+        await using var provider = services.Build();
+        var monitor = provider.GetRequiredService<IOptionsMonitor<RetryOptions>>();
+
+        // Act
+        var inbox = monitor.Get("Inbox");
+        var email = monitor.Get("Email:OrderNotice");
+
+        // Assert
+        Assert.Equal(
+            (10, TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(30), (TimeSpan?)null),
+            (inbox.MaxTryCount, inbox.BaseDelay, inbox.MaxDelay, inbox.Expiry));
+        Assert.Equal(
+            (5, TimeSpan.FromSeconds(2), TimeSpan.FromMinutes(10), (TimeSpan?)TimeSpan.FromDays(1)),
+            (email.MaxTryCount, email.BaseDelay, email.MaxDelay, email.Expiry));
+    }
+
+    [Fact]
+    public async Task AddChannelType_ChannelDownSettingsOfTheReadme_BindTheOptionsOfTheChannel()
+    {
+        // Arrange
+        var emailChannel = new ChannelId("Email");
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("channel-down-options.json"));
+        services.AddMsgHatch().UseInMemoryStores().AddNoticeChannel(emailChannel);
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptionsMonitor<ChannelDownOptions>>().Get("Email");
+
+        // Assert
+        Assert.Equal((3, TimeSpan.FromMinutes(1)), (options.ErrorThreshold, options.CheckInterval));
+    }
+
+    [Fact]
+    public async Task AddChannelType_TestDeliverySettingsOfTheReadme_BindTheOptionsOfTheChannel()
+    {
+        // Arrange
+        var signalRChannel = new ChannelId("SignalR");
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("test-delivery-options.json"));
+        services.AddMsgHatch().UseInMemoryStores().AddNoticeChannel(signalRChannel);
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptionsMonitor<TestDeliveryOptions>>().Get("SignalR");
+
+        // Assert
+        Assert.Equal((TestDeliveryMode.Redirect, "qa-team"), (options.Mode, options.RedirectTo));
+    }
+
+    [Fact]
+    public async Task UseStoredRegistry_SettingsOfTheReadme_BindTheRefreshInterval()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("registry-options.json"));
+        services.AddMsgHatch().UseInMemoryStores().UseStoredRegistry();
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<RegistryOptions>>().Value;
+
+        // Assert
+        Assert.Equal(TimeSpan.FromMinutes(1), options.RefreshInterval);
+    }
+
+    [Fact]
+    public async Task UseStoredTenants_SettingsOfTheReadme_BindTheTenantCacheOptions()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("tenant-cache-options.json"));
+        services.AddMsgHatch().UseInMemoryStores().UseStoredTenants();
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<TenantCacheOptions>>().Value;
+
+        // Assert
+        Assert.Equal((TimeSpan.FromMinutes(1), "shop:tenants"), (options.Expiration, options.KeyPrefix));
+    }
+
+    [Fact]
+    public async Task WithDispatchHealthCheck_SettingsOfTheReadme_BindTheOptions()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("dispatch-check-options.json"));
+        services.AddMsgHatch().UseInMemoryStores().WithDispatchHealthCheck();
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptionsMonitor<DispatchCheckOptions>>().CurrentValue;
+
+        // Assert
+        Assert.Equal(("dispatch-loops", TimeSpan.FromSeconds(10), HealthStatus.Degraded), (options.Name, options.Timeout, options.FailureStatus));
+        Assert.Equal(["live"], options.Tags);
+    }
+
+    [Fact]
+    public async Task WithStoreHealthChecks_SettingsOfTheReadme_BindTheOptionsOfTheInboxAndTheOutbox()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("store-check-options.json"));
+        services.AddMsgHatch().UseInMemoryStores().WithInboxStoreHealthCheck().WithOutboxStoreHealthCheck();
+        await using var provider = services.Build();
+        var monitor = provider.GetRequiredService<IOptionsMonitor<StoreCheckOptions>>();
+
+        // Act
+        var inbox = monitor.Get("Inbox");
+        var outbox = monitor.Get("Outbox");
+
+        // Assert
+        Assert.Equal(
+            ("inbox-database", TimeSpan.FromSeconds(10), HealthStatus.Degraded, TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(2)),
+            (inbox.Name, inbox.Timeout, inbox.FailureStatus, inbox.CacheDuration, inbox.TrafficWindow));
+        Assert.Equal(["ready"], inbox.Tags);
+        Assert.Equal(("outbox-database", TimeSpan.FromSeconds(20)), (outbox.Name, outbox.CacheDuration));
+    }
+
+    [Fact]
+    public async Task WithOutboxBacklogHealthCheck_SettingsOfTheReadme_BindTheOptions()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("backlog-check-options.json"));
+        services.AddMsgHatch().UseInMemoryStores().WithOutboxBacklogHealthCheck();
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptionsMonitor<BacklogCheckOptions>>().CurrentValue;
+
+        // Assert
+        Assert.Equal(
+            ("outbox-backlog-age", TimeSpan.FromSeconds(20), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(30)),
+            (options.Name, options.Timeout, options.CacheDuration, options.StuckAfter));
+        Assert.Equal(["ready"], options.Tags);
+    }
+
+    [Fact]
+    public async Task WithChannelHealthCheck_SettingsOfTheReadme_BindTheOptionsOfTheChannel()
+    {
+        // Arrange
+        var emailChannel = new ChannelId("Email");
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("channel-check-options.json"));
+        services.AddMsgHatch().UseInMemoryStores().AddNoticeChannel(emailChannel).WithChannelHealthCheck(emailChannel);
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptionsMonitor<ChannelCheckOptions>>().Get("Email");
+
+        // Assert
+        Assert.Equal(
+            ("email-channel", TimeSpan.FromSeconds(15), HealthStatus.Unhealthy, TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(2), (TimeSpan?)TimeSpan.FromMinutes(10)),
+            (options.Name, options.Timeout, options.DownStatus, options.CacheDuration, options.TrafficWindow, options.ProviderCheckAfter));
+        Assert.Equal(["ready"], options.Tags);
     }
 
     [Fact]

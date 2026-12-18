@@ -1,0 +1,11 @@
+{
+  "MsgHatch": {
+    "BacklogCheck": {
+      "Name": "outbox-backlog-age",
+      "Tags": [ "ready" ],
+      "Timeout": "00:00:20",
+      "CacheDuration": "00:02:00",
+      "StuckAfter": "00:30:00"
+    }
+  }
+}

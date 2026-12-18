@@ -1,0 +1,9 @@
+{
+  "MsgHatch": {
+    "DeliveryApiClient": {
+      "BaseAddress": "https://msghatch.example.com/",
+      "Prefix": "/admin/delivery",
+      "Timeout": "00:01:00"
+    }
+  }
+}

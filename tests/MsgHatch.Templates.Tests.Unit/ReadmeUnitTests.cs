@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MsgHatch.Domain.DependencyInjection;
-using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Templates.DependencyInjection;
 using MsgHatch.Templates.Placeholders;
+using MsgHatch.Templates.Tests.Unit.TestTypes;
 using MsgHatch.Tests.Shared;
 
 namespace MsgHatch.Templates.Tests.Unit;
@@ -21,7 +21,7 @@ public sealed class ReadmeUnitTests
     public async Task UseFileTemplates_SettingsOfTheReadme_ResolvesTheTemplateStore()
     {
         // Arrange
-        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("options.json"));
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("file-template-options.json"));
         services.AddMsgHatch().UseInMemoryStores();
 
         // Act
@@ -33,7 +33,22 @@ public sealed class ReadmeUnitTests
 
         // Assert
         Assert.NotNull(provider.GetRequiredService<ITemplateStore>());
-        Assert.Equal("Templates", provider.GetRequiredService<IOptions<FileTemplateOptions>>().Value.RootPath);
+        Assert.Equal("Content/Templates", provider.GetRequiredService<IOptions<FileTemplateOptions>>().Value.RootPath);
+    }
+
+    [Fact]
+    public async Task AddTemplateEngine_CacheSettingsOfTheReadme_BindTheMaxEntries()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("template-cache-options.json"));
+        services.AddMsgHatch().UseInMemoryStores().UseFileTemplates("Templates").AddOrderEmailEngine(PlaceholderTemplates.Engine<OrderEmail>);
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<TemplateCacheOptions>>().Value;
+
+        // Assert
+        Assert.Equal(2048, options.MaxEntries);
     }
 
     [Fact]

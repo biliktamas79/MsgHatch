@@ -1,0 +1,17 @@
+{
+  "MsgHatch": {
+    "Retry": {
+      "Inbox": {
+        "MaxTryCount": 10,
+        "BaseDelay": "00:00:10",
+        "MaxDelay": "00:30:00"
+      },
+      "Email": {
+        "MaxTryCount": 5,
+        "BaseDelay": "00:00:02",
+        "MaxDelay": "00:10:00",
+        "Expiry": "1.00:00:00"
+      }
+    }
+  }
+}

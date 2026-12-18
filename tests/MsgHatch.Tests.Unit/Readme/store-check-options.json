@@ -1,0 +1,18 @@
+{
+  "MsgHatch": {
+    "StoreCheck": {
+      "Inbox": {
+        "Name": "inbox-database",
+        "Tags": [ "ready" ],
+        "Timeout": "00:00:10",
+        "FailureStatus": "Degraded",
+        "CacheDuration": "00:00:10",
+        "TrafficWindow": "00:02:00"
+      },
+      "Outbox": {
+        "Name": "outbox-database",
+        "CacheDuration": "00:00:20"
+      }
+    }
+  }
+}

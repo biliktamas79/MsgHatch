@@ -1,0 +1,7 @@
+{
+  "MsgHatch": {
+    "EntityFrameworkMySql": {
+      "ServerVersion": "9.1.0-mysql"
+    }
+  }
+}

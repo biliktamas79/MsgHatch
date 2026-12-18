@@ -1,0 +1,8 @@
+{
+  "MsgHatch": {
+    "TrafficApiClient": {
+      "BaseAddress": "https://msghatch.example.com/",
+      "HubPath": "/admin/hubs/traffic"
+    }
+  }
+}

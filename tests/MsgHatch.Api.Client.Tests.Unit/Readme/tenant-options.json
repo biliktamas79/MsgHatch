@@ -1,0 +1,9 @@
+{
+  "MsgHatch": {
+    "TenantApiClient": {
+      "BaseAddress": "https://msghatch.example.com/",
+      "Prefix": "/admin/tenants",
+      "Timeout": "00:00:45"
+    }
+  }
+}

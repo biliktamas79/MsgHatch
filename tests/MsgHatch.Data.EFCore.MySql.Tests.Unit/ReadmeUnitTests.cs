@@ -81,6 +81,21 @@ public sealed class ReadmeUnitTests
     }
 
     [Fact]
+    public async Task UseEntityFrameworkMySqlStores_ServerVersionSettingsOfTheReadme_BindTheServerVersion()
+    {
+        // Arrange
+        var services = EntityFrameworkTestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("mysql-options.json"));
+        services.AddMsgHatch().UseEntityFrameworkMySqlStores(_connectionString);
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<EntityFrameworkMySqlStoreOptions>>().Value;
+
+        // Assert
+        Assert.Equal("9.1.0-mysql", options.ServerVersion);
+    }
+
+    [Fact]
     public async Task UseEntityFrameworkMySqlStores_OptionsInCode_UsesTheJsonTypeAndTheRetriesOfTheCode()
     {
         // Arrange

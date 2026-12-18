@@ -46,12 +46,38 @@ The client is a service of the host, so all its connections use one identity: th
 | `Prefix` | `string` | `/registry` | Required. The prefix of `MapMsgHatchRegistry` on the host. |
 | `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `FailureTypes.Unavailable`. |
 
+[//]: # (snippet: registry-options)
+```json
+{
+  "MsgHatch": {
+    "RegistryApiClient": {
+      "BaseAddress": "https://msghatch.example.com/",
+      "Prefix": "/admin/registry",
+      "Timeout": "00:01:00"
+    }
+  }
+}
+```
+
 [//]: # (options: TenantApiClientOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
 | `BaseAddress` | `Uri?` | none | Required. The absolute URI of the host of the API, with `https`, or with `http` only for a loopback address. |
 | `Prefix` | `string` | `/tenants` | Required. The prefix of `MapMsgHatchTenants` on the host. |
 | `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `FailureTypes.Unavailable`. |
+
+[//]: # (snippet: tenant-options)
+```json
+{
+  "MsgHatch": {
+    "TenantApiClient": {
+      "BaseAddress": "https://msghatch.example.com/",
+      "Prefix": "/admin/tenants",
+      "Timeout": "00:00:45"
+    }
+  }
+}
+```
 
 [//]: # (options: DeliveryApiClientOptions)
 | Option | Type | Default | Rule |
@@ -60,6 +86,19 @@ The client is a service of the host, so all its connections use one identity: th
 | `Prefix` | `string` | `/delivery` | Required. The prefix of `MapMsgHatchDelivery`, `MapMsgHatchDeliveryContent`, and `MapMsgHatchDeliveryGlobal` on the host. |
 | `Timeout` | `TimeSpan` | `00:00:30` | 1 second to 10 minutes. A request that is too slow gives `FailureTypes.Unavailable`. |
 
+[//]: # (snippet: delivery-options)
+```json
+{
+  "MsgHatch": {
+    "DeliveryApiClient": {
+      "BaseAddress": "https://msghatch.example.com/",
+      "Prefix": "/admin/delivery",
+      "Timeout": "00:01:00"
+    }
+  }
+}
+```
+
 [//]: # (options: TrafficApiClientOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
@@ -67,19 +106,13 @@ The client is a service of the host, so all its connections use one identity: th
 | `HubPath` | `string` | `/hubs/traffic` | Required. The path of `MapMsgHatchTraffic` on the host. |
 | `AccessTokenProvider` | `Func<Task<string?>>?` | none | Only from code. Gives the token of each connection, or null for no token. |
 
-[//]: # (snippet: options)
+[//]: # (snippet: traffic-options)
 ```json
 {
   "MsgHatch": {
-    "RegistryApiClient": {
-      "BaseAddress": "https://api.example.com/"
-    },
-    "DeliveryApiClient": {
-      "BaseAddress": "https://api.example.com/",
-      "Timeout": "00:01:00"
-    },
     "TrafficApiClient": {
-      "BaseAddress": "https://api.example.com/"
+      "BaseAddress": "https://msghatch.example.com/",
+      "HubPath": "/admin/hubs/traffic"
     }
   }
 }

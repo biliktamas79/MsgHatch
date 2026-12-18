@@ -1,0 +1,20 @@
+{
+  "MsgHatch": {
+    "Dispatch": {
+      "Inbox": {
+        "MaxDegreeOfParallelism": 4,
+        "QueueCapacity": 32,
+        "Lease": "00:02:00",
+        "LeaseSafetyMargin": "00:00:20",
+        "PollInterval": "00:00:02",
+        "MaxPollInterval": "00:01:00",
+        "EnablePolling": false,
+        "UnknownTenant": "Store"
+      },
+      "Outbox": {
+        "MaxDegreeOfParallelism": 16,
+        "PollInterval": "00:00:02"
+      }
+    }
+  }
+}

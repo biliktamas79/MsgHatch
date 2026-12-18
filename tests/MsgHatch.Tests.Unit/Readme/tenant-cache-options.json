@@ -1,0 +1,8 @@
+{
+  "MsgHatch": {
+    "TenantCache": {
+      "Expiration": "00:01:00",
+      "KeyPrefix": "shop:tenants"
+    }
+  }
+}

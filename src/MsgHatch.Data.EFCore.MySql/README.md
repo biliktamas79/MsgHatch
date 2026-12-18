@@ -136,6 +136,17 @@ The options of the server version are `EntityFrameworkMySqlStoreOptions`, from t
 |---|---|---|---|
 | `ServerVersion` | `string` | `8.4.0-mysql` | Required. A version and a server type that the provider reads, for example `8.4.0-mysql` or `9.1.0-mysql`. |
 
+[//]: # (snippet: mysql-options)
+```json
+{
+  "MsgHatch": {
+    "EntityFrameworkMySql": {
+      "ServerVersion": "9.1.0-mysql"
+    }
+  }
+}
+```
+
 ## Links
 
 - [MsgHatch on GitHub](https://github.com/biliktamas79/MsgHatch)

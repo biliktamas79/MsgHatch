@@ -30,23 +30,23 @@ MsgHatch references no Redis package. For a cache that all processes share, the 
 
 The options bind from the section `TenantCache` under the root of `AddMsgHatch`, by default `MsgHatch:TenantCache`:
 
-[//]: # (snippet: options)
-```json
-{
-  "MsgHatch": {
-    "TenantCache": {
-      "Expiration": "00:00:30",
-      "KeyPrefix": "msghatch:tenants"
-    }
-  }
-}
-```
-
 [//]: # (options: TenantCacheOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|
 | `Expiration` | `TimeSpan` | `00:00:30` | 1 second to 1 hour. A change in another process with no shared cache counts after it. |
 | `KeyPrefix` | `string` | `msghatch:tenants` | Letters, digits, `:`, `_`, and `-` only. The start of the cache key. |
+
+[//]: # (snippet: options)
+```json
+{
+  "MsgHatch": {
+    "TenantCache": {
+      "Expiration": "00:01:00",
+      "KeyPrefix": "shop:tenants"
+    }
+  }
+}
+```
 
 ## Links
 

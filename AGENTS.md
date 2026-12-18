@@ -250,6 +250,7 @@ From phase 56 on, `tests/MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` also
   - A package README has this order (D595): the title and the purpose, `## Install`, `## Quick start`, the sections of its topics, `## Options` or one sentence that the package has no options, and `## Links` to the root README, the design, and the related packages, with absolute GitHub URLs.
   - No README under `src/` has a decision id or a review id, for example `D595` or `I-10`. State the rule in its own words, or link to the design.
   - The README tests fail when a code block or the options table differs from the code, and `ReadmeStructureUnitTests` fails for a decision id, for a review id, for a section `Version history`, and for a package README with no `Install`, `Quick start`, and `Links` in this order.
+  - Each options table has a JSON example of its section right after it, with a snippet marker, and its file is in the folder `Readme` of a test project of the package. A README test binds the file through the setup method of the package.
 - A phase that adds a library project adds its `README.md`, its `Description`, its `PackageTags`, and its README tests.
 - Each document under `docs/` has a clear heading structure:
   - One level-1 heading, the title of the document.

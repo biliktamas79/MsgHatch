@@ -34,6 +34,7 @@ public sealed class ReadmeUnitTests
 
         // Assert
         Assert.Equal("HybridCacheTenantBackend", provider.GetRequiredService<ITenantCacheBackend>().GetType().Name);
-        Assert.Equal(TimeSpan.FromSeconds(30), provider.GetRequiredService<IOptions<TenantCacheOptions>>().Value.Expiration);
+        var options = provider.GetRequiredService<IOptions<TenantCacheOptions>>().Value;
+        Assert.Equal((TimeSpan.FromMinutes(1), "shop:tenants"), (options.Expiration, options.KeyPrefix));
     }
 }

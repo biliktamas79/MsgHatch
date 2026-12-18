@@ -1,0 +1,10 @@
+{
+  "MsgHatch": {
+    "TestDelivery": {
+      "SignalR": {
+        "Mode": "Redirect",
+        "RedirectTo": "qa-team"
+      }
+    }
+  }
+}

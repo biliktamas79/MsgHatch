@@ -1,0 +1,10 @@
+{
+  "MsgHatch": {
+    "ChannelDown": {
+      "Email": {
+        "ErrorThreshold": 3,
+        "CheckInterval": "00:01:00"
+      }
+    }
+  }
+}

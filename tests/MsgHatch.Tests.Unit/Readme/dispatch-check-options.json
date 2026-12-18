@@ -1,0 +1,10 @@
+{
+  "MsgHatch": {
+    "DispatchCheck": {
+      "Name": "dispatch-loops",
+      "Tags": [ "live" ],
+      "Timeout": "00:00:10",
+      "FailureStatus": "Degraded"
+    }
+  }
+}

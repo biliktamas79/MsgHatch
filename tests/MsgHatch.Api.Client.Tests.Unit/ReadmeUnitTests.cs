@@ -23,7 +23,7 @@ public sealed class ReadmeUnitTests
     public async Task Setup_SettingsOfTheReadme_ResolvesTheClient()
     {
         // Arrange
-        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("options.json"));
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("registry-options.json").Concat(ReadmeCheck.ReadSettings("delivery-options.json")).ToDictionary());
         services.AddTransient<TokenHandler>();
 
         // Act
@@ -41,10 +41,55 @@ public sealed class ReadmeUnitTests
     }
 
     [Fact]
+    public async Task UseRegistryApiClient_SettingsOfTheReadme_BindTheOptions()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("registry-options.json"));
+        services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None).UseRegistryApiClient();
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<RegistryApiClientOptions>>().Value;
+
+        // Assert
+        Assert.Equal(("https://msghatch.example.com/", "/admin/registry", TimeSpan.FromMinutes(1)), (options.BaseAddress?.AbsoluteUri, options.Prefix, options.Timeout));
+    }
+
+    [Fact]
+    public async Task UseTenantApiClient_SettingsOfTheReadme_BindTheOptions()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("tenant-options.json"));
+        services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None).UseTenantApiClient();
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<TenantApiClientOptions>>().Value;
+
+        // Assert
+        Assert.Equal(("https://msghatch.example.com/", "/admin/tenants", TimeSpan.FromSeconds(45)), (options.BaseAddress?.AbsoluteUri, options.Prefix, options.Timeout));
+    }
+
+    [Fact]
+    public async Task UseDeliveryApiClient_SettingsOfTheReadme_BindTheOptions()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("delivery-options.json"));
+        services.AddMsgHatch(o => o.Roles = MsgHatchRoles.None).UseDeliveryApiClient();
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<DeliveryApiClientOptions>>().Value;
+
+        // Assert
+        Assert.Equal(("https://msghatch.example.com/", "/admin/delivery", TimeSpan.FromMinutes(1)), (options.BaseAddress?.AbsoluteUri, options.Prefix, options.Timeout));
+    }
+
+    [Fact]
     public async Task UseTrafficApiClient_SettingsOfTheReadme_SelectsTheClientWithTheTokenProvider()
     {
         // Arrange
-        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("options.json"));
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("traffic-options.json"));
         var tokens = new TokenSource();
 
         // Act
@@ -56,7 +101,7 @@ public sealed class ReadmeUnitTests
 
         // Assert
         var options = provider.GetRequiredService<IOptions<TrafficApiClientOptions>>().Value;
-        Assert.Equal(("https://api.example.com/", "/hubs/traffic", "token"), (options.BaseAddress?.AbsoluteUri, options.HubPath, await options.AccessTokenProvider!()));
+        Assert.Equal(("https://msghatch.example.com/", "/admin/hubs/traffic", "token"), (options.BaseAddress?.AbsoluteUri, options.HubPath, await options.AccessTokenProvider!()));
         Assert.NotNull(provider.GetRequiredService<ITrafficQueries>());
     }
 
