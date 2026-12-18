@@ -9,7 +9,9 @@ namespace MsgHatch.Data.FileSystem;
 /// <c>{RootPath}/{yyyy-MM-dd}/{tenant folder}/{sha256}</c>. A save writes a temporary file, sends it to the disk, and
 /// gives it its name with the exclusive create of the message files (D312), so a reader never sees half a file. A purge
 /// deletes each day folder whose day ends at or before the cutoff, and skips each other name. The root holds personal
-/// data, and must be the same folder for each process that composes and each process that sends.
+/// data, and must be the same folder for each process that composes and each process that sends. The store never
+/// creates the root: a save and a read on a missing root give <c>Unavailable</c>, so a volume that is not mounted
+/// gets no files that the process that sends cannot find.
 /// </summary>
 /// <param name="rootPath">The root folder of the files.</param>
 public sealed class FileSystemAttachmentStore(string rootPath) : IAttachmentStore
@@ -19,7 +21,9 @@ public sealed class FileSystemAttachmentStore(string rootPath) : IAttachmentStor
 
     /// <inheritdoc />
     public ValueTask<FailureOr<string>> SaveAsync(DateTime createdAtUtc, TenantId? tenant, ReadOnlyMemory<byte> content, CancellationToken ct) =>
-        ValueTask.FromResult(FileFailures.Run(() => Save(createdAtUtc, tenant, content)));
+        ValueTask.FromResult(
+            !Directory.Exists(RootPath) ? MissingRootError()
+            : FileFailures.Run(() => Save(createdAtUtc, tenant, content)));
 
     /// <inheritdoc />
     public ValueTask<FailureOr<Stream>> OpenReadAsync(string key, CancellationToken ct) =>

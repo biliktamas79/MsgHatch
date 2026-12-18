@@ -244,6 +244,7 @@ public sealed class FileStoreExtensionsUnitTests : IDisposable
     public async Task UseFileAttachmentStore_LoggingEnabled_SavesTheFileUnderTheRootThroughTheLoggingWrapper()
     {
         // Arrange
+        Directory.CreateDirectory(_rootPath);
         var services = TestHost.CreateServices();
         services.AddMsgHatch().UseFileAttachmentStore(_rootPath);
         await using var provider = services.Build();

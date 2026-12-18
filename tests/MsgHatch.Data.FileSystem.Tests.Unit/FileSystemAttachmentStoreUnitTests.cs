@@ -55,10 +55,27 @@ public sealed class FileSystemAttachmentStoreUnitTests : AttachmentStoreTestsBas
     }
 
     [Fact]
+    public async Task SaveAsync_NoRootFolder_GivesUnavailableAndCreatesNoFolder()
+    {
+        // Arrange
+        var rootPath = Path.Combine(_folder.RootPath, "not-mounted"); // the root folder does not exist
+        var store = new FileSystemAttachmentStore(rootPath);
+
+        // Act
+        var key = await store.SaveAsync(Day1, null, Abc, Ct);
+
+        // Assert
+        Assert.Equal((FailureTypes.Unavailable, false), (key.Failure?.Type, Directory.Exists(rootPath)));
+    }
+
+    [Fact]
     public async Task OpenReadAsync_NoRootFolder_GivesUnavailable_D611()
     {
+        // Arrange
+        var store = new FileSystemAttachmentStore(Path.Combine(_folder.RootPath, "not-mounted")); // the root folder does not exist
+
         // Act
-        var stream = await Store.OpenReadAsync($"2030-01-01/no-tenant/{AttachmentStoreTestRows.AbcHash}", Ct); // the root folder does not exist
+        var stream = await store.OpenReadAsync($"2030-01-01/no-tenant/{AttachmentStoreTestRows.AbcHash}", Ct);
 
         // Assert
         Assert.Equal(FailureTypes.Unavailable, stream.Failure?.Type);

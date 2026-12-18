@@ -45,7 +45,8 @@ services.AddMsgHatch()
 
 - A file has the key `{yyyy-MM-dd}/{tenant folder}/{sha256}`: the UTC day of the received message, `no-tenant` or `tenants/{tenant name}` with the escape of the ids above, and the SHA-256 of the content in small hex letters. The same content of one day and tenant is one file.
 - A save writes a temporary file, sends it to the disk, and gives it its name in one step, so a reader never sees half a file.
-- A read accepts only the pattern of a key. A missing root folder gives `Unavailable`, for example a volume that is not mounted, and a missing file gives `NotFound`.
+- The store never creates the root folder. Create it before the start of the host. A save and a read on a missing root folder give `Unavailable`, for example on a volume that is not mounted, so a retry can succeed.
+- A read accepts only the pattern of a key. A missing file gives `NotFound`.
 - `PurgeAsync` of the delivery commands deletes each day folder whose day ends before the longest `Expiry` of an email registration with attachments and 1 day. It keeps each folder with another name.
 
 The folder holds personal data: the files that the emails send. Give it the access rules of the outbox. Each process that composes emails and each process that sends them must use the same folder, for example a shared volume.
