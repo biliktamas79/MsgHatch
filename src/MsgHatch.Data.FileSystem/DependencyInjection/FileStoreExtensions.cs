@@ -65,7 +65,8 @@ public static class FileStoreExtensions
         options.ValidateOnStart();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<FileAttachmentStoreOptions>, FileAttachmentStoreOptionsValidator>());
         return builder.UseAttachmentStore(
-            static services => new FileSystemAttachmentStore(services.GetRequiredService<IOptions<FileAttachmentStoreOptions>>().Value.RootPath),
+            static services => new FileSystemAttachmentStore(
+                services.GetRequiredService<IOptions<FileAttachmentStoreOptions>>().Value.RootPath, services.GetRequiredService<TimeProvider>()),
             nameof(UseFileAttachmentStore));
     }
 

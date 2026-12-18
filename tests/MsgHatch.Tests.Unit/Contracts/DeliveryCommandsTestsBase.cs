@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using MsgHatch.Domain.Attachments;
 using MsgHatch.Domain.Delivery;
 using MsgHatch.Domain.Dispatch;
 using MsgHatch.Domain.Failures;
@@ -333,13 +334,13 @@ public abstract class DeliveryCommandsTestsBase<T>
         var before = Now.AddDays(finishedBeforeDays);
         _services.InboxDispatch.PurgeAsync(before, 100, Arg.Any<CancellationToken>()).Returns(Changed(7));
         _services.OutboxDispatch.PurgeAsync(before, 100, Arg.Any<CancellationToken>()).Returns(Changed(9));
-        _services.Attachments.PurgeAsync(default, Ct).ReturnsForAnyArgs(Changed(4));
+        _services.Attachments.PurgeAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<DeletedAttachments>.ForValue(new DeletedAttachments(4, 5))));
 
         // Act
         var deleted = await host.Service(TenantKey.None).PurgeAsync(before, 100, Ct);
 
         // Assert
-        Assert.Equal((row, new DeletedMessages(7, 9, 4)), (row, deleted.Value));
+        Assert.Equal((row, new DeletedMessages(7, 9, 4, 5)), (row, deleted.Value));
         await _services.Attachments.Received(1).PurgeAsync(Now.AddDays(cutoffDays), Arg.Any<CancellationToken>());
     }
 
@@ -350,7 +351,7 @@ public abstract class DeliveryCommandsTestsBase<T>
         await using var host = await StartHostAsync(withAttachments: true);
         _services.InboxDispatch.PurgeAsync(default, default, Ct).ReturnsForAnyArgs(Changed(0));
         _services.OutboxDispatch.PurgeAsync(default, default, Ct).ReturnsForAnyArgs(Changed(0));
-        _services.Attachments.PurgeAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<int>.ForFailure(_storeError)));
+        _services.Attachments.PurgeAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<DeletedAttachments>.ForFailure(_storeError)));
 
         // Act
         var deleted = await host.Service(TenantKey.None).PurgeAsync(Now, 10, Ct);

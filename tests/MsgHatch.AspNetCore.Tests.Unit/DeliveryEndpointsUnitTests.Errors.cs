@@ -154,7 +154,7 @@ public sealed partial class DeliveryEndpointsUnitTests
 
         // Assert
         Assert.Equal(
-            (HttpStatusCode.OK, """{"inboxMessages":2,"outboxMessages":5,"attachmentDays":0}""", 1),
+            (HttpStatusCode.OK, """{"inboxMessages":2,"outboxMessages":5,"attachmentDays":0,"staticVersions":0}""", 1),
             (response.StatusCode, await response.Content.ReadAsStringAsync(Ct), _host.Commands.ReceivedCalls().Count()));
         await _host.Commands.Received(1).DeleteTestDataAsync(Arg.Any<CancellationToken>());
     }

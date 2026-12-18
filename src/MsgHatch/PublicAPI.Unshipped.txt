@@ -23,15 +23,39 @@ const MsgHatch.Domain.Telemetry.MsgHatchTelemetry.MeterName = "MsgHatch" -> stri
 const MsgHatch.Domain.Telemetry.MsgHatchTelemetry.SourceName = "MsgHatch" -> string!
 const MsgHatch.Domain.Telemetry.TelemetryOptions.SectionKey = "Telemetry" -> string!
 const MsgHatch.Domain.Traffic.TrafficOptions.SectionKey = "Traffic" -> string!
+MsgHatch.Domain.Attachments.AttachmentSource
+MsgHatch.Domain.Attachments.AttachmentSource.<Clone>$() -> MsgHatch.Domain.Attachments.AttachmentSource!
+MsgHatch.Domain.Attachments.AttachmentSource.AttachmentSource(MsgHatch.Domain.Identity.TenantId? Tenant, string? Company, string! Language, string! Name) -> void
+MsgHatch.Domain.Attachments.AttachmentSource.Company.get -> string?
+MsgHatch.Domain.Attachments.AttachmentSource.Company.init -> void
+MsgHatch.Domain.Attachments.AttachmentSource.Deconstruct(out MsgHatch.Domain.Identity.TenantId? Tenant, out string? Company, out string! Language, out string! Name) -> void
+MsgHatch.Domain.Attachments.AttachmentSource.Equals(MsgHatch.Domain.Attachments.AttachmentSource? other) -> bool
+MsgHatch.Domain.Attachments.AttachmentSource.Language.get -> string!
+MsgHatch.Domain.Attachments.AttachmentSource.Language.init -> void
+MsgHatch.Domain.Attachments.AttachmentSource.Name.get -> string!
+MsgHatch.Domain.Attachments.AttachmentSource.Name.init -> void
+MsgHatch.Domain.Attachments.AttachmentSource.Tenant.get -> MsgHatch.Domain.Identity.TenantId?
+MsgHatch.Domain.Attachments.AttachmentSource.Tenant.init -> void
+MsgHatch.Domain.Attachments.DeletedAttachments
+MsgHatch.Domain.Attachments.DeletedAttachments.Days.get -> int
+MsgHatch.Domain.Attachments.DeletedAttachments.Days.init -> void
+MsgHatch.Domain.Attachments.DeletedAttachments.Deconstruct(out int Days, out int StaticVersions) -> void
+MsgHatch.Domain.Attachments.DeletedAttachments.DeletedAttachments() -> void
+MsgHatch.Domain.Attachments.DeletedAttachments.DeletedAttachments(int Days, int StaticVersions) -> void
+MsgHatch.Domain.Attachments.DeletedAttachments.Equals(MsgHatch.Domain.Attachments.DeletedAttachments other) -> bool
+MsgHatch.Domain.Attachments.DeletedAttachments.StaticVersions.get -> int
+MsgHatch.Domain.Attachments.DeletedAttachments.StaticVersions.init -> void
 MsgHatch.Domain.Attachments.IAttachmentStore
 MsgHatch.Domain.Attachments.IAttachmentStore.OpenReadAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.IO.Stream!>>
-MsgHatch.Domain.Attachments.IAttachmentStore.PurgeAsync(System.DateTime cutoffUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>
+MsgHatch.Domain.Attachments.IAttachmentStore.PurgeAsync(System.DateTime cutoffUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Attachments.DeletedAttachments>>
 MsgHatch.Domain.Attachments.IAttachmentStore.SaveAsync(System.DateTime createdAtUtc, MsgHatch.Domain.Identity.TenantId? tenant, System.ReadOnlyMemory<byte> content, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<string!>>
+MsgHatch.Domain.Attachments.IAttachmentStore.SaveStaticAsync(MsgHatch.Domain.Attachments.AttachmentSource! source, System.ReadOnlyMemory<byte> content, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<string!>>
 MsgHatch.Domain.Attachments.InMemoryAttachmentStore
-MsgHatch.Domain.Attachments.InMemoryAttachmentStore.InMemoryAttachmentStore() -> void
+MsgHatch.Domain.Attachments.InMemoryAttachmentStore.InMemoryAttachmentStore(System.TimeProvider! time) -> void
 MsgHatch.Domain.Attachments.InMemoryAttachmentStore.OpenReadAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.IO.Stream!>>
-MsgHatch.Domain.Attachments.InMemoryAttachmentStore.PurgeAsync(System.DateTime cutoffUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>
+MsgHatch.Domain.Attachments.InMemoryAttachmentStore.PurgeAsync(System.DateTime cutoffUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Attachments.DeletedAttachments>>
 MsgHatch.Domain.Attachments.InMemoryAttachmentStore.SaveAsync(System.DateTime createdAtUtc, MsgHatch.Domain.Identity.TenantId? tenant, System.ReadOnlyMemory<byte> content, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<string!>>
+MsgHatch.Domain.Attachments.InMemoryAttachmentStore.SaveStaticAsync(MsgHatch.Domain.Attachments.AttachmentSource! source, System.ReadOnlyMemory<byte> content, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<string!>>
 MsgHatch.Domain.Caching.ITenantCache
 MsgHatch.Domain.Caching.ITenantCache.InvalidateAsync(MsgHatch.Domain.Identity.TenantId tenant, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Domain.Caching.ITenantCache.InvalidateAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
@@ -626,14 +650,16 @@ MsgHatch.Domain.Management.ChannelStatus.PendingTest.init -> void
 MsgHatch.Domain.Management.DeletedMessages
 MsgHatch.Domain.Management.DeletedMessages.AttachmentDays.get -> int
 MsgHatch.Domain.Management.DeletedMessages.AttachmentDays.init -> void
-MsgHatch.Domain.Management.DeletedMessages.Deconstruct(out int InboxMessages, out int OutboxMessages, out int AttachmentDays) -> void
+MsgHatch.Domain.Management.DeletedMessages.Deconstruct(out int InboxMessages, out int OutboxMessages, out int AttachmentDays, out int StaticVersions) -> void
 MsgHatch.Domain.Management.DeletedMessages.DeletedMessages() -> void
-MsgHatch.Domain.Management.DeletedMessages.DeletedMessages(int InboxMessages, int OutboxMessages, int AttachmentDays = 0) -> void
+MsgHatch.Domain.Management.DeletedMessages.DeletedMessages(int InboxMessages, int OutboxMessages, int AttachmentDays = 0, int StaticVersions = 0) -> void
 MsgHatch.Domain.Management.DeletedMessages.Equals(MsgHatch.Domain.Management.DeletedMessages other) -> bool
 MsgHatch.Domain.Management.DeletedMessages.InboxMessages.get -> int
 MsgHatch.Domain.Management.DeletedMessages.InboxMessages.init -> void
 MsgHatch.Domain.Management.DeletedMessages.OutboxMessages.get -> int
 MsgHatch.Domain.Management.DeletedMessages.OutboxMessages.init -> void
+MsgHatch.Domain.Management.DeletedMessages.StaticVersions.get -> int
+MsgHatch.Domain.Management.DeletedMessages.StaticVersions.init -> void
 MsgHatch.Domain.Management.DeliveryActionResult
 MsgHatch.Domain.Management.DeliveryActionResult.Changed.get -> int
 MsgHatch.Domain.Management.DeliveryActionResult.Changed.init -> void
@@ -1267,6 +1293,10 @@ MsgHatch.Domain.Traffic.TrafficSecond.SecondUtc.get -> System.DateTime
 MsgHatch.Domain.Traffic.TrafficSecond.SecondUtc.init -> void
 MsgHatch.Domain.Traffic.TrafficSecond.Tenant.get -> string?
 MsgHatch.Domain.Traffic.TrafficSecond.Tenant.init -> void
+override MsgHatch.Domain.Attachments.AttachmentSource.Equals(object? obj) -> bool
+override MsgHatch.Domain.Attachments.AttachmentSource.GetHashCode() -> int
+override MsgHatch.Domain.Attachments.AttachmentSource.ToString() -> string!
+override MsgHatch.Domain.Attachments.DeletedAttachments.GetHashCode() -> int
 override MsgHatch.Domain.Delivery.DeliveryState.GetHashCode() -> int
 override MsgHatch.Domain.Delivery.MessageContext.GetHashCode() -> int
 override MsgHatch.Domain.Delivery.OutgoingMessage.Equals(object? obj) -> bool
@@ -1417,6 +1447,10 @@ override MsgHatch.Domain.Traffic.TrafficSecond.ToString() -> string!
 override sealed MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.Equals(MsgHatch.Domain.Delivery.OutgoingMessage? other) -> bool
 override sealed MsgHatch.Domain.Delivery.ReceivedMessage<TEvent>.Equals(MsgHatch.Domain.Delivery.ReceivedMessage? other) -> bool
 override sealed MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>.Equals(MsgHatch.Domain.Routing.ChannelDescriptor? other) -> bool
+static MsgHatch.Domain.Attachments.AttachmentSource.operator !=(MsgHatch.Domain.Attachments.AttachmentSource? left, MsgHatch.Domain.Attachments.AttachmentSource? right) -> bool
+static MsgHatch.Domain.Attachments.AttachmentSource.operator ==(MsgHatch.Domain.Attachments.AttachmentSource? left, MsgHatch.Domain.Attachments.AttachmentSource? right) -> bool
+static MsgHatch.Domain.Attachments.DeletedAttachments.operator !=(MsgHatch.Domain.Attachments.DeletedAttachments left, MsgHatch.Domain.Attachments.DeletedAttachments right) -> bool
+static MsgHatch.Domain.Attachments.DeletedAttachments.operator ==(MsgHatch.Domain.Attachments.DeletedAttachments left, MsgHatch.Domain.Attachments.DeletedAttachments right) -> bool
 static MsgHatch.Domain.Delivery.DeliveryState.operator !=(MsgHatch.Domain.Delivery.DeliveryState left, MsgHatch.Domain.Delivery.DeliveryState right) -> bool
 static MsgHatch.Domain.Delivery.DeliveryState.operator ==(MsgHatch.Domain.Delivery.DeliveryState left, MsgHatch.Domain.Delivery.DeliveryState right) -> bool
 static MsgHatch.Domain.Delivery.MessageContext.operator !=(MsgHatch.Domain.Delivery.MessageContext left, MsgHatch.Domain.Delivery.MessageContext right) -> bool
@@ -1620,6 +1654,8 @@ virtual MsgHatch.Domain.Routing.RouteTrace.Equals(MsgHatch.Domain.Routing.RouteT
 virtual MsgHatch.Domain.Routing.RouteTrace.PrintMembers(System.Text.StringBuilder! builder) -> bool
 ~MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>.Equals(MsgHatch.Domain.Delivery.OutgoingMessage<TEnvelope>? other) -> bool
 ~MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>.Equals(MsgHatch.Domain.Routing.ChannelDescriptor<TSettings>? other) -> bool
+~override MsgHatch.Domain.Attachments.DeletedAttachments.Equals(object obj) -> bool
+~override MsgHatch.Domain.Attachments.DeletedAttachments.ToString() -> string
 ~override MsgHatch.Domain.Delivery.DeliveryState.Equals(object obj) -> bool
 ~override MsgHatch.Domain.Delivery.DeliveryState.ToString() -> string
 ~override MsgHatch.Domain.Delivery.MessageContext.Equals(object obj) -> bool

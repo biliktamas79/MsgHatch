@@ -11,11 +11,12 @@ MsgHatch.Data.FileSystem.FileStoreOptions.FileStoreOptions() -> void
 MsgHatch.Data.FileSystem.FileStoreOptions.RootPath.get -> string!
 MsgHatch.Data.FileSystem.FileStoreOptions.RootPath.set -> void
 MsgHatch.Data.FileSystem.FileSystemAttachmentStore
-MsgHatch.Data.FileSystem.FileSystemAttachmentStore.FileSystemAttachmentStore(string! rootPath) -> void
+MsgHatch.Data.FileSystem.FileSystemAttachmentStore.FileSystemAttachmentStore(string! rootPath, System.TimeProvider! time) -> void
 MsgHatch.Data.FileSystem.FileSystemAttachmentStore.OpenReadAsync(string! key, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.IO.Stream!>>
-MsgHatch.Data.FileSystem.FileSystemAttachmentStore.PurgeAsync(System.DateTime cutoffUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<int>>
+MsgHatch.Data.FileSystem.FileSystemAttachmentStore.PurgeAsync(System.DateTime cutoffUtc, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Attachments.DeletedAttachments>>
 MsgHatch.Data.FileSystem.FileSystemAttachmentStore.RootPath.get -> string!
 MsgHatch.Data.FileSystem.FileSystemAttachmentStore.SaveAsync(System.DateTime createdAtUtc, MsgHatch.Domain.Identity.TenantId? tenant, System.ReadOnlyMemory<byte> content, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<string!>>
+MsgHatch.Data.FileSystem.FileSystemAttachmentStore.SaveStaticAsync(MsgHatch.Domain.Attachments.AttachmentSource! source, System.ReadOnlyMemory<byte> content, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<string!>>
 MsgHatch.Data.FileSystem.FileSystemInboxStore
 MsgHatch.Data.FileSystem.FileSystemInboxStore.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
 MsgHatch.Data.FileSystem.FileSystemInboxStore.ClaimDueAsync(int maxCount, System.DateTime nowUtc, System.TimeSpan lease, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Dispatch.ClaimResult<MsgHatch.Domain.Delivery.ReceivedMessage!>!>>

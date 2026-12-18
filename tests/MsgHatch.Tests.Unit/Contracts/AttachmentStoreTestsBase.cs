@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using MsgHatch.Domain.Attachments;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
@@ -5,16 +6,20 @@ using MsgHatch.Domain.Identity;
 namespace MsgHatch.Tests.Unit.Contracts;
 
 /// <summary>
-/// The use cases of <see cref="IAttachmentStore"/> (section 4.10, D605, D608). Each implementation gets them with one
-/// subclass that only builds the store, and the storage that the base deletes after each test.
+/// The use cases of <see cref="IAttachmentStore"/> (section 4.10, D605, D608, D615, D616). Each implementation gets them
+/// with one subclass that only builds the store with the clock of the test, and the storage that the base deletes after
+/// each test.
 /// </summary>
 /// <typeparam name="TStore">The store.</typeparam>
-public abstract class AttachmentStoreTestsBase<TStore>(TStore store, IAsyncDisposable? storage = null) : IAsyncLifetime
+public abstract partial class AttachmentStoreTestsBase<TStore>(TStore store, FakeTimeProvider time, IAsyncDisposable? storage = null) : IAsyncLifetime
     where TStore : class, IAttachmentStore
 {
     protected static readonly DateTime Day1 = new(2030, 1, 1, 10, 0, 0, DateTimeKind.Utc);
 
     protected TStore Store { get; } = store;
+
+    /// <summary>The clock of the store, which gives the write time of a static version.</summary>
+    protected FakeTimeProvider Time { get; } = time;
 
     protected static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -119,7 +124,7 @@ public abstract class AttachmentStoreTestsBase<TStore>(TStore store, IAsyncDispo
         // Assert
         Assert.Equal(
             (2, FailureTypes.NotFound, FailureTypes.NotFound, FailureTypes.NotFound, (FailureType?)null),
-            (deleted.Value, await ErrorTypeOfAsync(day1), await ErrorTypeOfAsync(day2), await ErrorTypeOfAsync(day2OfATenant), await ErrorTypeOfAsync(day3)));
+            (deleted.Value.Days, await ErrorTypeOfAsync(day1), await ErrorTypeOfAsync(day2), await ErrorTypeOfAsync(day2OfATenant), await ErrorTypeOfAsync(day3)));
     }
 
     [Fact]
@@ -133,7 +138,7 @@ public abstract class AttachmentStoreTestsBase<TStore>(TStore store, IAsyncDispo
         var deleted = await Store.PurgeAsync(cutoff, Ct);
 
         // Assert
-        Assert.Equal((0, (FailureType?)null), (deleted.Value, await ErrorTypeOfAsync(key)));
+        Assert.Equal((0, (FailureType?)null), (deleted.Value.Days, await ErrorTypeOfAsync(key)));
     }
 
     [Fact]
@@ -143,7 +148,7 @@ public abstract class AttachmentStoreTestsBase<TStore>(TStore store, IAsyncDispo
         var deleted = await Store.PurgeAsync(Day1, Ct);
 
         // Assert
-        Assert.Equal(0, deleted.Value);
+        Assert.Equal(new DeletedAttachments(0, 0), deleted.Value);
     }
 
     protected static async Task<byte[]> BytesOfAsync(Stream stream)

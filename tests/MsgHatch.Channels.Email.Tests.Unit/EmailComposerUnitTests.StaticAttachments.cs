@@ -1,5 +1,7 @@
 using MsgHatch.Channels.Email.Tests.Unit.TestTypes;
+using MsgHatch.Domain.Attachments;
 using MsgHatch.Domain.Failures;
+using MsgHatch.Domain.Identity;
 using MsgHatch.Templates;
 using NSubstitute;
 using static MsgHatch.Channels.Email.Tests.Unit.TestTypes.TestRoutes;
@@ -26,15 +28,15 @@ public sealed partial class EmailComposerUnitTests
         // Assert
         Assert.Equal(
             [
-                new EmailAttachment { FileName = "terms.pdf", ContentType = "application/pdf", Length = 13, Key = "key-en::terms.pdf" },
-                new EmailAttachment { FileName = "logo.png", ContentType = "image/png", Length = 12, Key = "key-en::logo.png" },
-                new EmailAttachment { FileName = "notes.xyz", ContentType = "application/octet-stream", Length = 13, Key = "key-en::notes.xyz" },
+                new EmailAttachment { FileName = "terms.pdf", ContentType = "application/pdf", Length = 13, Key = "key-static-en::terms.pdf" },
+                new EmailAttachment { FileName = "logo.png", ContentType = "image/png", Length = 12, Key = "key-static-en::logo.png" },
+                new EmailAttachment { FileName = "notes.xyz", ContentType = "application/octet-stream", Length = 13, Key = "key-static-en::notes.xyz" },
                 new EmailAttachment
                 {
                     FileName = "report.docx",
                     ContentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     Length = 15,
-                    Key = "key-en::report.docx",
+                    Key = "key-static-en::report.docx",
                 },
             ],
             Assert.Single(result.Value).Value.Attachments!);
@@ -94,7 +96,53 @@ public sealed partial class EmailComposerUnitTests
 
         // Assert
         Assert.Equal(["en::terms.pdf"], _doubles.FileLookups);
-        await _doubles.AttachmentStore.ReceivedWithAnyArgs(1).SaveAsync(default, default, default, Ct);
+        await _doubles.AttachmentStore.ReceivedWithAnyArgs(1).SaveStaticAsync(default!, default, Ct);
+        await _doubles.AttachmentStore.DidNotReceiveWithAnyArgs().SaveAsync(default, default, default, Ct);
+    }
+
+    [Fact]
+    public async Task ComposeAsync_FileOfTheSharedStoreForAMessageOfATenant_SavesItWithNoTenantAndTheCompanyAndLanguageOfItsLookup_D615()
+    {
+        // Arrange
+        _doubles.Tenant = new TenantId("t1");
+        WithStaticList(static _ => "terms.pdf", "hu-HU:acme:terms.pdf");
+
+        // Act
+        await _doubles.ComposeAsync(AnEmailRoute("u1", "hu-HU", templateScope: "acme"));
+
+        // Assert
+        Assert.Equal([new AttachmentSource(null, "acme", "hu-HU", "terms.pdf")], _doubles.StaticSources);
+    }
+
+    [Fact]
+    public async Task ComposeAsync_FileOfTheTemplateStoreOfTheTenant_SavesItWithTheTenantOfTheMessage_D615()
+    {
+        // Arrange
+        var tenant = new TenantId("t1");
+        _doubles.Tenant = tenant;
+        WithStaticList(static _ => "terms.pdf");
+        _doubles.TenantStaticFiles.Add("en::terms.pdf");
+
+        // Act
+        await _doubles.ComposeAsync(AnEmailRoute("u1"));
+
+        // Assert
+        Assert.Equal([new AttachmentSource(tenant, null, "en", "terms.pdf")], _doubles.StaticSources);
+    }
+
+    [Fact]
+    public async Task ComposeAsync_SaveOfAStaticVersionFails_FailsTheRouteWithTheErrorOfTheStore_D615()
+    {
+        // Arrange
+        WithStaticList(static _ => "terms.pdf", "en::terms.pdf");
+        _doubles.AttachmentStore.SaveStaticAsync(default!, default, Ct)
+            .ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<string>.ForFailure(new Failure(FailureTypes.Unavailable, "The root folder is missing."))));
+
+        // Act
+        var result = await _doubles.ComposeAsync(AnEmailRoute("u1"));
+
+        // Assert
+        Assert.Equal(FailureTypes.Unavailable, Assert.Single(result.Value).Failure?.Type);
     }
 
     [Fact]

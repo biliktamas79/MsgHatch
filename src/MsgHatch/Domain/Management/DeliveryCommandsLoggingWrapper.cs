@@ -141,7 +141,7 @@ internal sealed class DeliveryCommandsLoggingWrapper(
         else
         {
             logger.MessagesDeleted(
-                operation, result.Value.InboxMessages, result.Value.OutboxMessages, result.Value.AttachmentDays, elapsedMs);
+                operation, result.Value.InboxMessages, result.Value.OutboxMessages, result.Value.AttachmentDays, result.Value.StaticVersions, elapsedMs);
         }
     }
 

@@ -1,13 +1,15 @@
 using System.Collections.Frozen;
+using MsgHatch.Domain.Attachments;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Templates;
 
 namespace MsgHatch.Channels.Email;
 
 /// <summary>
-/// The static attachments of the composer (D614). The list part <c>attachments</c> renders for each route, with one name of
-/// a static file on each line. The composer finds each file with the template selector in the language and the scope of the
-/// html body, one time for each compose call, so the routes of one call share one source and one save.
+/// The static attachments of the composer (D614, D615). The list part <c>attachments</c> renders for each route, with one
+/// name of a static file on each line. The composer finds each file with the template selector in the language and the
+/// scope of the html body, and saves it as a static version of the attachment store, one time for each compose call, so the
+/// routes of one call share one source and one save.
 /// </summary>
 internal sealed partial class EmailComposer<TEvent, TPayload>
 {
@@ -54,7 +56,7 @@ internal sealed partial class EmailComposer<TEvent, TPayload>
                 return StaticListError(index + 1, html, _staticNameRule);
             }
 
-            var source = await StaticSourceAsync(setup.Files!, context, html, name, ct);
+            var source = await StaticSourceAsync(setup, context, html, name, ct);
             if (source.IsFailure)
             {
                 return source.Failure.Type == FailureTypes.NotFound ? StaticListError(index + 1, html, _staticFileMissing) : source.Failure;
@@ -66,9 +68,13 @@ internal sealed partial class EmailComposer<TEvent, TPayload>
         return null;
     }
 
-    /// <summary>The source of a static file: the source of the same language, scope, and name in this compose call, or the file that the selector finds.</summary>
+    /// <summary>
+    /// The source of a static file: the source of the same language, scope, and name in this compose call, or the file that
+    /// the selector finds, saved as a static version of the store, the company, and the language that gave it, with its key
+    /// for the call.
+    /// </summary>
     private static async ValueTask<FailureOr<EmailAttachmentSource>> StaticSourceAsync(
-        TemplateSelector files, ComposeContext context, TemplateLookup html, string name, CancellationToken ct)
+        EmailAttachmentSetup<TPayload> setup, ComposeContext context, TemplateLookup html, string name, CancellationToken ct)
     {
         var key = (html.Language, html.Scope, name);
         if (context.StaticFiles!.TryGetValue(key, out var cached))
@@ -76,14 +82,23 @@ internal sealed partial class EmailComposer<TEvent, TPayload>
             return cached;
         }
 
-        var match = await files.FindFileAsync(new TemplateRequest(TemplateAttachments.Type, html.Language, html.Scope, name, TemplatePartKind.File), ct);
+        var match = await setup.Files!.FindFileAsync(new TemplateRequest(TemplateAttachments.Type, html.Language, html.Scope, name, TemplatePartKind.File), ct);
         if (match.IsFailure)
         {
             return match.Failure;
         }
 
-        var source = new EmailAttachmentSource { FileName = name, ContentType = StaticContentTypes.Of(name), Content = match.Value.File.Content };
+        var found = match.Value;
+        var origin = new AttachmentSource(found.FromTenantStore ? context.Message.Tenant : null, found.Lookup.Scope, found.Lookup.Language, name);
+        var saved = await setup.Store.SaveStaticAsync(origin, found.File.Content, ct);
+        if (saved.IsFailure)
+        {
+            return saved.Failure;
+        }
+
+        var source = new EmailAttachmentSource { FileName = name, ContentType = StaticContentTypes.Of(name), Content = found.File.Content };
         context.StaticFiles[key] = source;
+        context.Keys![source] = saved.Value;
         return source;
     }
 

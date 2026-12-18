@@ -39,7 +39,7 @@ public sealed partial class MsgHatchBuilder
     /// </summary>
     /// <returns>This builder.</returns>
     public MsgHatchBuilder UseInMemoryAttachmentStore() =>
-        UseAttachmentStore(static _ => new InMemoryAttachmentStore(), nameof(UseInMemoryAttachmentStore));
+        UseAttachmentStore(static services => new InMemoryAttachmentStore(services.GetRequiredService<TimeProvider>()), nameof(UseInMemoryAttachmentStore));
 
     /// <summary>
     /// Records a content type whose messages can have attachment files (D609), for example <c>Email:InvoiceEmail</c>. The

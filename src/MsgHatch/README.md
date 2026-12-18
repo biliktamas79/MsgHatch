@@ -410,6 +410,8 @@ A channel registration that can attach files calls `AddAttachmentContentType` wi
 
 `PurgeAsync` of `IDeliveryCommands` also purges the attachment store. It deletes each day of files that ends before the earlier of `finishedBeforeUtc` and the current time less the longest expiry of such a content type and 1 day. So a purge with a short retention deletes no file of an email that can still go out. `DeletedMessages.AttachmentDays` gives the number of deleted days. A host with no attachment store purges only the messages.
 
+A static file of the templates, for example the terms of use of `WithStaticAttachments()` of `MsgHatch.Channels.Email`, goes into the store as a version with `SaveStaticAsync`: one folder for each file of a template store, company, and language, with the versions 1, 2, and so on. The same content as the newest version gives that version, so a static file is copied one time for each change, not for each email. A waiting email keeps the bytes of its version, also when an operator changes the file. The purge deletes each version whose next version was written before the same cutoff, and always keeps the highest version. `DeletedMessages.StaticVersions` gives the number of deleted versions. The last version of a removed file stays in the store, so delete its folder by hand.
+
 ## Extension points
 
 A host or a package replaces a part of MsgHatch through one interface and its setup method. The store, channel, and signal packages call these setup methods in their own `Use...` methods.
@@ -425,7 +427,7 @@ A host or a package replaces a part of MsgHatch through one interface and its se
 | `IInboxHousekeepingStore`, `IOutboxHousekeepingStore` | The housekeeping role: the delete of the test data and the purge of the finished messages of all tenants. | The setup method of the dispatch store |
 | `IChannelStateStore` | The channel state role of the outbox: the state rows of the channels, and the counts of all tenants. | `UseOutboxDispatchStore` |
 | `IStoreHealthCheck` | The health role of both sides: the check of a dispatch store for the store checks. It has no registration of its own. | The setup method of the dispatch store |
-| `IAttachmentStore` | The attachment files of the emails: the save, the read, and the purge by day. | `UseAttachmentStore`, `UseInMemoryAttachmentStore`, or `UseFileAttachmentStore` of `MsgHatch.Data.FileSystem` |
+| `IAttachmentStore` | The attachment files of the emails: the save, the versions of the static files, the read, and the purge by day and by version. | `UseAttachmentStore`, `UseInMemoryAttachmentStore`, or `UseFileAttachmentStore` of `MsgHatch.Data.FileSystem` |
 | `IRegistrySettingsStore` | The stored settings of the channels and the message types. | `UseRegistrySettingsStore` |
 | `ITenantRegistryStore` | The tenants of the tenant registry. | `UseTenantRegistryStore` |
 | `ITenantCacheBackend` | The cache of the stored tenants. | `UseTenantCache`, which `UseHybridTenantCache` and `UseFusionTenantCache` call |

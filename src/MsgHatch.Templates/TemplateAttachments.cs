@@ -1,4 +1,3 @@
-using System.Buffers;
 using MsgHatch.Domain.Identity;
 
 namespace MsgHatch.Templates;
@@ -12,9 +11,6 @@ namespace MsgHatch.Templates;
 /// </summary>
 public static class TemplateAttachments
 {
-    private static readonly SearchValues<char> _stemCharacters = SearchValues.Create("abcdefghijklmnopqrstuvwxyz0123456789-_");
-    private static readonly SearchValues<char> _extensionCharacters = SearchValues.Create("abcdefghijklmnopqrstuvwxyz0123456789");
-
     /// <summary>Gets the reserved message type <c>Attachments</c> of the static files, which is also the name of their folder.</summary>
     public static MessageType Type { get; } = new("Attachments");
 
@@ -25,12 +21,5 @@ public static class TemplateAttachments
     /// </summary>
     /// <param name="name">The name.</param>
     /// <returns>True for a valid name.</returns>
-    public static bool IsValidName(string? name)
-    {
-        var dot = name?.IndexOf('.', StringComparison.Ordinal) ?? -1;
-        return dot > 0
-            && dot < name!.Length - 1
-            && !name.AsSpan(0, dot).ContainsAnyExcept(_stemCharacters)
-            && !name.AsSpan(dot + 1).ContainsAnyExcept(_extensionCharacters);
-    }
+    public static bool IsValidName(string? name) => StaticFileNames.IsValid(name);
 }

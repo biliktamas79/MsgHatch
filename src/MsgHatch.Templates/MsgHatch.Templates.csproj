@@ -14,6 +14,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\CultureNames.cs" Link="Shared\CultureNames.cs" />
     <Compile Include="..\Shared\DisposeForwarding.cs" Link="Shared\DisposeForwarding.cs" />
+    <Compile Include="..\Shared\StaticFileNames.cs" Link="Shared\StaticFileNames.cs" />
     <Compile Include="..\Shared\FileNames.cs" Link="Shared\FileNames.cs" />
   </ItemGroup>
 

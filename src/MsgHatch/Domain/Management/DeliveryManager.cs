@@ -274,10 +274,10 @@ internal sealed class DeliveryManager(
             return outboxPurged.Failure!;
         }
 
-        var attachmentDays = attachments is null ? 0 : await attachments.PurgeAsync(AttachmentCutoffOf(finishedBeforeUtc), ct);
-        return attachmentDays.IsFailure
-            ? attachmentDays.Failure!
-            : new DeletedMessages(inboxPurged.Value, outboxPurged.Value, attachmentDays.Value);
+        var files = attachments is null ? new DeletedAttachments() : await attachments.PurgeAsync(AttachmentCutoffOf(finishedBeforeUtc), ct);
+        return files.IsFailure
+            ? files.Failure!
+            : new DeletedMessages(inboxPurged.Value, outboxPurged.Value, files.Value.Days, files.Value.StaticVersions);
     }
 
     /// <summary>

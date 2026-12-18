@@ -18,9 +18,14 @@ public sealed class AttachmentStoreLoggingWrapperUnitTests
 
     private static readonly TenantId _tenant = new("acme");
 
+    private const string _staticKey = "static/tenants/acme/en.terms.pdf/1";
+
+    private static readonly AttachmentSource _source = new(_tenant, null, "en", "terms.pdf");
+
     public static TheoryData<string, int> FailedEventRows => new()
     {
         { nameof(IAttachmentStore.SaveAsync), 3701 },
+        { nameof(IAttachmentStore.SaveStaticAsync), 3707 },
         { nameof(IAttachmentStore.OpenReadAsync), 3703 },
         { nameof(IAttachmentStore.PurgeAsync), 3705 },
     };
@@ -28,6 +33,7 @@ public sealed class AttachmentStoreLoggingWrapperUnitTests
     public static TheoryData<string, LogLevel, int> SucceededEventRows => new()
     {
         { nameof(IAttachmentStore.SaveAsync), LogLevel.Debug, 3700 },
+        { nameof(IAttachmentStore.SaveStaticAsync), LogLevel.Debug, 3706 },
         { nameof(IAttachmentStore.OpenReadAsync), LogLevel.Debug, 3702 },
         { nameof(IAttachmentStore.PurgeAsync), LogLevel.Information, 3704 },
     };
@@ -108,6 +114,42 @@ public sealed class AttachmentStoreLoggingWrapperUnitTests
     }
 
     [Fact]
+    public async Task SaveStaticAsync_Success_LogsTheTenantTheSizeAndTheKey_D615()
+    {
+        // Arrange
+        var inner = AStoreOf(error: null);
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredService<IAttachmentStore>();
+
+        // Act
+        await store.SaveStaticAsync(_source, "abc"u8.ToArray(), Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            ("acme", "3", _staticKey),
+            (record.GetStructuredStateValue("TenantId"), record.GetStructuredStateValue("ByteCount"), record.GetStructuredStateValue("AttachmentKey")));
+    }
+
+    [Fact]
+    public async Task PurgeAsync_Success_LogsTheDayFoldersAndTheStaticVersions_D616()
+    {
+        // Arrange
+        var inner = AStoreOf(error: null);
+        await using var provider = BuildWith(inner);
+        var store = provider.GetRequiredService<IAttachmentStore>();
+
+        // Act
+        var deleted = await store.PurgeAsync(_createdAtUtc, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (new DeletedAttachments(2, 3), "2", "3"),
+            (deleted.Value, record.GetStructuredStateValue("DayCount"), record.GetStructuredStateValue("StaticVersionCount")));
+    }
+
+    [Fact]
     public async Task OpenReadAsync_KeyOfAnotherPattern_LogsNoKey()
     {
         // Arrange
@@ -141,6 +183,7 @@ public sealed class AttachmentStoreLoggingWrapperUnitTests
     private static async Task<Failure?> CallAsync(IAttachmentStore store, string member) => member switch
     {
         nameof(IAttachmentStore.SaveAsync) => (await store.SaveAsync(_createdAtUtc, _tenant, "abc"u8.ToArray(), Ct)).Failure,
+        nameof(IAttachmentStore.SaveStaticAsync) => (await store.SaveStaticAsync(_source, "abc"u8.ToArray(), Ct)).Failure,
         nameof(IAttachmentStore.OpenReadAsync) => (await store.OpenReadAsync(_key, Ct)).Failure,
         _ => (await store.PurgeAsync(_createdAtUtc, Ct)).Failure,
     };
@@ -151,6 +194,9 @@ public sealed class AttachmentStoreLoggingWrapperUnitTests
         {
             case nameof(IAttachmentStore.SaveAsync):
                 await inner.Received(1).SaveAsync(_createdAtUtc, _tenant, Arg.Is<ReadOnlyMemory<byte>>(content => content.Length == 3), Ct);
+                break;
+            case nameof(IAttachmentStore.SaveStaticAsync):
+                await inner.Received(1).SaveStaticAsync(_source, Arg.Is<ReadOnlyMemory<byte>>(content => content.Length == 3), Ct);
                 break;
             case nameof(IAttachmentStore.OpenReadAsync):
                 await inner.Received(1).OpenReadAsync(_key, Ct);
@@ -168,8 +214,10 @@ public sealed class AttachmentStoreLoggingWrapperUnitTests
             ValueTask.FromResult(error is null ? FailureOr<string>.ForValue(_key) : FailureOr<string>.ForFailure(error)));
         store.OpenReadAsync(default!, default).ReturnsForAnyArgs(
             ValueTask.FromResult(error is null ? FailureOr<Stream>.ForValue(new MemoryStream()) : FailureOr<Stream>.ForFailure(error)));
+        store.SaveStaticAsync(default!, default, default).ReturnsForAnyArgs(
+            ValueTask.FromResult(error is null ? FailureOr<string>.ForValue(_staticKey) : FailureOr<string>.ForFailure(error)));
         store.PurgeAsync(default, default).ReturnsForAnyArgs(
-            ValueTask.FromResult(error is null ? FailureOr<int>.ForValue(2) : FailureOr<int>.ForFailure(error)));
+            ValueTask.FromResult(error is null ? FailureOr<DeletedAttachments>.ForValue(new DeletedAttachments(2, 3)) : FailureOr<DeletedAttachments>.ForFailure(error)));
         return store;
     }
 

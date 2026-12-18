@@ -14,6 +14,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\AttachmentKeys.cs" Link="Shared\AttachmentKeys.cs" />
     <Compile Include="..\Shared\FileNames.cs" Link="Shared\FileNames.cs" />
+    <Compile Include="..\Shared\StaticFileNames.cs" Link="Shared\StaticFileNames.cs" />
     <Compile Include="..\Shared\StoreErrorTexts.cs" Link="Shared\StoreErrorTexts.cs" />
   </ItemGroup>
 

@@ -75,7 +75,7 @@ public sealed partial class MsgHatchBuilderUnitTests
         // Arrange
         var services = TestHost.CreateServices();
         services.AddMsgHatch(static o => o.Roles = MsgHatchRoles.Consumer).UseInMemoryStores().UseInMemoryAttachmentStore()
-            .UseAttachmentStore(static _ => new InMemoryAttachmentStore());
+            .UseAttachmentStore(static _ => new InMemoryAttachmentStore(TestHost.NewFakeTime()));
         await using var provider = services.Build();
 
         // Act

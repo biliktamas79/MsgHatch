@@ -204,13 +204,22 @@ public sealed record DeletedMessagesResponse
     /// <summary>The number of deleted day folders of the attachment store (D608), or 0 when a server of an earlier version gives no member.</summary>
     public int AttachmentDays { get; init; }
 
+    /// <summary>The number of deleted static versions of the attachment store (D616), or 0 when a server of an earlier version gives no member.</summary>
+    public int StaticVersions { get; init; }
+
     /// <summary>Gives the body of the deleted messages (D228).</summary>
     /// <param name="deleted">The deleted messages.</param>
     /// <returns>The body.</returns>
     public static DeletedMessagesResponse From(DeletedMessages deleted) =>
-        new() { InboxMessages = deleted.InboxMessages, OutboxMessages = deleted.OutboxMessages, AttachmentDays = deleted.AttachmentDays };
+        new()
+        {
+            InboxMessages = deleted.InboxMessages,
+            OutboxMessages = deleted.OutboxMessages,
+            AttachmentDays = deleted.AttachmentDays,
+            StaticVersions = deleted.StaticVersions,
+        };
 
     /// <summary>Gives the deleted messages of the body.</summary>
     /// <returns>The deleted messages.</returns>
-    public DeletedMessages ToDeletedMessages() => new(InboxMessages, OutboxMessages, AttachmentDays);
+    public DeletedMessages ToDeletedMessages() => new(InboxMessages, OutboxMessages, AttachmentDays, StaticVersions);
 }

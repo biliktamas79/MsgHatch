@@ -277,4 +277,20 @@ public sealed class DeliveryApiClientRequestsUnitTests
     private static ServiceProvider AProvider(StubHandler handler) =>
         TestHost.CreateServices().AddMsgHatch(static o => o.Roles = MsgHatchRoles.None)
             .UseDeliveryApiClient(HttpRegistryHost.BaseAddress, http => http.ConfigurePrimaryHttpMessageHandler(() => handler)).Services.Build();
+
+    [Theory]
+    [InlineData("""{"inboxMessages":3,"outboxMessages":4,"attachmentDays":2,"staticVersions":5}""", 5)]
+    [InlineData("""{"inboxMessages":3,"outboxMessages":4,"attachmentDays":2}""", 0)] // a server of an earlier version
+    public async Task PurgeAsync_ResponseWithTheCountsOfTheFiles_GivesThemInTheDeletedMessages_D616(string json, int staticVersions)
+    {
+        // Arrange
+        await using var provider = AProvider(new StubHandler(HttpStatusCode.OK, json));
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        var deleted = await scope.ServiceProvider.GetRequiredService<IDeliveryCommands>().PurgeAsync(_time, 10, Ct);
+
+        // Assert
+        Assert.Equal(new DeletedMessages(3, 4, 2, staticVersions), deleted.Value);
+    }
 }

@@ -38,8 +38,9 @@ internal static partial class Log
 
     [LoggerMessage(
         EventId = 1804, Level = LogLevel.Information,
-        Message = "Delivery {Operation} deleted {InboxMessages} received and {OutboxMessages} outgoing messages and {AttachmentDays} attachment day folders in {ElapsedMs} ms")]
-    public static partial void MessagesDeleted(this ILogger logger, string operation, int inboxMessages, int outboxMessages, int attachmentDays, double elapsedMs);
+        Message = "Delivery {Operation} deleted {InboxMessages} received and {OutboxMessages} outgoing messages, {AttachmentDays} attachment day folders, and {StaticVersions} static versions in {ElapsedMs} ms")]
+    public static partial void MessagesDeleted(
+        this ILogger logger, string operation, int inboxMessages, int outboxMessages, int attachmentDays, int staticVersions, double elapsedMs);
 
     [LoggerMessage(
         EventId = 1805, Level = LogLevel.Warning,

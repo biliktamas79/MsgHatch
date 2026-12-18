@@ -277,12 +277,23 @@ internal sealed class MessageFiles
     /// hard link on Linux and macOS, and a move with no overwrite on Windows. So of two parallel creators of one path only the
     /// first succeeds, and a reader never sees half a file.
     /// </summary>
+    /// <param name="path">The path of the file.</param>
+    /// <param name="content">The content of the file.</param>
+    /// <param name="lastWriteUtc">
+    /// The write time of the file, or null for the time of the write. The code sets it on the closed temporary file before
+    /// the new name, and the link on Linux and the move on Windows keep it (a checked fact, D615).
+    /// </param>
     /// <returns>True when it created the file, or false when the file exists.</returns>
-    public static bool TryCreate(string path, ReadOnlySpan<byte> content)
+    public static bool TryCreate(string path, ReadOnlySpan<byte> content, DateTime? lastWriteUtc = null)
     {
         var temporary = WriteTemporary(path, content);
         try
         {
+            if (lastWriteUtc is { } writeTime)
+            {
+                File.SetLastWriteTimeUtc(temporary, writeTime);
+            }
+
             return OperatingSystem.IsWindows() ? TryMoveToNew(temporary, path) : UnixFiles.TryLink(temporary, path);
         }
         finally

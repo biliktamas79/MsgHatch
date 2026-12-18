@@ -122,6 +122,8 @@ MsgHatch.Api.Contracts.DeletedMessagesResponse.InboxMessages.get -> int
 MsgHatch.Api.Contracts.DeletedMessagesResponse.InboxMessages.init -> void
 MsgHatch.Api.Contracts.DeletedMessagesResponse.OutboxMessages.get -> int
 MsgHatch.Api.Contracts.DeletedMessagesResponse.OutboxMessages.init -> void
+MsgHatch.Api.Contracts.DeletedMessagesResponse.StaticVersions.get -> int
+MsgHatch.Api.Contracts.DeletedMessagesResponse.StaticVersions.init -> void
 MsgHatch.Api.Contracts.DeletedMessagesResponse.ToDeletedMessages() -> MsgHatch.Domain.Management.DeletedMessages
 MsgHatch.Api.Contracts.DeliveryActionResponse
 MsgHatch.Api.Contracts.DeliveryActionResponse.<Clone>$() -> MsgHatch.Api.Contracts.DeliveryActionResponse!
