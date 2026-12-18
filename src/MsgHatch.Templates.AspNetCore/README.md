@@ -43,6 +43,8 @@ With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a reque
 
 ## Options
 
+The options of `MapMsgHatchTemplates` are code only, with no configuration section. The snippet of the section Tenants sets `CanAccess`:
+
 [//]: # (options: TemplateEndpointOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|

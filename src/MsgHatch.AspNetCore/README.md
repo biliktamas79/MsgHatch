@@ -74,6 +74,8 @@ The hub writes the body records of `MsgHatch.Api.Contracts`, and the outcome of 
 
 ## Options
 
+The options of the delivery map methods are code only, with no configuration section. The snippet of the section Tenants sets `CanAccess`:
+
 [//]: # (options: DeliveryEndpointOptions)
 | Option | Type | Default | Rule |
 |---|---|---|---|

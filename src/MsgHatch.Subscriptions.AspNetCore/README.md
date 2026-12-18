@@ -50,7 +50,19 @@ app.MapMsgHatchSubscriptions(configure: o => o.CanAccess = (caller, tenant, ct) 
     .RequireAuthorization("SubscriptionAdmin");
 ```
 
-With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a request with no `tenantId` runs as before, so a host with no tenants needs no setup. With `CanAccess`, each request asks it, also a request with no tenant, which gives null. A refusal gives 403 `Rejected`, and a `tenantId` that is not valid, or a second `tenantId`, gives 400 before the function. The `/me` routes take the tenant from `CurrentTenant`, so they ask no `CanAccess`. When the host has a tenant source, `MapMsgHatchMySubscriptions` needs `CurrentTenant`: with no function, it throws `ArgumentException` at the map, so the host fails at its start, and never puts the users of each tenant into the store of no tenant. A host with tenants that wants the `/me` routes with no tenant sets `o.CurrentTenant = _ => null` on purpose. When the host registers `ITenantSource`, a `tenantId` that its `ContainsAsync` does not find gives 404 `NotFound` before the route resolves a service, so an unknown tenant makes no service and no file. The `/me` routes ask the same for a tenant of `CurrentTenant` that is not null, and an error of the source gives that error.
+With no `CanAccess`, a request with `tenantId` gives 403 `Rejected`, and a request with no `tenantId` runs as before, so a host with no tenants needs no setup. With `CanAccess`, each request asks it, also a request with no tenant, which gives null. A refusal gives 403 `Rejected`, and a `tenantId` that is not valid, or a second `tenantId`, gives 400 before the function. The `/me` routes take the tenant from `CurrentTenant`, so they ask no `CanAccess`. When the host has a tenant source, `MapMsgHatchMySubscriptions` needs `CurrentTenant`: with no function, it throws `ArgumentException` at the map, so the host fails at its start, and never puts the users of each tenant into the store of no tenant. A host with tenants that wants the `/me` routes with no tenant sets `o.CurrentTenant = _ => null` on purpose. A host that keeps the tenant of a user in a claim reads it there:
+
+[//]: # (snippet: tenants-me)
+```csharp
+app.MapMsgHatchMySubscriptions(o =>
+{
+    o.CurrentUser = user => user.FindFirstValue("sub") is { } id ? UserId.Create(id).Value : null;
+    o.CurrentTenant = user => user.FindFirstValue("tenant") is { } id ? TenantId.Create(id).Value : null;
+    o.Channels.Add(EmailChannel.Id);
+}).RequireAuthorization();
+```
+
+When the host registers `ITenantSource`, a `tenantId` that its `ContainsAsync` does not find gives 404 `NotFound` before the route resolves a service, so an unknown tenant makes no service and no file. The `/me` routes ask the same for a tenant of `CurrentTenant` that is not null, and an error of the source gives that error.
 
 ## Options
 

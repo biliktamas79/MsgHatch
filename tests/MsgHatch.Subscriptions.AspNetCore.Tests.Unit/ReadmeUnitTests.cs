@@ -8,8 +8,10 @@ using Microsoft.Extensions.DependencyInjection;
 using MsgHatch.Channels.Email;
 using MsgHatch.Domain.DependencyInjection;
 using MsgHatch.Domain.Identity;
+using MsgHatch.Domain.Persistence;
 using MsgHatch.Subscriptions.DependencyInjection;
 using MsgHatch.Tests.Shared;
+using NSubstitute;
 
 namespace MsgHatch.Subscriptions.AspNetCore.Tests.Unit;
 
@@ -88,6 +90,26 @@ public sealed class ReadmeUnitTests
             (await canAccess(caller, new TenantId("t2"), Ct), await canAccess(caller, new TenantId("t3"), Ct), await canAccess(caller, null, Ct)));
     }
 
+    [Fact]
+    public async Task MapMsgHatchMySubscriptions_ReadmeTenantsMe_MapsTheMeRoutesInAHostWithATenantSource_D476()
+    {
+        // Arrange
+        await using var app = await BuildAppAsync(static msgHatch => msgHatch.UseTenantSource(static _ => Substitute.For<ITenantSource>()));
+
+        // Act
+        #region readme:tenants-me
+        app.MapMsgHatchMySubscriptions(o =>
+        {
+            o.CurrentUser = user => user.FindFirstValue("sub") is { } id ? UserId.Create(id).Value : null;
+            o.CurrentTenant = user => user.FindFirstValue("tenant") is { } id ? TenantId.Create(id).Value : null;
+            o.Channels.Add(EmailChannel.Id);
+        }).RequireAuthorization();
+        #endregion
+
+        // Assert
+        Assert.Contains(RoutePatterns(app), IsMeRoute);
+    }
+
     private static Dictionary<bool, string> PoliciesOfTheMeAndTheOtherRoutes(WebApplication app) =>
         ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
             .GroupBy(route => IsMeRoute(route.RoutePattern.RawText!))
@@ -98,12 +120,13 @@ public sealed class ReadmeUnitTests
                     group.SelectMany(route => route.Metadata.GetOrderedMetadata<IAuthorizeData>())
                         .Select(static data => data.Policy ?? "default").Distinct().Order(StringComparer.Ordinal)));
 
-    private static Task<WebApplication> BuildAppAsync()
+    private static Task<WebApplication> BuildAppAsync(Action<MsgHatchBuilder>? configure = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddAuthorization();
-        builder.Services.AddMsgHatch().UseInMemoryStores().UseSubscriptions().UseInMemorySubscriptionStore();
+        var msgHatch = builder.Services.AddMsgHatch().UseInMemoryStores().UseSubscriptions().UseInMemorySubscriptionStore();
+        configure?.Invoke(msgHatch);
         return Task.FromResult(builder.Build());
     }
 
