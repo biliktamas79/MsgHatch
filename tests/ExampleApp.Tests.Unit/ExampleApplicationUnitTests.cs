@@ -161,6 +161,8 @@ public sealed partial class ExampleApplicationUnitTests : IDisposable
     [InlineData("/channels", ExampleApplication.DeliveryAdmin, HttpStatusCode.OK)]
     [InlineData("/outbox/7d2e4b1a-5c3f-5a9e-8b10-4f6a2d9c0e31/content", ExampleApplication.DeliveryContent, HttpStatusCode.NotFound)]
     [InlineData("/outbox/7d2e4b1a-5c3f-5a9e-8b10-4f6a2d9c0e31/content", ExampleApplication.DeliveryAdmin, HttpStatusCode.Forbidden)]
+    [InlineData("/outbox/7d2e4b1a-5c3f-5a9e-8b10-4f6a2d9c0e31/attachments/0", ExampleApplication.DeliveryContent, HttpStatusCode.NotFound)]
+    [InlineData("/outbox/7d2e4b1a-5c3f-5a9e-8b10-4f6a2d9c0e31/attachments/0", ExampleApplication.DeliveryAdmin, HttpStatusCode.Forbidden)]
     public async Task DeliveryRoute_RoleOfTheToken_PassesOnlyThePolicyOfItsGroup(string path, string role, HttpStatusCode expected)
     {
         // Arrange

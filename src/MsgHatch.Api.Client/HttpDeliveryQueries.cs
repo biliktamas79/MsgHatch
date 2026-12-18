@@ -13,8 +13,9 @@ namespace MsgHatch.Api.Client;
 /// is not a JSON object, for example the JSON null, gives <see cref="FailureTypes.SerializationFailed"/>.
 /// </summary>
 /// <param name="api">The generated client of the routes.</param>
+/// <param name="attachments">The client of the route of the download of an attachment.</param>
 /// <param name="key">The tenant key, whose tenant each request sends as <c>tenantId</c>.</param>
-internal sealed class HttpDeliveryQueries(DeliveryApi api, TenantKey key) : IDeliveryQueries
+internal sealed class HttpDeliveryQueries(DeliveryApi api, DeliveryAttachmentApi attachments, TenantKey key) : IDeliveryQueries
 {
     private string? Tenant => key.Tenant?.Value;
 
@@ -54,6 +55,11 @@ internal sealed class HttpDeliveryQueries(DeliveryApi api, TenantKey key) : IDel
 
     public async ValueTask<FailureOr<MessageContent>> GetOutgoingContentAsync(Guid id, CancellationToken ct) =>
         ContentOf(id, await api.GetOutgoingContentAsync(id, Tenant, ct).ConfigureAwait(false));
+
+    public async ValueTask<FailureOr<OutgoingAttachment>> GetOutgoingAttachmentAsync(Guid id, int position, CancellationToken ct) =>
+        DeliveryRules.CheckAttachmentPosition(position) is { } invalid
+            ? invalid
+            : await attachments.GetOutgoingAttachmentAsync(id, position, Tenant, ct).ConfigureAwait(false);
 
     private static string? CursorTextOf(MessageCursor? cursor) => cursor is { } after ? DeliveryApiRoutes.CursorText(after) : null;
 

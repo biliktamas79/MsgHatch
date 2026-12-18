@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MsgHatch.Domain.Attachments;
 
 namespace MsgHatch.Channels.Email;
 
@@ -7,7 +8,7 @@ namespace MsgHatch.Channels.Email;
 /// Each address is an <see cref="EmailAddress"/> (D355, D389).
 /// </summary>
 [Equatable]
-public sealed partial record EmailMessage
+public sealed partial record EmailMessage : IAttachmentEnvelope
 {
     /// <summary>The addresses of the recipients, at least one (D353).</summary>
     [SequenceEquality]
@@ -44,4 +45,7 @@ public sealed partial record EmailMessage
     [SequenceEquality]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<EmailAttachment>? Attachments { get; init; }
+
+    /// <summary>Gets the attachments for the download of one file by the delivery queries (D617).</summary>
+    IReadOnlyList<IAttachmentReference>? IAttachmentEnvelope.Attachments => Attachments;
 }

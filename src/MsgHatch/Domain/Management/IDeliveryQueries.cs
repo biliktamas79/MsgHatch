@@ -59,4 +59,17 @@ public interface IDeliveryQueries
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The content, or the error.</returns>
     ValueTask<FailureOr<MessageContent>> GetOutgoingContentAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// Gives one attachment file of an outgoing message of the tenant (D617): its file name, its content type, and the stream
+    /// of its bytes from the attachment store. The caller disposes the stream.
+    /// </summary>
+    /// <param name="id">The id of the message.</param>
+    /// <param name="position">The position of the file in the attachments of the message, from 0.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>
+    /// The file, <see cref="FailureTypes.ValidationFailed"/> for a negative position, <see cref="FailureTypes.NotFound"/> for an
+    /// unknown message, an unknown position, or a file that the purge deleted, or the error of the store.
+    /// </returns>
+    ValueTask<FailureOr<OutgoingAttachment>> GetOutgoingAttachmentAsync(Guid id, int position, CancellationToken ct);
 }

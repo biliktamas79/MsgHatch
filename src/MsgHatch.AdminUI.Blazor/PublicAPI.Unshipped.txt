@@ -297,3 +297,6 @@ virtual MsgHatch.AdminUI.Blazor.AdminPageBase.Dispose(bool disposing) -> void
 MsgHatch.AdminUI.Blazor.AdminDownloads
 const MsgHatch.AdminUI.Blazor.AdminDownloads.ModulePath = "./_content/MsgHatch.AdminUI.Blazor/adminDownload.js" -> string!
 static MsgHatch.AdminUI.Blazor.AdminDownloads.DownloadAsync(Microsoft.JSInterop.IJSRuntime! js, string! fileName, System.IO.Stream! content, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<MsgHatch.Domain.Failures.Failure?>!
+MsgHatch.AdminUI.Blazor.MessageContentPanel.Dispose() -> void
+MsgHatch.AdminUI.Blazor.MessageContentPanel.Download.get -> System.Func<int, System.Threading.Tasks.Task<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.OutgoingAttachment!>>!>?
+MsgHatch.AdminUI.Blazor.MessageContentPanel.Download.set -> void

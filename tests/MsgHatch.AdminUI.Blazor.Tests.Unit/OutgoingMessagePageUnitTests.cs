@@ -10,7 +10,7 @@ using NSubstitute;
 
 namespace MsgHatch.AdminUI.Blazor.Tests.Unit;
 
-public sealed class OutgoingMessagePageUnitTests : RegistryPageContext
+public sealed partial class OutgoingMessagePageUnitTests : RegistryPageContext
 {
     private static readonly Guid _id = Guid.Parse("00000000-0000-0000-0000-000000000001");
     private static readonly Guid _otherId = Guid.Parse("00000000-0000-0000-0000-000000000002");

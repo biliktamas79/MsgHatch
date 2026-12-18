@@ -94,7 +94,7 @@
                 <p class="text-secondary" data-state="no-trace">There is no trace.</p>
             }
             <h2 class="h5">Content</h2>
-            <MessageContentPanel @key="message.Delivery.Id" Load="LoadContentAsync" />
+            <MessageContentPanel @key="message.Delivery.Id" Load="LoadContentAsync" Download="DownloadAttachmentAsync" />
         }
     </ChildContent>
     <Actions>
@@ -157,6 +157,8 @@
     }
 
     private Task<FailureOr<MessageContent>> LoadContentAsync() => Queries.GetOutgoingContentAsync(Id, _life.Token).AsTask();
+
+    private Task<FailureOr<OutgoingAttachment>> DownloadAttachmentAsync(int position) => Queries.GetOutgoingAttachmentAsync(Id, position, _life.Token).AsTask();
 
     private Task RetryAsync() => RunAsync(() => Commands.RetryOutgoingAsync(OneMessage, _life.Token));
 

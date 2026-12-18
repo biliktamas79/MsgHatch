@@ -113,6 +113,12 @@ public static class DeliveryRules
         CheckGlobalAction(key) ?? LocalTimeError(finishedBeforeUtc)
         ?? (maxCount is < 1 or > _maxPurgeCount ? Invalid($"maxCount must be 1 to {_maxPurgeCount}. It is {maxCount}.") : null);
 
+    /// <summary>Checks the position of an attachment of an outgoing message (D617): 0 or more.</summary>
+    /// <param name="position">The position of the file in the attachments of the message.</param>
+    /// <returns>Null for a valid position, or <see cref="FailureTypes.ValidationFailed"/>.</returns>
+    public static Failure? CheckAttachmentPosition(int position) =>
+        position < 0 ? Invalid($"position must be 0 or more. It is {position}.") : null;
+
     private static Failure? CheckPage(
         IReadOnlyList<Guid>? ids, DateTime? createdFromUtc, DateTime? createdToUtc, DateTime? dueBeforeUtc, int limit) =>
         limit is < 1 or > _maxLimit ? Invalid($"limit must be 1 to {_maxLimit}. It is {limit}.")

@@ -23,6 +23,7 @@ internal static class DeliveryApiRoutes
     public const string OutboxRetry = Outbox + "/retry";
     public const string OutboxCancel = Outbox + "/cancel";
     public const string OutgoingContent = OutgoingMessage + "/content";
+    public const string OutgoingAttachment = OutgoingMessage + "/attachments/{position:int}";
     public const string Purge = "/purge";
     public const string TestData = "/test-data";
 

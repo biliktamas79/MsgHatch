@@ -30,7 +30,7 @@ public sealed class DeliveryApiClientRequestsUnitTests
     [
         "traffic created from at created to", "inbox limit 0", "outbox ids 1001", "inbox retry with no filter", "outbox cancel with no filter",
         "pause note 501", "pause of a tenant", "resume of a tenant", "delete test data of a tenant", "purge max count 0", "purge max count 10001",
-        "purge of a tenant",
+        "purge of a tenant", "attachment position -1",
     ];
 
     public static TheoryData<string, string> NotAllowedPageRows => new()
@@ -172,11 +172,32 @@ public sealed class DeliveryApiClientRequestsUnitTests
             "delete test data of a tenant" => (await tenant.DeleteTestDataAsync(Ct)).Failure,
             "purge max count 0" => (await commands.PurgeAsync(_time, 0, Ct)).Failure,
             "purge max count 10001" => (await commands.PurgeAsync(_time, 10_001, Ct)).Failure, // D484: the limit is 10,000
+            "attachment position -1" => (await queries.GetOutgoingAttachmentAsync(Guid.NewGuid(), -1, Ct)).Failure,
             _ => (await tenant.PurgeAsync(_time, 10, Ct)).Failure,
         };
 
         // Assert
         Assert.Equal((row, FailureTypes.ValidationFailed.Code, 0), (row, error?.Type.Code, handler.Uris.Count));
+    }
+
+    [Theory]
+    [InlineData("no Content-Disposition", null, "application/pdf")]
+    [InlineData("no Content-Type", "attachment; filename=terms.pdf", null)]
+    public async Task GetOutgoingAttachmentAsync_ResponseWithNoNameOrNoContentType_GivesSerializationFailed_D617(string row, string? disposition, string? contentType)
+    {
+        // Arrange
+        var handler = new AttachmentHandler(disposition, contentType);
+        await using var provider = AProvider(handler);
+        await using var scope = provider.CreateAsyncScope();
+        var id = Guid.Parse("7d2e4b1a-5c3f-5a9e-8b10-4f6a2d9c0e31");
+
+        // Act
+        var attachment = await scope.ServiceProvider.GetRequiredKeyedService<IDeliveryQueries>(_t1).GetOutgoingAttachmentAsync(id, 2, Ct);
+
+        // Assert
+        Assert.Equal(
+            (row, FailureTypes.SerializationFailed, "/delivery/outbox/7d2e4b1a-5c3f-5a9e-8b10-4f6a2d9c0e31/attachments/2?tenantId=t1"),
+            (row, attachment.Failure?.Type, Assert.Single(handler.Uris).PathAndQuery));
     }
 
     [Fact]
@@ -274,7 +295,7 @@ public sealed class DeliveryApiClientRequestsUnitTests
         Assert.Equal((_id, (DeliveryStatus)(-1)), (page.Value.Items[0].Delivery.Id, page.Value.Items[0].Delivery.Status));
     }
 
-    private static ServiceProvider AProvider(StubHandler handler) =>
+    private static ServiceProvider AProvider(HttpMessageHandler handler) =>
         TestHost.CreateServices().AddMsgHatch(static o => o.Roles = MsgHatchRoles.None)
             .UseDeliveryApiClient(HttpRegistryHost.BaseAddress, http => http.ConfigurePrimaryHttpMessageHandler(() => handler)).Services.Build();
 
@@ -292,5 +313,20 @@ public sealed class DeliveryApiClientRequestsUnitTests
 
         // Assert
         Assert.Equal(new DeletedMessages(3, 4, 2, staticVersions), deleted.Value);
+    }
+
+    /// <summary>A primary HTTP handler that gives the bytes of a file with an optional Content-Disposition and Content-Type.</summary>
+    private sealed class AttachmentHandler(string? disposition, string? contentType) : HttpMessageHandler
+    {
+        public List<Uri> Uris { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Uris.Add(request.RequestUri!);
+            var content = new ByteArrayContent([1, 2]);
+            content.Headers.TryAddWithoutValidation("Content-Disposition", disposition);
+            content.Headers.TryAddWithoutValidation("Content-Type", contentType);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }
     }
 }

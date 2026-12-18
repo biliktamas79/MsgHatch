@@ -31,6 +31,8 @@ internal sealed class NoOutboxStoreDelivery : IDeliveryQueries, IDeliveryCommand
 
     public ValueTask<FailureOr<MessageContent>> GetOutgoingContentAsync(Guid id, CancellationToken ct) => NotFound<MessageContent>();
 
+    public ValueTask<FailureOr<OutgoingAttachment>> GetOutgoingAttachmentAsync(Guid id, int position, CancellationToken ct) => NotFound<OutgoingAttachment>();
+
     public ValueTask<Failure?> PauseChannelAsync(ChannelId channel, string? note, CancellationToken ct) => ValueTask.FromResult<Failure?>(_notFound);
 
     public ValueTask<Failure?> ResumeChannelAsync(ChannelId channel, CancellationToken ct) => ValueTask.FromResult<Failure?>(_notFound);

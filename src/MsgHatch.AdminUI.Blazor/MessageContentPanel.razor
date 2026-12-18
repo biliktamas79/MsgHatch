@@ -1,4 +1,8 @@
-@* The content of a message, which the panel reads only after a click on "Show content" (D296). So a look at a message reads no personal data, and an error, for example Rejected for a token with no role DeliveryContent, shows only in the panel. *@
+@using System.Text.Json
+@using Microsoft.JSInterop
+@implements IDisposable
+@inject IJSRuntime JS
+@* The content of a message, which the panel reads only after a click on "Show content" (D296). So a look at a message reads no personal data, and an error, for example Rejected for a token with no role DeliveryContent, shows only in the panel. With Download, the panel shows a button for each attachment of the envelope, which streams the file to the browser (D617). *@
 @if (_content is not { } content)
 {
     <button type="button" class="btn btn-sm btn-outline-secondary" data-action="show-content" disabled="@_loading" @onclick="ShowAsync">Show content</button>
@@ -9,21 +13,74 @@ else if (content.IsFailure)
 }
 else
 {
+    @if (Download is not null && _attachmentNames.Count > 0)
+    {
+        <div class="d-flex flex-wrap gap-2 mb-2" data-attachments>
+            @for (var position = 0; position < _attachmentNames.Count; position++)
+            {
+                var current = position;
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="download-attachment" @onclick="() => DownloadAsync(current)">Download @_attachmentNames[current]</button>
+            }
+        </div>
+        <FailureAlert Failure="_downloadError" />
+    }
     <pre class="border rounded p-2 small" data-content>@DeliveryTexts.IndentedJsonOf(content.Value.Json)</pre>
 }
 
 @code {
+    private readonly CancellationTokenSource _life = new();
     private FailureOr<MessageContent>? _content;
+    private IReadOnlyList<string> _attachmentNames = [];
+    private Failure? _downloadError;
     private bool _loading;
 
     /// <summary>Reads the content of the message.</summary>
     [Parameter, EditorRequired]
     public Func<Task<FailureOr<MessageContent>>> Load { get; set; } = null!;
 
+    /// <summary>Reads one attachment of the message by its position, or null for a message with no download, for example a received message.</summary>
+    [Parameter]
+    public Func<int, Task<FailureOr<OutgoingAttachment>>>? Download { get; set; }
+
     private async Task ShowAsync()
     {
         _loading = true;
         _content = await Load();
+        _attachmentNames = _content is { IsSuccess: true } loaded ? AttachmentNamesOf(loaded.Value.Json) : [];
         _loading = false;
+    }
+
+    private async Task DownloadAsync(int position)
+    {
+        _downloadError = null;
+        var attachment = await Download!(position);
+        _downloadError = attachment.IsFailure
+            ? attachment.Failure
+            : await AdminDownloads.DownloadAsync(JS, attachment.Value.FileName, attachment.Value.Content, _life.Token);
+    }
+
+    /// <summary>Gives the file name of each attachment of the envelope of an outgoing message, in the member <c>envelope.attachments</c> of its JSON.</summary>
+    private static IReadOnlyList<string> AttachmentNamesOf(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement is { ValueKind: JsonValueKind.Object } root
+                && root.TryGetProperty("envelope", out var envelope) && envelope.ValueKind == JsonValueKind.Object
+                && envelope.TryGetProperty("attachments", out var files) && files.ValueKind == JsonValueKind.Array
+                    ? [.. files.EnumerateArray().Select(static file => file.ValueKind == JsonValueKind.Object && file.TryGetProperty("fileName", out var name) ? name.ToString() : "?")]
+                    : [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Cancels a download when the panel closes.</summary>
+    public void Dispose()
+    {
+        _life.Cancel();
+        _life.Dispose();
     }
 }

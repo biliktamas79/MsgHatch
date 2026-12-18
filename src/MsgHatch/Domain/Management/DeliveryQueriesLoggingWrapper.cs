@@ -82,6 +82,15 @@ internal sealed class DeliveryQueriesLoggingWrapper(
         return result;
     }
 
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public async ValueTask<FailureOr<OutgoingAttachment>> GetOutgoingAttachmentAsync(Guid id, int position, CancellationToken ct)
+    {
+        var started = time.GetTimestamp();
+        var result = await inner.GetOutgoingAttachmentAsync(id, position, ct);
+        LogRead(nameof(GetOutgoingAttachmentAsync), MessageLogIds.Outgoing(id), result.Failure, result.IsFailure ? 0 : 1, started);
+        return result;
+    }
+
     private void LogRead(string operation, MessageLogIds ids, Failure? error, int count, long started)
     {
         var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;

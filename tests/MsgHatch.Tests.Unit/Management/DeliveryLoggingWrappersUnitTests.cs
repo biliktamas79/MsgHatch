@@ -80,6 +80,24 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task GetOutgoingAttachmentAsync_MessageWithNoFile_LogsOneRecordOfAFailedReadWithTheMessageId_D617()
+    {
+        // Arrange
+        var message = TestMessages.AnOutgoingMessageWithFiles();
+        _services.Outbox.GetAsync(message.Delivery.Id, Arg.Any<CancellationToken>())
+            .Returns(ValueTask.FromResult(FailureOr<OutgoingMessageHistory?>.ForValue(new OutgoingMessageHistory(message, []))));
+
+        // Act
+        var attachment = await Queries().GetOutgoingAttachmentAsync(message.Delivery.Id, 0, Ct);
+
+        // Assert
+        var record = Assert.Single(ManagementRecords());
+        Assert.Equal(
+            (FailureTypes.NotFound, 1801, message.Delivery.Id.ToString()),
+            (attachment.Failure?.Type, record.Id.Id, record.GetStructuredStateValue("OutgoingMessageId")));
+    }
+
+    [Fact]
     public async Task Read_Success_LogsTheTenantOfTheKey()
     {
         // Arrange
@@ -365,6 +383,7 @@ public sealed class DeliveryLoggingWrappersUnitTests : IAsyncDisposable
             nameof(IDeliveryQueries.GetOutgoingMessageAsync) => (await queries.GetOutgoingMessageAsync(id, Ct)).Failure,
             nameof(IDeliveryQueries.GetReceivedContentAsync) => (await queries.GetReceivedContentAsync(id, Ct)).Failure,
             nameof(IDeliveryQueries.GetOutgoingContentAsync) => (await queries.GetOutgoingContentAsync(id, Ct)).Failure,
+            nameof(IDeliveryQueries.GetOutgoingAttachmentAsync) => (await queries.GetOutgoingAttachmentAsync(id, 0, Ct)).Failure,
             nameof(IDeliveryCommands.PauseChannelAsync) => await commands.PauseChannelAsync(TestChannel.Id, note: null, Ct),
             nameof(IDeliveryCommands.ResumeChannelAsync) => await commands.ResumeChannelAsync(TestChannel.Id, Ct),
             nameof(IDeliveryCommands.RetryReceivedAsync) => (await commands.RetryReceivedAsync(new InboxQuery { Status = DeliveryStatus.Failed }, Ct)).Failure,

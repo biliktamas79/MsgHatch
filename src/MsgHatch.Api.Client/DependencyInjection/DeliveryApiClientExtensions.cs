@@ -34,7 +34,7 @@ public static class DeliveryApiClientExtensions
             configureHttp,
             static options => (options.BaseAddress, options.Timeout));
         return builder
-            .UseDeliveryQueries(static (services, key) => new HttpDeliveryQueries(ApiOf(services), key), nameof(UseDeliveryApiClient))
+            .UseDeliveryQueries(static (services, key) => new HttpDeliveryQueries(ApiOf(services), AttachmentApiOf(services), key), nameof(UseDeliveryApiClient))
             .UseDeliveryCommands(static (services, key) => new HttpDeliveryCommands(ApiOf(services), key), nameof(UseDeliveryApiClient));
     }
 
@@ -48,6 +48,9 @@ public static class DeliveryApiClientExtensions
         ArgumentNullException.ThrowIfNull(baseAddress);
         return builder.UseDeliveryApiClient(options => options.BaseAddress = baseAddress, configureHttp);
     }
+
+    private static DeliveryAttachmentApi AttachmentApiOf(IServiceProvider services) =>
+        new(ApiClientSetup.ClientOf(services, _client), ApiClientSetup.OptionsOf<DeliveryApiClientOptions>(services, Options.DefaultName).Prefix);
 
     private static DeliveryApi ApiOf(IServiceProvider services) =>
         new(ApiClientSetup.ClientOf(services, _client), ApiClientSetup.OptionsOf<DeliveryApiClientOptions>(services, Options.DefaultName).Prefix);

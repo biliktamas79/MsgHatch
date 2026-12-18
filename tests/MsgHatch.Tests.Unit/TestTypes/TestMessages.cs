@@ -40,6 +40,12 @@ public static class TestMessages
             new MessageType("TestEvent"), channel ?? new ChannelId("Test"), new DeliveryTarget(targetKind, targetId),
             "Test:TestEnvelope", contentVersion, flags, TraceParent: null, trace, envelope ?? new TestEnvelope("text"));
 
+    public static OutgoingMessage<TestAttachmentEnvelope> AnOutgoingMessageWithFiles(params TestAttachment[] files) =>
+        new(
+            SchemaVersion: 1, ADeliveryState(id: null), SourceMessageId: Guid.NewGuid(), Tenant: null,
+            new MessageType("TestEvent"), new ChannelId("Test"), new DeliveryTarget(DeliveryTargetKind.User, "u1"),
+            "Test:TestAttachmentEnvelope", ContentVersion: 1, MessageFlags.None, TraceParent: null, Trace: null, new TestAttachmentEnvelope(files));
+
     public static ReceivedMessage<TEvent> AReceivedMessage<TEvent>(
         TEvent domainEvent,
         TenantId? tenant = null,

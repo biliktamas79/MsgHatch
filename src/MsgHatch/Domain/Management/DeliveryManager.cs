@@ -172,6 +172,41 @@ internal sealed class DeliveryManager(
         return history.IsFailure ? history.Failure! : history.Value is { } found ? ContentOf(id, json.Serialize(found.Message)) : NotFound(id);
     }
 
+    public async ValueTask<FailureOr<OutgoingAttachment>> GetOutgoingAttachmentAsync(Guid id, int position, CancellationToken ct)
+    {
+        if (DeliveryRules.CheckAttachmentPosition(position) is { } error)
+        {
+            return error;
+        }
+
+        var history = await outbox.GetAsync(id, ct);
+        if (history.IsFailure)
+        {
+            return history.Failure!;
+        }
+
+        if (history.Value is not { } found)
+        {
+            return NotFound(id);
+        }
+
+        if (found.Message.Content is not IAttachmentEnvelope { Attachments: { } files } || position >= files.Count)
+        {
+            return new Failure(FailureTypes.NotFound, $"The outgoing message {id} has no attachment at the position {position}.");
+        }
+
+        if (attachments is null)
+        {
+            return new Failure(
+                FailureTypes.Unavailable,
+                "The outgoing message has attachments, so the host needs an attachment store to read them. Call UseFileAttachmentStore with the root of the composing host.");
+        }
+
+        var file = files[position];
+        var stream = await attachments.OpenReadAsync(file.Key, ct);
+        return stream.IsFailure ? stream.Failure! : new OutgoingAttachment(file.FileName, file.ContentType, stream.Value);
+    }
+
     public async ValueTask<FailureOr<DeliveryActionResult>> RetryReceivedAsync(InboxQuery query, CancellationToken ct)
     {
         if (DeliveryRules.CheckBulkAction(query) is { } error)

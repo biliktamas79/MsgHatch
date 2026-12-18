@@ -53,6 +53,7 @@ internal static class DeliveryRoutes
     {
         group.MapGet(DeliveryApiRoutes.ReceivedContent, GetReceivedContentAsync);
         group.MapGet(DeliveryApiRoutes.OutgoingContent, GetOutgoingContentAsync);
+        group.MapGet(DeliveryApiRoutes.OutgoingAttachment, GetOutgoingAttachmentAsync);
     }
 
     private static Task<IResult> GetChannelsAsync(HttpContext context) =>
@@ -134,6 +135,15 @@ internal static class DeliveryRoutes
 
     private static Task<IResult> GetOutgoingContentAsync(HttpContext context, Guid id) =>
         RunQueryAsync(context, async queries => Content(await queries.GetOutgoingContentAsync(id, context.RequestAborted)));
+
+    private static Task<IResult> GetOutgoingAttachmentAsync(HttpContext context, Guid id, int position) =>
+        RunQueryAsync(context, async queries =>
+        {
+            var attachment = await queries.GetOutgoingAttachmentAsync(id, position, context.RequestAborted);
+            return attachment.IsFailure
+                ? Problem(attachment.Failure!)
+                : TypedResults.Stream(attachment.Value.Content, attachment.Value.ContentType, attachment.Value.FileName);
+        });
 
     private static Task<IResult> ActOnInboxAsync(
         HttpContext context, Func<IDeliveryCommands, InboxQuery, CancellationToken, ValueTask<FailureOr<DeliveryActionResult>>> action) =>

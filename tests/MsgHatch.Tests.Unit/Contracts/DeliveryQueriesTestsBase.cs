@@ -21,7 +21,7 @@ namespace MsgHatch.Tests.Unit.Contracts;
 /// of the stores. Each implementation gets them with one subclass that only builds it.
 /// </summary>
 /// <typeparam name="T">The implementation.</typeparam>
-public abstract class DeliveryQueriesTestsBase<T>
+public abstract partial class DeliveryQueriesTestsBase<T>
     where T : class, IDeliveryQueries
 {
     private static readonly MessageType _type = new("TestEvent");

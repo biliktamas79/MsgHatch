@@ -1716,3 +1716,28 @@ MsgHatch.Domain.Traffic.ReceivedTraffic.ReceivedTraffic() -> void
 MsgHatch.Domain.Traffic.TrafficScope.TrafficScope() -> void
 MsgHatch.Domain.Traffic.TrafficSecond.TrafficSecond() -> void
 MsgHatch.Domain.Traffic.ITrafficScopeResolver.CompaniesOfAsync(MsgHatch.Domain.Identity.TenantKey tenant, System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Routing.DeliveryTarget>! targets, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string?>!>
+MsgHatch.Domain.Attachments.IAttachmentEnvelope
+MsgHatch.Domain.Attachments.IAttachmentEnvelope.Attachments.get -> System.Collections.Generic.IReadOnlyList<MsgHatch.Domain.Attachments.IAttachmentReference!>?
+MsgHatch.Domain.Attachments.IAttachmentReference
+MsgHatch.Domain.Attachments.IAttachmentReference.ContentType.get -> string!
+MsgHatch.Domain.Attachments.IAttachmentReference.FileName.get -> string!
+MsgHatch.Domain.Attachments.IAttachmentReference.Key.get -> string!
+MsgHatch.Domain.Attachments.IAttachmentReference.Length.get -> long
+MsgHatch.Domain.Management.IDeliveryQueries.GetOutgoingAttachmentAsync(System.Guid id, int position, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.OutgoingAttachment!>>
+MsgHatch.Domain.Management.OutgoingAttachment
+MsgHatch.Domain.Management.OutgoingAttachment.<Clone>$() -> MsgHatch.Domain.Management.OutgoingAttachment!
+MsgHatch.Domain.Management.OutgoingAttachment.Content.get -> System.IO.Stream!
+MsgHatch.Domain.Management.OutgoingAttachment.Content.init -> void
+MsgHatch.Domain.Management.OutgoingAttachment.ContentType.get -> string!
+MsgHatch.Domain.Management.OutgoingAttachment.ContentType.init -> void
+MsgHatch.Domain.Management.OutgoingAttachment.Deconstruct(out string! FileName, out string! ContentType, out System.IO.Stream! Content) -> void
+MsgHatch.Domain.Management.OutgoingAttachment.Equals(MsgHatch.Domain.Management.OutgoingAttachment? other) -> bool
+MsgHatch.Domain.Management.OutgoingAttachment.FileName.get -> string!
+MsgHatch.Domain.Management.OutgoingAttachment.FileName.init -> void
+MsgHatch.Domain.Management.OutgoingAttachment.OutgoingAttachment(string! FileName, string! ContentType, System.IO.Stream! Content) -> void
+override MsgHatch.Domain.Management.OutgoingAttachment.Equals(object? obj) -> bool
+override MsgHatch.Domain.Management.OutgoingAttachment.GetHashCode() -> int
+override MsgHatch.Domain.Management.OutgoingAttachment.ToString() -> string!
+static MsgHatch.Domain.Management.DeliveryRules.CheckAttachmentPosition(int position) -> MsgHatch.Domain.Failures.Failure?
+static MsgHatch.Domain.Management.OutgoingAttachment.operator !=(MsgHatch.Domain.Management.OutgoingAttachment? left, MsgHatch.Domain.Management.OutgoingAttachment? right) -> bool
+static MsgHatch.Domain.Management.OutgoingAttachment.operator ==(MsgHatch.Domain.Management.OutgoingAttachment? left, MsgHatch.Domain.Management.OutgoingAttachment? right) -> bool

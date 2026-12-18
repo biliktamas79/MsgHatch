@@ -163,7 +163,9 @@ internal sealed class RouteGroupHost : IAsyncDisposable
     {
         RoutePatternLiteralPart literal => literal.Content,
         RoutePatternSeparatorPart separator => separator.Content,
-        RoutePatternParameterPart parameter => parameter.ParameterPolicies.Any(static policy => policy.Content == "guid") ? _guidValue : _textValue,
+        RoutePatternParameterPart parameter => parameter.ParameterPolicies.Any(static policy => policy.Content == "guid") ? _guidValue
+            : parameter.ParameterPolicies.Any(static policy => policy.Content == "int") ? "0"
+            : _textValue,
         _ => throw new ArgumentOutOfRangeException(nameof(part), part.PartKind, "The route pattern has a part kind that the test host does not know."),
     };
 }

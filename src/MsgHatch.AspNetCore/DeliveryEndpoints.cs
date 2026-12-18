@@ -47,7 +47,8 @@ public static class DeliveryEndpoints
     /// <summary>
     /// Maps the content routes of <see cref="IDeliveryQueries"/>: <c>GET {prefix}/inbox/{id}/content</c> gives the
     /// received message with its event, and <c>GET {prefix}/outbox/{id}/content</c> the outgoing message with its
-    /// envelope, written with <c>MsgHatchJson</c> (D109). Each route takes the optional query parameter <c>tenantId</c>, which
+    /// envelope, written with <c>MsgHatchJson</c> (D109). <c>GET {prefix}/outbox/{id}/attachments/{position}</c> gives one
+    /// attachment file of an outgoing message with its content type and its file name (D617). Each route takes the optional query parameter <c>tenantId</c>, which
     /// <see cref="DeliveryEndpointOptions.CanAccess"/> of this group must allow (D369). Each route requires authorization,
     /// so the default policy of the host applies, and a host with no authorization serves no route (D474). The host adds its
     /// policy on the returned group, and both policies apply. A host that wants anonymous routes calls
