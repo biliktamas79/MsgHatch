@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using MsgHatch.AdminUI.Blazor;
 using MsgHatch.Domain.Failures;
@@ -291,6 +292,38 @@ public sealed class TemplateFileListPageUnitTests : TemplatePageContext
         // Assert
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".modal .alert-danger")));
         Assert.Equal((row, 1), (row, ApiCalls));
+    }
+
+    [Fact]
+    public void ClickUpload_FileAboveTheMaxFileBytesOfTheOptions_ShowsTheErrorInTheDialogWithNoSave()
+    {
+        // Arrange
+        Services.Configure<TemplateFileOptions>(static options => options.MaxFileBytes = 16);
+        GivenFiles();
+        var cut = AnUploadDialog("terms.pdf", new byte[17]); // one byte above the limit of the options
+
+        // Act
+        cut.Find("[data-action=confirm-upload]").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".modal .alert-danger")));
+        Assert.Equal(1, ApiCalls);
+    }
+
+    [Fact]
+    public void ClickUpload_FileAtTheMaxFileBytesOfTheOptions_SavesItsBytes()
+    {
+        // Arrange
+        Services.Configure<TemplateFileOptions>(static options => options.MaxFileBytes = 16);
+        GivenFiles();
+        Commands.SaveTemplateFileAsync(default, default, default, Xunit.TestContext.Current.CancellationToken).ReturnsForAnyArgs(Ok(new TemplateEntry(FileLookup(), 1)));
+        var cut = AnUploadDialog("terms.pdf", new byte[16]);
+
+        // Act
+        cut.Find("[data-action=confirm-upload]").Click();
+
+        // Assert
+        cut.WaitForAssertion(() => Commands.Received(1).SaveTemplateFileAsync(FileLookup(), Arg.Is<ReadOnlyMemory<byte>>(static content => content.Length == 16), 0, Arg.Any<CancellationToken>()));
     }
 
     [Fact]

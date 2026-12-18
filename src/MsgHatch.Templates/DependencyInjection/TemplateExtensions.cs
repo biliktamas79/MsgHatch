@@ -199,7 +199,8 @@ public static class TemplateExtensions
     /// <summary>
     /// Selects the implementation of <see cref="ITemplateCommands"/>, for example an HTTP client, in place of the in-process
     /// default of the template setup methods, as a scoped tenant service with its logging wrapper (D126, D231, D244). The
-    /// order of the calls does not matter. A second selection gives a setup error.
+    /// order of the calls does not matter. A second selection gives a setup error. It binds <see cref="TemplateFileOptions"/>,
+    /// so an HTTP client and an admin page read the same <see cref="TemplateFileOptions.MaxFileBytes"/> as the manager (D617).
     /// </summary>
     /// <param name="builder">The builder of the setup.</param>
     /// <param name="factory">The factory of the commands of one tenant key. Its service provider gives the tenant services of that key.</param>
@@ -209,6 +210,7 @@ public static class TemplateExtensions
         this MsgHatchBuilder builder, Func<IServiceProvider, TenantKey, ITemplateCommands> factory, string? setupMethod = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        BindTheFileOptions(builder);
         return builder.UseTenantService(ServiceLifetime.Scoped, factory, TemplateLoggers.Wrap, setupMethod ?? nameof(UseTemplateCommands));
     }
 

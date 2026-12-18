@@ -265,6 +265,23 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
         Assert.Equal((row, (int?)expectedCode), (row, saved.Failure?.Type.Code));
     }
 
+    [Theory]
+    [InlineData(16, null, 1)]
+    [InlineData(17, 400, 0)]
+    public async Task SaveTemplateFileAsync_MaxFileBytesOfTheConfiguration_SendsOnlyAFileWithinTheLimit(int bytes, int? expectedCode, int expectedRequests)
+    {
+        // Arrange
+        var handler = new StubHandler(HttpStatusCode.OK, """{"messageType":"Attachments","language":"en","companyId":null,"part":"terms.pdf","kind":"File","version":"1"}""");
+        await using var provider = ClientOn(handler, new Dictionary<string, string?> { ["MsgHatch:TemplateFiles:MaxFileBytes"] = "16" });
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        var saved = await scope.ServiceProvider.GetRequiredService<ITemplateCommands>().SaveTemplateFileAsync(AFileLookup(), new byte[bytes], 0, Ct);
+
+        // Assert
+        Assert.Equal((expectedCode, expectedRequests), (saved.Failure?.Type.Code, handler.Uris.Count));
+    }
+
     [Fact]
     public async Task DeleteTemplateFileAsync_ConnectionThatFails_GivesUnavailable()
     {
@@ -297,8 +314,8 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
         Assert.Equal(FailureTypes.OperationCancelled, file.Failure?.Type);
     }
 
-    private static ServiceProvider ClientOn(HttpMessageHandler handler) =>
-        new ServiceCollection().AddClientHost()
+    private static ServiceProvider ClientOn(HttpMessageHandler handler, IReadOnlyDictionary<string, string?>? configuration = null) =>
+        new ServiceCollection().AddClientHost(configuration)
             .UseTemplateApiClient(HttpManagementHost.BaseAddress, http => http.ConfigurePrimaryHttpMessageHandler(() => handler))
             .Services.Build();
 

@@ -261,6 +261,7 @@ static MsgHatch.Templates.DependencyInjection.TemplateExtensions.UseTenantTempla
 static MsgHatch.Templates.DependencyInjection.TemplateExtensions.WithTemplateSample<TEvent, TPayload>(this MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>! payload, TPayload sample) -> MsgHatch.Domain.DependencyInjection.PayloadBuilder<TEvent, TPayload>!
 static MsgHatch.Templates.Management.TemplateLookupRules.Check(MsgHatch.Templates.TemplateLookup lookup) -> MsgHatch.Domain.Failures.Failure?
 static MsgHatch.Templates.Management.TemplateLookupRules.Check(MsgHatch.Templates.TemplateQuery! query) -> MsgHatch.Domain.Failures.Failure?
+static MsgHatch.Templates.Management.TemplateLookupRules.CheckFileSize(int length, int maxFileBytes) -> MsgHatch.Domain.Failures.Failure?
 static MsgHatch.Templates.Management.TemplateLookupRules.CheckText(string! text) -> MsgHatch.Domain.Failures.Failure?
 static MsgHatch.Templates.Management.TemplatePartInfo.operator !=(MsgHatch.Templates.Management.TemplatePartInfo? left, MsgHatch.Templates.Management.TemplatePartInfo? right) -> bool
 static MsgHatch.Templates.Management.TemplatePartInfo.operator ==(MsgHatch.Templates.Management.TemplatePartInfo? left, MsgHatch.Templates.Management.TemplatePartInfo? right) -> bool

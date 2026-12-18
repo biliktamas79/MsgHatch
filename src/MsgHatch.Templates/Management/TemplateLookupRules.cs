@@ -59,6 +59,15 @@ public static class TemplateLookupRules
             : null;
     }
 
+    /// <summary>Checks the size of a static file of a save (D617): it has at most <see cref="TemplateFileOptions.MaxFileBytes"/> bytes.</summary>
+    /// <param name="length">The count of the bytes of the file.</param>
+    /// <param name="maxFileBytes">The limit of the bytes of one static file, from <see cref="TemplateFileOptions.MaxFileBytes"/>.</param>
+    /// <returns>Null, or <see cref="FailureTypes.ValidationFailed"/>.</returns>
+    public static Failure? CheckFileSize(int length, int maxFileBytes) =>
+        length > maxFileBytes
+            ? Invalid($"A static file must have at most {maxFileBytes} bytes, the option MaxFileBytes of TemplateFileOptions. It has {length}.")
+            : null;
+
     private static Failure? ScopeError(string? scope)
     {
         if (scope is null)

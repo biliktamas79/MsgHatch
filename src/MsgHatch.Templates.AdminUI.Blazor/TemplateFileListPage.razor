@@ -2,9 +2,11 @@
 @attribute [Route(TemplateAdminRoutes.Files)]
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.JSInterop
+@using Microsoft.Extensions.Options
 @inject IServiceProvider Services
 @inject IJSRuntime JS
 @inject TimeProvider Clock
+@inject IOptions<TemplateFileOptions> FileOptions
 @* The static files of the templates (D617): a list with the filters of the language and the company, which apply after a pause of 500 ms, an upload with InputFile, a download through the connection of the page, and a delete. *@
 
 <AdminListPage Title="Template files">
@@ -99,9 +101,6 @@
 
 @code {
     private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(500);
-
-    // ponytail: the page reads at most the default MaxFileBytes of a host; an option of AddMsgHatchTemplatesAdminUI when a host raises MaxFileBytes
-    private const long _maxUploadBytes = TemplateFileOptions.DefaultMaxFileBytes;
 
     private readonly CancellationTokenSource _life = new();
     private FailureOr<IReadOnlyList<TemplateEntry>>? _entries;
@@ -219,7 +218,7 @@
     }
 
     /// <summary>
-    /// Reads the file with the limit of the page, so a larger file gives the error of <see cref="IBrowserFile.OpenReadStream"/>
+    /// Reads the file with the limit <see cref="TemplateFileOptions.MaxFileBytes"/> of the host, so a larger file gives the error of <see cref="IBrowserFile.OpenReadStream"/>
     /// before any call, and then saves it with the version of the stored file of its lookup, or 0 for a new file, so an upload replaces the stored file.
     /// </summary>
     private async Task<Failure?> SaveAsync(TemplateLookup lookup, IBrowserFile file)
@@ -245,7 +244,7 @@
     {
         try
         {
-            await using var stream = file.OpenReadStream(_maxUploadBytes, _life.Token);
+            await using var stream = file.OpenReadStream(FileOptions.Value.MaxFileBytes, _life.Token);
             using var buffer = new MemoryStream((int)file.Size);
             await stream.CopyToAsync(buffer, _life.Token);
             return buffer.ToArray();

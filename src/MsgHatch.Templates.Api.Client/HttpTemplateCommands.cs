@@ -12,7 +12,8 @@ namespace MsgHatch.Templates.Api.Client;
 /// <param name="api">The generated client of the routes.</param>
 /// <param name="files">The client of the routes of the static files.</param>
 /// <param name="key">The tenant key, whose tenant each request sends as <c>tenantId</c>.</param>
-internal sealed class HttpTemplateCommands(TemplateApi api, TemplateFileApi files, TenantKey key) : ITemplateCommands
+/// <param name="maxFileBytes">The limit of the bytes of one static file, from <see cref="TemplateFileOptions.MaxFileBytes"/> of the host.</param>
+internal sealed class HttpTemplateCommands(TemplateApi api, TemplateFileApi files, TenantKey key, int maxFileBytes) : ITemplateCommands
 {
     private string? Tenant => key.Tenant?.Value;
 
@@ -32,7 +33,7 @@ internal sealed class HttpTemplateCommands(TemplateApi api, TemplateFileApi file
         ?? await api.DeleteTemplateAsync(lookup.Type.Name, lookup.Language, lookup.Part, lookup.Kind, lookup.Scope, Tenant, ct).ConfigureAwait(false);
 
     public async ValueTask<FailureOr<TemplateEntry>> SaveTemplateFileAsync(TemplateLookup lookup, ReadOnlyMemory<byte> content, long expectedVersion, CancellationToken ct) =>
-        TemplateLookupRules.CheckFile(lookup) is { } invalid
+        (TemplateLookupRules.CheckFile(lookup) ?? TemplateLookupRules.CheckFileSize(content.Length, maxFileBytes)) is { } invalid
             ? invalid
             : ApiResults.One(
                 await files.SaveTemplateFileAsync(lookup.Language, lookup.Part, content, expectedVersion, lookup.Scope, Tenant, ct).ConfigureAwait(false),

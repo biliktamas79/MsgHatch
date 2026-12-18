@@ -125,7 +125,7 @@ The first registration of a template engine binds `TemplateCacheOptions` from th
 }
 ```
 
-Each template setup method binds `TemplateFileOptions` from the section `TemplateFiles` under the root of `AddMsgHatch`, by default `MsgHatch:TemplateFiles`. The template commands refuse a larger static file, and the file routes of `MsgHatch.Templates.AspNetCore` take the value as the limit of a request body.
+Each template setup method and `UseTemplateCommands` bind `TemplateFileOptions` from the section `TemplateFiles` under the root of `AddMsgHatch`, by default `MsgHatch:TemplateFiles`. The template commands and an HTTP client of the commands refuse a larger static file, and the file routes of `MsgHatch.Templates.AspNetCore` take the value as the limit of a request body.
 
 [//]: # (options: TemplateFileOptions)
 | Option | Type | Default | Rule |

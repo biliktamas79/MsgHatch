@@ -96,7 +96,7 @@ public static class TemplateApiClientExtensions
         return builder.UseTemplateCommands((services, key) =>
         {
             var (api, files) = ApisOf(services, _commandsClient, optionsName);
-            return new HttpTemplateCommands(api, files, key);
+            return new HttpTemplateCommands(api, files, key, services.GetRequiredService<IOptions<TemplateFileOptions>>().Value.MaxFileBytes);
         }, setupMethod);
     }
 

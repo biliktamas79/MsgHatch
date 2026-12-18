@@ -134,6 +134,20 @@ public sealed class TemplateLookupRulesUnitTests
         Assert.Equal(expected, error?.Type.Code);
     }
 
+    [Theory]
+    [InlineData(0, null)]
+    [InlineData(15, null)]
+    [InlineData(16, null)]
+    [InlineData(17, 400)]
+    public void CheckFileSize_LengthAndTheLimit16_GivesTheCodeOfTheLimit(int length, int? expected)
+    {
+        // Act
+        var error = TemplateLookupRules.CheckFileSize(length, maxFileBytes: 16);
+
+        // Assert
+        Assert.Equal(expected, error?.Type.Code);
+    }
+
     [Fact]
     public void CheckAndCheckText_NullArgument_ThrowArgumentNullException()
     {

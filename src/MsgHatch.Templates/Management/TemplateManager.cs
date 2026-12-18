@@ -187,7 +187,7 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
 
     public async ValueTask<FailureOr<TemplateEntry>> SaveTemplateFileAsync(TemplateLookup lookup, ReadOnlyMemory<byte> content, long expectedVersion, CancellationToken ct)
     {
-        var invalid = FileLookupError(lookup) ?? SizeError(content.Length);
+        var invalid = FileLookupError(lookup) ?? TemplateLookupRules.CheckFileSize(content.Length, maxFileBytes);
         if (invalid is not null)
         {
             return invalid;
@@ -269,11 +269,6 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
     private static Failure? LookupError(TemplateLookup lookup) => TemplateLookupRules.Check(lookup) ?? LanguageError(lookup.Language);
 
     private static Failure? FileLookupError(TemplateLookup lookup) => TemplateLookupRules.CheckFile(lookup) ?? LanguageError(lookup.Language);
-
-    private Failure? SizeError(int length) =>
-        length > maxFileBytes
-            ? Invalid($"A static file must have at most {maxFileBytes} bytes, the option MaxFileBytes of TemplateFileOptions. It has {length}.")
-            : null;
 
     private static Failure? LanguageError(string? language) =>
         language is { Length: > 0 } && CultureNames.IsKnown(language)

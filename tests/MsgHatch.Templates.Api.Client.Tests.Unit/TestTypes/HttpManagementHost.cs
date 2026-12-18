@@ -83,6 +83,6 @@ public static class HttpManagementHost
     }
 
     /// <summary>Adds the services of a client host with no role (D230), with the fake clock and the fake logging.</summary>
-    public static MsgHatchBuilder AddClientHost(this IServiceCollection services) =>
-        services.AddTestServices().AddMsgHatch(static o => o.Roles = MsgHatchRoles.None);
+    public static MsgHatchBuilder AddClientHost(this IServiceCollection services, IReadOnlyDictionary<string, string?>? configuration = null) =>
+        services.AddTestServices(configuration: configuration).AddMsgHatch(static o => o.Roles = MsgHatchRoles.None);
 }
