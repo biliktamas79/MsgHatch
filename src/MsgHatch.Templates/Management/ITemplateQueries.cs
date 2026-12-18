@@ -22,6 +22,12 @@ public interface ITemplateQueries
     /// <returns>The text with its key, <see cref="FailureTypes.ValidationFailed"/>, <see cref="FailureTypes.NotFound"/>, or the error of the store.</returns>
     ValueTask<FailureOr<TemplateSource>> GetTemplateAsync(TemplateLookup lookup, CancellationToken ct);
 
+    /// <summary>Reads the bytes of exactly one static file of the store, with no fallback (D617).</summary>
+    /// <param name="lookup">The language, the template scope, and the name of the file, with the message type <see cref="TemplateAttachments.Type"/> and the kind <see cref="TemplatePartKind.File"/>.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The bytes with their key, <see cref="FailureTypes.ValidationFailed"/>, <see cref="FailureTypes.NotFound"/>, or the error of the store.</returns>
+    ValueTask<FailureOr<TemplateFile>> GetTemplateFileAsync(TemplateLookup lookup, CancellationToken ct);
+
     /// <summary>
     /// Gives each declared part of each message type with a template engine, or only of <paramref name="type"/>, with the names
     /// of the engines of the registrations that read it (D220, D240). A message type with no registration gives an empty list.

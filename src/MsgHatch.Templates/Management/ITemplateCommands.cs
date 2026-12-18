@@ -26,4 +26,24 @@ public interface ITemplateCommands
     /// <param name="ct">The cancellation token.</param>
     /// <returns>Null, <see cref="FailureTypes.ValidationFailed"/>, <see cref="FailureTypes.NotFound"/> for no store, or the error of the store.</returns>
     ValueTask<Failure?> DeleteTemplateAsync(TemplateLookup lookup, CancellationToken ct);
+
+    /// <summary>
+    /// Saves the bytes of one static file (D617), when its stored version is the expected version. No engine checks a file,
+    /// because no engine renders it.
+    /// </summary>
+    /// <param name="lookup">The language, the template scope, and the name of the file, with the message type <see cref="TemplateAttachments.Type"/> and the kind <see cref="TemplatePartKind.File"/>.</param>
+    /// <param name="content">The bytes of the file, at most <see cref="TemplateFileOptions.MaxFileBytes"/>.</param>
+    /// <param name="expectedVersion">The version that the caller read, or 0 for a new file.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>
+    /// The entry with the new version, <see cref="FailureTypes.ValidationFailed"/>, <see cref="FailureTypes.NotFound"/> for no
+    /// store, <see cref="FailureTypes.Conflict"/>, or the error of the store.
+    /// </returns>
+    ValueTask<FailureOr<TemplateEntry>> SaveTemplateFileAsync(TemplateLookup lookup, ReadOnlyMemory<byte> content, long expectedVersion, CancellationToken ct);
+
+    /// <summary>Deletes one static file (D617). A missing file is not an error.</summary>
+    /// <param name="lookup">The language, the template scope, and the name of the file.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>Null, <see cref="FailureTypes.ValidationFailed"/>, <see cref="FailureTypes.NotFound"/> for no store, or the error of the store.</returns>
+    ValueTask<Failure?> DeleteTemplateFileAsync(TemplateLookup lookup, CancellationToken ct);
 }

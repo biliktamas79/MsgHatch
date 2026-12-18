@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Templates.DependencyInjection;
@@ -14,7 +15,8 @@ namespace MsgHatch.Templates.Management;
 /// <param name="store">The template store of the key, or null when none is registered.</param>
 /// <param name="setup">The registrations of the template engines.</param>
 /// <param name="tenantServices">The service provider of the tenant services of the key, which gives the engines of the key.</param>
-internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup, IServiceProvider tenantServices)
+/// <param name="maxFileBytes">The limit of the bytes of a static file, from <see cref="TemplateFileOptions.MaxFileBytes"/>.</param>
+internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup, IServiceProvider tenantServices, int maxFileBytes)
     : ITemplateQueries, ITemplateCommands
 {
     private const string _partialsEngineName = "liquid";
@@ -25,7 +27,8 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
         return new TemplateManager(
             key == TenantKey.None ? services.GetService<ITemplateStore>() : services.GetKeyedService<ITemplateStore>(key),
             services.GetRequiredService<TemplateSetup>(),
-            tenantServices);
+            tenantServices,
+            services.GetRequiredService<IOptions<TemplateFileOptions>>().Value.MaxFileBytes);
     }
 
     public async ValueTask<FailureOr<IReadOnlyList<TemplateEntry>>> GetTemplatesAsync(TemplateQuery query, CancellationToken ct)
@@ -69,6 +72,25 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
         return source.Value is { } found
             ? found with { VersionText = store.RenderVersion(found.Key.Version) }
             : new Failure(FailureTypes.NotFound, $"No {lookup.Kind} {lookup.Part} template of {lookup.Type.Name} in the language {lookup.Language} exists in this store.");
+    }
+
+    public async ValueTask<FailureOr<TemplateFile>> GetTemplateFileAsync(TemplateLookup lookup, CancellationToken ct)
+    {
+        var invalid = FileLookupError(lookup);
+        if (invalid is not null)
+        {
+            return invalid;
+        }
+
+        if (store is null)
+        {
+            return NoStore();
+        }
+
+        var file = await store.FindFileAsync(lookup, ct);
+        return file.IsFailure ? file.Failure
+            : file.Value is { } found ? found
+            : new Failure(FailureTypes.NotFound, $"No static file {lookup.Part} in the language {lookup.Language} exists in this store.");
     }
 
     public ValueTask<FailureOr<IReadOnlyList<TemplatePartInfo>>> GetTemplatePartsAsync(MessageType? type, CancellationToken ct)
@@ -163,6 +185,30 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
         return writer.IsFailure ? writer.Failure : await writer.Value.DeleteAsync(lookup, ct);
     }
 
+    public async ValueTask<FailureOr<TemplateEntry>> SaveTemplateFileAsync(TemplateLookup lookup, ReadOnlyMemory<byte> content, long expectedVersion, CancellationToken ct)
+    {
+        var invalid = FileLookupError(lookup) ?? SizeError(content.Length);
+        if (invalid is not null)
+        {
+            return invalid;
+        }
+
+        var writer = Writer();
+        return writer.IsFailure ? writer.Failure : WithVersionText(await writer.Value.SaveFileAsync(lookup, content, expectedVersion, ct));
+    }
+
+    public async ValueTask<Failure?> DeleteTemplateFileAsync(TemplateLookup lookup, CancellationToken ct)
+    {
+        var invalid = FileLookupError(lookup);
+        if (invalid is not null)
+        {
+            return invalid;
+        }
+
+        var writer = Writer();
+        return writer.IsFailure ? writer.Failure : await writer.Value.DeleteFileAsync(lookup, ct);
+    }
+
     private async ValueTask<FailureOr<IReadOnlyList<TemplateIssue>>> IssuesOfAsync(TemplateLookup lookup, string text, CancellationToken ct)
     {
         var readers = lookup.Type == TemplatePartials.Type ? RegistrationsThatReadPartials() : RegistrationsThatRead(lookup);
@@ -221,6 +267,13 @@ internal sealed class TemplateManager(ITemplateStore? store, TemplateSetup setup
     }
 
     private static Failure? LookupError(TemplateLookup lookup) => TemplateLookupRules.Check(lookup) ?? LanguageError(lookup.Language);
+
+    private static Failure? FileLookupError(TemplateLookup lookup) => TemplateLookupRules.CheckFile(lookup) ?? LanguageError(lookup.Language);
+
+    private Failure? SizeError(int length) =>
+        length > maxFileBytes
+            ? Invalid($"A static file must have at most {maxFileBytes} bytes, the option MaxFileBytes of TemplateFileOptions. It has {length}.")
+            : null;
 
     private static Failure? LanguageError(string? language) =>
         language is { Length: > 0 } && CultureNames.IsKnown(language)

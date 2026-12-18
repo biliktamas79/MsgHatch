@@ -15,7 +15,7 @@ public sealed class ReadmeUnitTests
     public void Readme_Snippets_EqualTheirSources() => ReadmeCheck.AssertSnippets();
 
     [Fact]
-    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables(typeof(FileTemplateOptions), typeof(TemplateCacheOptions));
+    public void Readme_OptionsTables_NameEachOption() => ReadmeCheck.AssertOptionsTables(typeof(FileTemplateOptions), typeof(TemplateCacheOptions), typeof(TemplateFileOptions));
 
     [Fact]
     public async Task UseFileTemplates_SettingsOfTheReadme_ResolvesTheTemplateStore()
@@ -49,6 +49,21 @@ public sealed class ReadmeUnitTests
 
         // Assert
         Assert.Equal(2048, options.MaxEntries);
+    }
+
+    [Fact]
+    public async Task UseFileTemplates_FileSettingsOfTheReadme_BindTheMaxFileBytes()
+    {
+        // Arrange
+        var services = TestHost.CreateServices(configuration: ReadmeCheck.ReadSettings("template-file-options.json"));
+        services.AddMsgHatch().UseInMemoryStores().UseFileTemplates("Templates");
+        await using var provider = services.Build();
+
+        // Act
+        var options = provider.GetRequiredService<IOptions<TemplateFileOptions>>().Value;
+
+        // Assert
+        Assert.Equal(2_097_152, options.MaxFileBytes);
     }
 
     [Fact]

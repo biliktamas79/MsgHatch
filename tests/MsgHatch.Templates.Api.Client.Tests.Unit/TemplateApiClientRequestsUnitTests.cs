@@ -37,6 +37,12 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
         ["a save with a company id whose folder name has 256 characters"] = static async (_, commands) =>
             (await commands.SaveTemplateAsync(ALookup(scope: new string('A', 128)), "Text", 0, Ct)).Failure,
         ["a delete with a part that starts with a digit"] = static async (_, commands) => await commands.DeleteTemplateAsync(ALookup(part: "1subject"), Ct),
+        ["a read of a text of the kind File"] = static async (queries, _) => (await queries.GetTemplateAsync(ALookup() with { Kind = TemplatePartKind.File }, Ct)).Failure,
+        ["a read of a file with a capital letter"] = static async (queries, _) => (await queries.GetTemplateFileAsync(AFileLookup("Terms.pdf"), Ct)).Failure,
+        ["a save of a file of another message type"] = static async (_, commands) =>
+            (await commands.SaveTemplateFileAsync(AFileLookup() with { Type = _type }, new byte[] { 1 }, 0, Ct)).Failure,
+        ["a delete of a file of the kind PlainText"] = static async (_, commands) =>
+            await commands.DeleteTemplateFileAsync(AFileLookup() with { Kind = TemplatePartKind.PlainText }, Ct),
     };
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -205,7 +211,93 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
                 wrapper.Any(static record => record.GetStructuredStateValue("CompanyId") == companyId)));
     }
 
-    private static ServiceProvider ClientOn(StubHandler handler) =>
+    [Fact]
+    public async Task GetTemplateFileAsync_ResponseWithTheVersionAsTheETag_GivesTheBytesAndTheVersionFromTheRouteOfTheFile_D617()
+    {
+        // Arrange
+        const string fileHex = "25504446";
+        var handler = new BytesHandler(HttpStatusCode.OK, Convert.FromHexString(fileHex), "\"638000000000000001\"");
+        await using var provider = ClientOn(handler);
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        var file = await scope.ServiceProvider.GetRequiredService<ITemplateQueries>().GetTemplateFileAsync(AFileLookup(scope: "acme 1", language: "hu-HU"), Ct);
+
+        // Assert
+        Assert.Equal(
+            ("/templates/files/hu-HU/terms.pdf?companyId=acme%201", fileHex, 638_000_000_000_000_001),
+            (Assert.Single(handler.Uris).PathAndQuery, Convert.ToHexString(file.Value.Content.Span), file.Value.Key.Version));
+    }
+
+    [Theory]
+    [InlineData("no ETag", null)]
+    [InlineData("a weak ETag", "W/\"1\"")]
+    [InlineData("an ETag that is not a number", "\"v1\"")]
+    public async Task GetTemplateFileAsync_ResponseWithNoVersion_GivesSerializationFailed(string row, string? entityTag)
+    {
+        // Arrange
+        await using var provider = ClientOn(new BytesHandler(HttpStatusCode.OK, [1], entityTag));
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        var file = await scope.ServiceProvider.GetRequiredService<ITemplateQueries>().GetTemplateFileAsync(AFileLookup(), Ct);
+
+        // Assert
+        Assert.Equal((row, FailureTypes.SerializationFailed), (row, file.Failure?.Type));
+    }
+
+    [Theory]
+    [InlineData("a 413 of the host with no body", 413, "", 400)]
+    [InlineData("a 413 of the host with a problem with no error type", 413, """{"title":"Payload Too Large","status":413}""", 400)]
+    [InlineData("a problem of the API with its type", 409, """{"status":409,"detail":"Stored.","errorType":{"code":409,"name":"Conflict","isTransient":false}}""", 409)]
+    [InlineData("a 503 of the host", 503, """{"title":"Service Unavailable","status":503}""", 503)]
+    [InlineData("a 500 of the host with a body that is not JSON", 500, "<html>Error</html>", 500)]
+    public async Task SaveTemplateFileAsync_ProblemResponse_GivesTheErrorTypeOfTheRow(string row, int status, string body, int expectedCode)
+    {
+        // Arrange
+        await using var provider = ClientOn(new StubHandler((HttpStatusCode)status, body));
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        var saved = await scope.ServiceProvider.GetRequiredService<ITemplateCommands>().SaveTemplateFileAsync(AFileLookup(), new byte[] { 1 }, 0, Ct);
+
+        // Assert
+        Assert.Equal((row, (int?)expectedCode), (row, saved.Failure?.Type.Code));
+    }
+
+    [Fact]
+    public async Task DeleteTemplateFileAsync_ConnectionThatFails_GivesUnavailable()
+    {
+        // Arrange
+        await using var provider = new ServiceCollection().AddClientHost()
+            .UseTemplateApiClient(HttpManagementHost.BaseAddress, static http => http.ConfigurePrimaryHttpMessageHandler(static () => new FailingHandler()))
+            .Services.Build();
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        var error = await scope.ServiceProvider.GetRequiredService<ITemplateCommands>().DeleteTemplateFileAsync(AFileLookup(), Ct);
+
+        // Assert
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
+    }
+
+    [Fact]
+    public async Task GetTemplateFileAsync_CancelledToken_GivesOperationCancelled()
+    {
+        // Arrange
+        await using var provider = ClientOn(new BytesHandler(HttpStatusCode.OK, [1], "\"1\""));
+        await using var scope = provider.CreateAsyncScope();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await cancellation.CancelAsync();
+
+        // Act
+        var file = await scope.ServiceProvider.GetRequiredService<ITemplateQueries>().GetTemplateFileAsync(AFileLookup(), cancellation.Token);
+
+        // Assert
+        Assert.Equal(FailureTypes.OperationCancelled, file.Failure?.Type);
+    }
+
+    private static ServiceProvider ClientOn(HttpMessageHandler handler) =>
         new ServiceCollection().AddClientHost()
             .UseTemplateApiClient(HttpManagementHost.BaseAddress, http => http.ConfigurePrimaryHttpMessageHandler(() => handler))
             .Services.Build();
@@ -216,4 +308,33 @@ public sealed class TemplateApiClientRequestsUnitTests(TemplateFolder folder) : 
 
     private static TemplateLookup ALookup(string language = "en", string? scope = null, string part = "subject") =>
         new(_type, language, scope, part, TemplatePartKind.PlainText);
+
+    private static TemplateLookup AFileLookup(string name = "terms.pdf", string? scope = null, string language = "en") =>
+        new(TemplateAttachments.Type, language, scope, name, TemplatePartKind.File);
+
+    /// <summary>A primary HTTP handler that gives each request the same bytes with an optional ETag, and records the URI of each request.</summary>
+    private sealed class BytesHandler(HttpStatusCode status, byte[] content, string? entityTag) : HttpMessageHandler
+    {
+        public List<Uri> Uris { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Uris.Add(request.RequestUri!);
+            var response = new HttpResponseMessage(status) { Content = new ByteArrayContent(content) };
+            if (entityTag is not null)
+            {
+                response.Headers.TryAddWithoutValidation("ETag", entityTag);
+            }
+
+            return Task.FromResult(response);
+        }
+    }
+
+    /// <summary>A primary HTTP handler whose connection fails.</summary>
+    private sealed class FailingHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new HttpRequestException(HttpRequestError.ConnectionError, "The connection failed.");
+    }
 }

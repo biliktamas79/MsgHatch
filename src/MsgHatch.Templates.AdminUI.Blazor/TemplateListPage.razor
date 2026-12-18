@@ -220,7 +220,8 @@
     }
 
     private bool MatchesTheListFilters(TemplateEntry entry) =>
-        (OptionalOf(_languageFilter) is not { } language || string.Equals(entry.Lookup.Language, language, StringComparison.OrdinalIgnoreCase))
+        entry.Lookup.Kind != TemplatePartKind.File
+        && (OptionalOf(_languageFilter) is not { } language || string.Equals(entry.Lookup.Language, language, StringComparison.OrdinalIgnoreCase))
         && (_partFilter.Length == 0 || string.Equals(entry.Lookup.Part, _partFilter, StringComparison.Ordinal))
         && (_kindFilter.Length == 0 || string.Equals(entry.Lookup.Kind.ToString(), _kindFilter, StringComparison.Ordinal));
 

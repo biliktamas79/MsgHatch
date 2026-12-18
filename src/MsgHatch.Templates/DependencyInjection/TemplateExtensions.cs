@@ -242,10 +242,26 @@ public static class TemplateExtensions
         IServiceProvider tenantServices, TemplateLookup lookup, string text, object sample, CancellationToken ct) =>
         tenantServices.GetRequiredService<ITemplateEngine<TPayload>>().RenderAsync(lookup, text, (TPayload)sample, ct);
 
-    private static MsgHatchBuilder AddManager(MsgHatchBuilder builder) =>
-        builder
+    private static MsgHatchBuilder AddManager(MsgHatchBuilder builder)
+    {
+        BindTheFileOptions(builder);
+        return builder
             .AddDefaultTenantService<ITemplateQueries>(ServiceLifetime.Scoped, TemplateManager.For, TemplateLoggers.Wrap)
             .AddDefaultTenantService<ITemplateCommands>(ServiceLifetime.Scoped, TemplateManager.For, TemplateLoggers.Wrap);
+    }
+
+    private static void BindTheFileOptions(MsgHatchBuilder builder)
+    {
+        var setup = TemplateSetup.Of(builder.Services);
+        if (setup.BindsTheFileOptions)
+        {
+            return;
+        }
+
+        setup.BindsTheFileOptions = true;
+        builder.Services.AddOptions<TemplateFileOptions>().BindConfiguration(builder.SectionPathOf(TemplateFileOptions.SectionKey)).ValidateOnStart();
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TemplateFileOptions>, TemplateFileOptionsValidator>());
+    }
 
     private static void BindTheCacheOptions(MsgHatchBuilder builder)
     {

@@ -64,4 +64,29 @@ internal static partial class Log
     public static partial void FindFileFailed(
         this ILogger logger, LogLevel level, string? companyId, string? tenant, double elapsedMs, int errorCode, string errorName, string? errorMessage,
         Exception? exception);
+
+    [LoggerMessage(
+        EventId = 2035, Level = LogLevel.Information,
+        Message = "Template store of tenant {Tenant} saved the {Language} static file {Name} for the company {CompanyId} as version {Version} with {Bytes} bytes in {ElapsedMs} ms")]
+    public static partial void SaveFileSucceeded(
+        this ILogger logger, string language, string name, long version, int bytes, string? companyId, string? tenant, double elapsedMs);
+
+    [LoggerMessage(
+        EventId = 2036,
+        Message = "Template store of tenant {Tenant} failed to save the {Language} static file {Name} for the company {CompanyId} after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+    public static partial void SaveFileFailed(
+        this ILogger logger, LogLevel level, string language, string name, string? companyId, string? tenant, double elapsedMs, int errorCode, string errorName,
+        string? errorMessage, Exception? exception);
+
+    [LoggerMessage(
+        EventId = 2037, Level = LogLevel.Information,
+        Message = "Template store of tenant {Tenant} deleted the {Language} static file {Name} for the company {CompanyId} in {ElapsedMs} ms")]
+    public static partial void DeleteFileSucceeded(this ILogger logger, string language, string name, string? companyId, string? tenant, double elapsedMs);
+
+    [LoggerMessage(
+        EventId = 2038,
+        Message = "Template store of tenant {Tenant} failed to delete the {Language} static file {Name} for the company {CompanyId} after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+    public static partial void DeleteFileFailed(
+        this ILogger logger, LogLevel level, string language, string name, string? companyId, string? tenant, double elapsedMs, int errorCode, string errorName,
+        string? errorMessage, Exception? exception);
 }

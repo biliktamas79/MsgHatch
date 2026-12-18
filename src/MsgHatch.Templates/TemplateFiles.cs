@@ -57,6 +57,23 @@ internal static class TemplateFiles
         return FileNameOf(lookup) == fileName ? lookup : null;
     }
 
+    /// <summary>
+    /// Gives the lookup of the name of a static file <c>{language}.{name}</c> in the folder <c>Attachments</c> of a scope
+    /// (D613), the reverse of <see cref="AttachmentPathOf"/>. A name that the library does not make from a lookup, for example
+    /// the temporary file of a save, has no lookup.
+    /// </summary>
+    public static TemplateLookup? AttachmentLookupOf(string fileName, string? scope)
+    {
+        var dot = fileName.IndexOf('.', StringComparison.Ordinal);
+        if (dot <= 0 || !TemplateAttachments.IsValidName(fileName[(dot + 1)..]))
+        {
+            return null;
+        }
+
+        var lookup = new TemplateLookup(TemplateAttachments.Type, Uri.UnescapeDataString(fileName[..dot]), scope, fileName[(dot + 1)..], TemplatePartKind.File);
+        return AttachmentNameOf(lookup) == fileName ? lookup : null;
+    }
+
     private static TemplatePartKind? KindOf(string extension) =>
         extension switch
         {

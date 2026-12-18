@@ -310,3 +310,17 @@ static MsgHatch.Templates.TemplateSource.operator ==(MsgHatch.Templates.Template
 ~override MsgHatch.Templates.TemplateRequest.Equals(object obj) -> bool
 ~override MsgHatch.Templates.TemplateRequest.ToString() -> string
 MsgHatch.Templates.TemplateQuery.TemplateQuery() -> void
+MsgHatch.Templates.FileSystemTemplateStore.DeleteFileAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Templates.FileSystemTemplateStore.SaveFileAsync(MsgHatch.Templates.TemplateLookup lookup, System.ReadOnlyMemory<byte> content, long expectedVersion, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateEntry!>>
+MsgHatch.Templates.ITemplateWriter.DeleteFileAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Templates.ITemplateWriter.SaveFileAsync(MsgHatch.Templates.TemplateLookup lookup, System.ReadOnlyMemory<byte> content, long expectedVersion, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateEntry!>>
+MsgHatch.Templates.Management.ITemplateCommands.DeleteTemplateFileAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Templates.Management.ITemplateCommands.SaveTemplateFileAsync(MsgHatch.Templates.TemplateLookup lookup, System.ReadOnlyMemory<byte> content, long expectedVersion, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateEntry!>>
+MsgHatch.Templates.Management.ITemplateQueries.GetTemplateFileAsync(MsgHatch.Templates.TemplateLookup lookup, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Templates.TemplateFile!>>
+MsgHatch.Templates.TemplateFileOptions
+MsgHatch.Templates.TemplateFileOptions.MaxFileBytes.get -> int
+MsgHatch.Templates.TemplateFileOptions.MaxFileBytes.set -> void
+MsgHatch.Templates.TemplateFileOptions.TemplateFileOptions() -> void
+const MsgHatch.Templates.TemplateFileOptions.DefaultMaxFileBytes = 10485760 -> int
+const MsgHatch.Templates.TemplateFileOptions.SectionKey = "TemplateFiles" -> string!
+static MsgHatch.Templates.Management.TemplateLookupRules.CheckFile(MsgHatch.Templates.TemplateLookup lookup) -> MsgHatch.Domain.Failures.Failure?

@@ -28,6 +28,8 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
 
     private static readonly TemplateLookup _lookup = new(new MessageType("TestEvent"), "en", Scope: null, "subject", TemplatePartKind.PlainText);
     private static readonly TemplateLookup _companyLookup = _lookup with { Scope = _scope };
+    private static readonly TemplateLookup _fileLookup = new(TemplateAttachments.Type, "hu-HU", _scope, "terms.pdf", TemplatePartKind.File);
+    private static readonly byte[] _fileBytes = [0x25, 0x50, 0x44, 0x46];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -48,6 +50,9 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
         { "PreviewTemplate", 2029, LogLevelOf(LogLevel.Debug) },
         { "SaveTemplate", 2025, LogLevelOf(LogLevel.Debug) },
         { "DeleteTemplate", 2027, LogLevelOf(LogLevel.Debug) },
+        { "GetTemplateFile", 2039, LogLevelOf(LogLevel.Debug) },
+        { "SaveTemplateFile", 2041, LogLevelOf(LogLevel.Debug) },
+        { "DeleteTemplateFile", 2043, LogLevelOf(LogLevel.Debug) },
     };
 
     public static TheoryData<string, int, string?> CompanySuccessRows => new()
@@ -81,6 +86,9 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
         { "PreviewTemplate", 2030, LogLevelOf(LogLevel.Warning) },
         { "SaveTemplate", 2026, LogLevelOf(LogLevel.Warning) },
         { "DeleteTemplate", 2028, LogLevelOf(LogLevel.Warning) },
+        { "GetTemplateFile", 2040, LogLevelOf(LogLevel.Warning) },
+        { "SaveTemplateFile", 2042, LogLevelOf(LogLevel.Warning) },
+        { "DeleteTemplateFile", 2044, LogLevelOf(LogLevel.Warning) },
     };
 
     [Fact]
@@ -246,6 +254,29 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
             (operation, record.Id.Id, record.GetStructuredStateValue("MessageType"), record.GetStructuredStateValue("CompanyId")));
     }
 
+    [Theory]
+    [InlineData("GetTemplateFile", 2039, "4")]
+    [InlineData("SaveTemplateFile", 2041, "4")]
+    [InlineData("DeleteTemplateFile", 2043, null)]
+    public async Task Operation_StaticFile_LogsTheLanguageTheNameTheCompanyAndTheBytes_D617(string operation, int eventId, string? bytes)
+    {
+        // Arrange
+        var queries = SucceedingQueries();
+        var commands = SucceedingCommands();
+        await using var provider = HostWith(b => b.UseTemplateQueries((_, _) => queries).UseTemplateCommands((_, _) => commands), false, true);
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        await CallAsync(scope.ServiceProvider, TenantKey.None, operation);
+
+        // Assert
+        var record = Assert.Single(ManagementRecords(provider));
+        Assert.Equal(
+            (operation, eventId, "hu-HU", "terms.pdf", _scope, bytes),
+            (operation, record.Id.Id, record.GetStructuredStateValue("Language"), record.GetStructuredStateValue("Name"), record.GetStructuredStateValue("CompanyId"),
+                record.GetStructuredStateValue("Bytes")));
+    }
+
     [Fact]
     public async Task PreviewTemplateAsync_TemplateInvalid_LogsItsEventIdAtTheInformationLevel()
     {
@@ -303,6 +334,9 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
             "CheckTemplate" => queries.Received(1).CheckTemplateAsync(_lookup, "Text", Ct).AsTask(),
             "PreviewTemplate" => queries.Received(1).PreviewTemplateAsync(_lookup, "Text", Ct).AsTask(),
             "SaveTemplate" => commands.Received(1).SaveTemplateAsync(_lookup, "Text", 0, Ct).AsTask(),
+            "GetTemplateFile" => queries.Received(1).GetTemplateFileAsync(_fileLookup, Ct).AsTask(),
+            "SaveTemplateFile" => commands.Received(1).SaveTemplateFileAsync(_fileLookup, Arg.Any<ReadOnlyMemory<byte>>(), 0, Ct).AsTask(),
+            "DeleteTemplateFile" => commands.Received(1).DeleteTemplateFileAsync(_fileLookup, Ct).AsTask(),
             _ => commands.Received(1).DeleteTemplateAsync(_lookup, Ct).AsTask(),
         };
     }
@@ -313,7 +347,7 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
     }
 
     private static List<FakeLogRecord> ManagementRecords(IServiceProvider provider) =>
-        [.. provider.LogRecords().Where(static record => record.Id.Id is >= 2017 and <= 2030)];
+        [.. provider.LogRecords().Where(static record => record.Id.Id is (>= 2017 and <= 2030) or (>= 2039 and <= 2044))];
 
     private static ITemplateQueries SucceedingQueries()
     {
@@ -326,6 +360,8 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
             ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateIssue>>.ForValue([new TemplateIssue("Secret issue", 1, 1)])));
         queries.PreviewTemplateAsync(default, default!, default).ReturnsForAnyArgs(
             ValueTask.FromResult(FailureOr<IReadOnlyList<TemplatePreview>>.ForValue([new TemplatePreview("Email:Secret", "Secret preview")])));
+        queries.GetTemplateFileAsync(default, default).ReturnsForAnyArgs(
+            ValueTask.FromResult(FailureOr<TemplateFile>.ForValue(new TemplateFile(new TemplateKey("terms", 1), _fileBytes))));
         return queries;
     }
 
@@ -335,6 +371,9 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
         commands.SaveTemplateAsync(default, default!, default, default).ReturnsForAnyArgs(
             static call => ValueTask.FromResult(FailureOr<TemplateEntry>.ForValue(new TemplateEntry(call.ArgAt<TemplateLookup>(0), 2))));
         commands.DeleteTemplateAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
+        commands.SaveTemplateFileAsync(default, default, default, default).ReturnsForAnyArgs(
+            static call => ValueTask.FromResult(FailureOr<TemplateEntry>.ForValue(new TemplateEntry(call.ArgAt<TemplateLookup>(0), 3))));
+        commands.DeleteTemplateFileAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
         return commands;
     }
 
@@ -346,6 +385,7 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
         queries.GetTemplatePartsAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplatePartInfo>>.ForFailure(error)));
         queries.CheckTemplateAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateIssue>>.ForFailure(error)));
         queries.PreviewTemplateAsync(default, default!, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<IReadOnlyList<TemplatePreview>>.ForFailure(error)));
+        queries.GetTemplateFileAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TemplateFile>.ForFailure(error)));
         return queries;
     }
 
@@ -354,6 +394,8 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
         var commands = Substitute.For<ITemplateCommands>();
         commands.SaveTemplateAsync(default, default!, default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TemplateEntry>.ForFailure(error)));
         commands.DeleteTemplateAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
+        commands.SaveTemplateFileAsync(default, default, default, default).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TemplateEntry>.ForFailure(error)));
+        commands.DeleteTemplateFileAsync(default, default).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
         return commands;
     }
 
@@ -369,6 +411,9 @@ public sealed class TemplateSelectionsUnitTests(TemplateFolder folder) : IClassF
             "CheckTemplate" => (await queries.CheckTemplateAsync(_lookup, "Text", Ct)).Failure,
             "PreviewTemplate" => (await queries.PreviewTemplateAsync(_lookup, "Text", Ct)).Failure,
             "SaveTemplate" => (await commands.SaveTemplateAsync(_lookup, "Text", 0, Ct)).Failure,
+            "GetTemplateFile" => (await queries.GetTemplateFileAsync(_fileLookup, Ct)).Failure,
+            "SaveTemplateFile" => (await commands.SaveTemplateFileAsync(_fileLookup, _fileBytes, 0, Ct)).Failure,
+            "DeleteTemplateFile" => await commands.DeleteTemplateFileAsync(_fileLookup, Ct),
             _ => await commands.DeleteTemplateAsync(_lookup, Ct),
         };
     }

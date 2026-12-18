@@ -41,6 +41,20 @@ public sealed class TemplateListPageUnitTests : TemplatePageContext
     }
 
     [Fact]
+    public void Render_TemplateAndStaticFile_ShowsOnlyTheRowOfTheTemplate_D617()
+    {
+        // Arrange
+        var file = new TemplateLookup(TemplateAttachments.Type, "en", Scope: null, "terms.pdf", TemplatePartKind.File);
+        GivenTemplates(new TemplateEntry(Lookup(), 7), new TemplateEntry(file, 3));
+
+        // Act
+        var cut = Render<TemplateListPage>();
+
+        // Assert
+        Assert.Equal("Requests", Assert.Single(cut.FindAll("tr[data-row]")).Children[0].TextContent);
+    }
+
+    [Fact]
     public void Render_Page_HasTheListLayoutWithTheFiltersInTheToolbar()
     {
         // Arrange

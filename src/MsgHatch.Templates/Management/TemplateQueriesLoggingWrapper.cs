@@ -37,6 +37,27 @@ internal sealed class TemplateQueriesLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public async ValueTask<FailureOr<TemplateFile>> GetTemplateFileAsync(TemplateLookup lookup, CancellationToken ct)
+    {
+        var started = time.GetTimestamp();
+        var result = await inner.GetTemplateFileAsync(lookup, ct);
+        var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
+        if (result.IsFailure)
+        {
+            var level = FailureLogLevels.For(result.Failure);
+            logger.GetTemplateFileFailed(
+                level, lookup.Language, lookup.Part, lookup.Scope, Tenant, elapsedMs, result.Failure.Type.Code,
+                result.Failure.Type.Name, result.Failure.Message);
+        }
+        else
+        {
+            logger.GetTemplateFileSucceeded(lookup.Language, lookup.Part, result.Value.Content.Length, lookup.Scope, Tenant, elapsedMs);
+        }
+
+        return result;
+    }
+
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<FailureOr<TemplateSource>> GetTemplateAsync(TemplateLookup lookup, CancellationToken ct)
     {
         var started = time.GetTimestamp();

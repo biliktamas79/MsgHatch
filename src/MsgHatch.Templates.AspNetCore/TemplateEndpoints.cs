@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Templates.Management;
 
@@ -19,7 +21,10 @@ public static class TemplateEndpoints
     /// returned group, for example with <c>.RequireAuthorization("TemplateAdmin")</c>, and both policies apply. A host that
     /// wants anonymous routes calls <c>.AllowAnonymous()</c> on the returned group. A request body has at most 8 MiB, and a
     /// larger body gives 413 (D385, D478). A <c>POST</c> or a <c>PUT</c> with no readable JSON content type gives 415, and so
-    /// does a <c>DELETE</c> with a body that is not JSON (D487).
+    /// does a <c>DELETE</c> with a body that is not JSON (D487). The routes of the static files at
+    /// <c>{prefix}/files/{language}/{name}</c> read, save, and delete the bytes of one file as <c>application/octet-stream</c>
+    /// (D617): a body has at most <see cref="TemplateFileOptions.MaxFileBytes"/>, and a <c>PUT</c> with another content type
+    /// gives 415.
     /// </summary>
     /// <param name="routes">The endpoint route builder, for example the web application.</param>
     /// <param name="prefix">The path of the route group.</param>
@@ -32,9 +37,12 @@ public static class TemplateEndpoints
         ArgumentNullException.ThrowIfNull(prefix);
         var options = new TemplateEndpointOptions();
         configure?.Invoke(options);
-        var group = routes.MapGroup(prefix).WithMetadata(options, new BodySizeLimit(BodySizeLimit.Templates)).RequireAuthorization()
-            .AddEndpointFilter(JsonRequests.RequireJsonContentTypeAsync);
-        TemplateRoutes.MapTo(group);
+        var maxFileBytes = routes.ServiceProvider.GetRequiredService<IOptions<TemplateFileOptions>>().Value.MaxFileBytes;
+        var group = routes.MapGroup(prefix).WithMetadata(options).RequireAuthorization();
+        TemplateRoutes.MapTo(
+            group.MapGroup(string.Empty).WithMetadata(new BodySizeLimit(BodySizeLimit.Templates)).AddEndpointFilter(JsonRequests.RequireJsonContentTypeAsync));
+        TemplateRoutes.MapFilesTo(
+            group.MapGroup(string.Empty).WithMetadata(new BodySizeLimit(maxFileBytes)).AddEndpointFilter(TemplateRoutes.RequireOctetStreamContentTypeAsync));
         return group;
     }
 }

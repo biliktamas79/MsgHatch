@@ -163,24 +163,39 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
             return ValueTask.FromResult<FailureOr<TemplateEntry>>(missing);
         }
 
-        try
-        {
-            lock (_writeLock)
-            {
-                return ValueTask.FromResult(Save(lookup, path, text, expectedVersion));
-            }
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return ValueTask.FromResult<FailureOr<TemplateEntry>>(Unavailable(exception));
-        }
+        return ValueTask.FromResult(SaveUnderTheLock(lookup, path, temporaryPath => File.WriteAllText(temporaryPath, text), expectedVersion));
     }
 
     /// <inheritdoc/>
-    public ValueTask<Failure?> DeleteAsync(TemplateLookup lookup, CancellationToken ct)
+    /// <remarks>It writes the file <c>[{Scope}/]Attachments/{language}.{name}</c> as a template text: through a temporary file and a move.</remarks>
+    public ValueTask<FailureOr<TemplateEntry>> SaveFileAsync(TemplateLookup lookup, ReadOnlyMemory<byte> content, long expectedVersion, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var path = TemplateFiles.PathOf(_rootPath, lookup);
+        var path = TemplateFiles.AttachmentPathOf(_rootPath, lookup);
+        if (path is null)
+        {
+            return ValueTask.FromResult<FailureOr<TemplateEntry>>(new Failure(
+                FailureTypes.ValidationFailed,
+                "A static file must have a valid name, and a template scope that is null or a company id that is not empty. This lookup has no file."));
+        }
+
+        if (MissingRoot() is { } missing)
+        {
+            return ValueTask.FromResult<FailureOr<TemplateEntry>>(missing);
+        }
+
+        return ValueTask.FromResult(SaveUnderTheLock(lookup, path, temporaryPath => File.WriteAllBytes(temporaryPath, content.Span), expectedVersion));
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<Failure?> DeleteAsync(TemplateLookup lookup, CancellationToken ct) => Delete(TemplateFiles.PathOf(_rootPath, lookup), ct);
+
+    /// <inheritdoc/>
+    public ValueTask<Failure?> DeleteFileAsync(TemplateLookup lookup, CancellationToken ct) => Delete(TemplateFiles.AttachmentPathOf(_rootPath, lookup), ct);
+
+    private ValueTask<Failure?> Delete(string? path, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
         if (MissingRoot() is { } missing)
         {
             return ValueTask.FromResult<Failure?>(missing);
@@ -204,14 +219,29 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
         }
     }
 
-    private static FailureOr<TemplateEntry> Save(TemplateLookup lookup, string path, string text, long expectedVersion)
+    private FailureOr<TemplateEntry> SaveUnderTheLock(TemplateLookup lookup, string path, Action<string> writeTemporaryFile, long expectedVersion)
+    {
+        try
+        {
+            lock (_writeLock)
+            {
+                return Save(lookup, path, writeTemporaryFile, expectedVersion);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Unavailable(exception);
+        }
+    }
+
+    private static FailureOr<TemplateEntry> Save(TemplateLookup lookup, string path, Action<string> writeTemporaryFile, long expectedVersion)
     {
         var storedVersion = WriteTicksOf(path);
         if (storedVersion != expectedVersion)
         {
             return new Failure(
                 FailureTypes.Conflict,
-                $"The stored version of the {lookup.Kind} {lookup.Part} template of {lookup.Type.Name} in the language {lookup.Language} is {storedVersion}, not the expected {expectedVersion}. Read the template again, and save it with its stored version.");
+                $"The stored version of {NameOf(lookup)} in the language {lookup.Language} is {storedVersion}, not the expected {expectedVersion}. Read it again, and save it with its stored version.");
         }
 
         var folder = Path.GetDirectoryName(path)!;
@@ -219,7 +249,7 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
         var temporaryPath = Path.Combine(folder, $".{Guid.NewGuid():N}.tmp");
         try
         {
-            File.WriteAllText(temporaryPath, text);
+            writeTemporaryFile(temporaryPath);
             File.Move(temporaryPath, path, overwrite: true);
         }
         finally
@@ -229,6 +259,9 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
 
         return new TemplateEntry(lookup, VersionAfter(path, storedVersion));
     }
+
+    private static string NameOf(TemplateLookup lookup) =>
+        lookup.Kind == TemplatePartKind.File ? $"the static file {lookup.Part}" : $"the {lookup.Kind} {lookup.Part} template of {lookup.Type.Name}";
 
     private static long VersionAfter(string path, long storedVersion)
     {
@@ -272,9 +305,16 @@ public sealed class FileSystemTemplateStore : ITemplateStore, ITemplateWriter
     private static IEnumerable<TemplateEntry> EntriesOf(string folder, string? scope) =>
         Directory.EnumerateFiles(folder)
             .Select(path => (Path: path, Lookup: TemplateFiles.LookupOf(Path.GetFileName(path), scope)))
+            .Concat(AttachmentFilesOf(folder).Select(path => (Path: path, Lookup: TemplateFiles.AttachmentLookupOf(Path.GetFileName(path), scope))))
             .Where(static file => file.Lookup is not null)
             .Select(static file => new TemplateEntry(file.Lookup!.Value, WriteTicksOf(file.Path)))
             .Where(static entry => entry.Version != 0);
+
+    private static IEnumerable<string> AttachmentFilesOf(string folder)
+    {
+        var attachments = Path.Combine(folder, TemplateAttachments.Type.Name);
+        return Directory.Exists(attachments) ? Directory.EnumerateFiles(attachments) : [];
+    }
 
     private static Failure Unavailable(Exception exception) => new(FailureTypes.Unavailable, exception.Message, exception);
 

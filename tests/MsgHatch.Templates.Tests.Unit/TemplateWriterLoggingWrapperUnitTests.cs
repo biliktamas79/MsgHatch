@@ -23,6 +23,8 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
     private static readonly TemplateLookup _lookup = new(new MessageType("TestEvent"), "en", _scope, "subject", TemplatePartKind.PlainText);
     private static readonly TemplateQuery _query = new() { Type = _lookup.Type, Scope = _scope };
     private static readonly TemplateEntry _entry = new(_lookup, 638_000_000_000_000_001);
+    private static readonly TemplateLookup _fileLookup = new(TemplateAttachments.Type, "hu-HU", _scope, "terms.pdf", TemplatePartKind.File);
+    private static readonly byte[] _fileBytes = [0x25, 0x50, 0x44];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -142,6 +144,41 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
     }
 
     [Fact]
+    public async Task SaveFileAsync_Entry_LogsInformationWithItsEventIdTheLanguageTheNameTheVersionAndTheBytes_D617()
+    {
+        // Arrange
+        var inner = AWritableStore();
+        await using var provider = BuildWithSharedStore(inner);
+
+        // Act
+        await Writer(provider).SaveFileAsync(_fileLookup, _fileBytes, 0, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal(
+            (LogLevel.Information, 2035, "hu-HU", "terms.pdf", "638000000000000001", "3", _scope),
+            (record.Level, record.Id.Id, record.GetStructuredStateValue("Language"), record.GetStructuredStateValue("Name"), record.GetStructuredStateValue("Version"),
+                record.GetStructuredStateValue("Bytes"), record.GetStructuredStateValue("CompanyId")));
+        await ((ITemplateWriter)inner).Received(1).SaveFileAsync(_fileLookup, Arg.Any<ReadOnlyMemory<byte>>(), 0, Ct);
+    }
+
+    [Fact]
+    public async Task DeleteFileAsync_NoError_LogsInformationWithItsEventId_D617()
+    {
+        // Arrange
+        var inner = AWritableStore();
+        await using var provider = BuildWithSharedStore(inner);
+
+        // Act
+        var error = await Writer(provider).DeleteFileAsync(_fileLookup, Ct);
+
+        // Assert
+        var record = Assert.Single(provider.LogRecords());
+        Assert.Equal((null, LogLevel.Information, 2037, "terms.pdf"), (error, record.Level, record.Id.Id, record.GetStructuredStateValue("Name")));
+        await ((ITemplateWriter)inner).Received(1).DeleteFileAsync(_fileLookup, Ct);
+    }
+
+    [Fact]
     public async Task DeleteAsync_NoError_LogsInformationWithItsEventId()
     {
         // Arrange
@@ -254,6 +291,8 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
         { nameof(ITemplateWriter.SaveAsync), 2011 },
         { nameof(ITemplateWriter.DeleteAsync), 2013 },
         { nameof(ITemplateWriter.ListAsync), 2015 },
+        { nameof(ITemplateWriter.SaveFileAsync), 2036 },
+        { nameof(ITemplateWriter.DeleteFileAsync), 2038 },
     };
 
     [Theory]
@@ -297,6 +336,8 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
     {
         nameof(ITemplateWriter.SaveAsync) => (await writer.SaveAsync(_lookup, _text, 0, Ct)).Failure,
         nameof(ITemplateWriter.DeleteAsync) => await writer.DeleteAsync(_lookup, Ct),
+        nameof(ITemplateWriter.SaveFileAsync) => (await writer.SaveFileAsync(_fileLookup, _fileBytes, 0, Ct)).Failure,
+        nameof(ITemplateWriter.DeleteFileAsync) => await writer.DeleteFileAsync(_fileLookup, Ct),
         _ => (await writer.ListAsync(_query, Ct)).Failure,
     };
 
@@ -309,6 +350,12 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
                 break;
             case nameof(ITemplateWriter.DeleteAsync):
                 await inner.Received(1).DeleteAsync(_lookup, Ct);
+                break;
+            case nameof(ITemplateWriter.SaveFileAsync):
+                await inner.Received(1).SaveFileAsync(_fileLookup, Arg.Any<ReadOnlyMemory<byte>>(), 0, Ct);
+                break;
+            case nameof(ITemplateWriter.DeleteFileAsync):
+                await inner.Received(1).DeleteFileAsync(_fileLookup, Ct);
                 break;
             default:
                 await inner.Received(1).ListAsync(_query, Ct);
@@ -323,6 +370,8 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
         writer.SaveAsync(default, default!, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<TemplateEntry>>(error));
         writer.DeleteAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
         writer.ListAsync(default!, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<IReadOnlyList<TemplateEntry>>>(error));
+        writer.SaveFileAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<FailureOr<TemplateEntry>>(error));
+        writer.DeleteFileAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(error));
         return store;
     }
 
@@ -334,6 +383,8 @@ public sealed class TemplateWriterLoggingWrapperUnitTests
         writer.DeleteAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
         writer.ListAsync(default!, Ct).ReturnsForAnyArgs(
             ValueTask.FromResult(FailureOr<IReadOnlyList<TemplateEntry>>.ForValue([_entry, _entry])));
+        writer.SaveFileAsync(default, default, default, Ct).ReturnsForAnyArgs(ValueTask.FromResult(FailureOr<TemplateEntry>.ForValue(_entry with { Lookup = _fileLookup })));
+        writer.DeleteFileAsync(default, Ct).ReturnsForAnyArgs(ValueTask.FromResult<Failure?>(null));
         return store;
     }
 

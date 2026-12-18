@@ -245,11 +245,85 @@ public sealed class FileSystemTemplateStoreWriterUnitTests(TemplateFolder folder
         Assert.Equal(503, entries.Failure?.Type.Code);
     }
 
+    [Fact]
+    public async Task SaveFileAsync_FileOfACompany_WritesOnlyTheFileIntoTheAttachmentsFolderOfTheCompany_D613()
+    {
+        // Arrange
+        const string scope = "acme-files";
+
+        // Act
+        await Store.SaveFileAsync(AFileLookup("hu-HU", scope), new byte[] { 1, 2, 3 }, 0, Ct);
+
+        // Assert
+        Assert.Equal(
+            Path.Combine(folder.Root, scope, "Attachments", $"hu-HU.{FileName}"),
+            Assert.Single(Directory.EnumerateFiles(Path.Combine(folder.Root, scope, "Attachments"))));
+    }
+
+    [Fact]
+    public async Task ListAsync_NamesInTheAttachmentsFolderThatTheStoreDoesNotMake_AreSkipped()
+    {
+        // Arrange
+        const string scope = "junk-files";
+        var kept = await Store.SaveFileAsync(AFileLookup(scope: scope), new byte[] { 1 }, 0, Ct);
+        WriteJunkFiles(
+            Path.Combine(scope, "Attachments"),
+            ".0a1b2c.tmp", "en.Terms.pdf", "terms.pdf", "en.terms", "en.terms.v2.pdf", "en%2.terms.pdf", ".terms.pdf", "readme.md");
+
+        // Act
+        var entries = await Store.ListAsync(new TemplateQuery { Scope = scope }, Ct);
+
+        // Assert
+        Assert.Equal([kept.Value], entries.Value);
+    }
+
+    [Fact]
+    public async Task SaveFileAsync_NameWithACapitalLetter_GivesValidationFailedAndWritesNoFile()
+    {
+        // Arrange
+        const string scope = "capital";
+        var lookup = AFileLookup(scope: scope) with { Part = "Terms.pdf" }; // Windows ignores the case of a name, and Linux does not
+
+        // Act
+        var result = await Store.SaveFileAsync(lookup, new byte[] { 1 }, 0, Ct);
+
+        // Assert
+        Assert.Equal((400, false), (result.Failure?.Type.Code, Directory.Exists(Path.Combine(folder.Root, scope))));
+    }
+
+    [Fact]
+    public async Task SaveFileAsync_MissingRootFolder_GivesUnavailableAndCreatesNoFolder()
+    {
+        // Arrange
+        var rootPath = Path.Combine(folder.Parent, "files-not-mounted"); // the root folder does not exist
+        var store = new FileSystemTemplateStore(rootPath);
+
+        // Act
+        var entry = await store.SaveFileAsync(AFileLookup(), new byte[] { 1 }, 0, Ct);
+
+        // Assert
+        Assert.Equal((FailureTypes.Unavailable, false), (entry.Failure?.Type, Directory.Exists(rootPath)));
+    }
+
+    [Fact]
+    public async Task DeleteFileAsync_MissingRootFolder_GivesUnavailable()
+    {
+        // Arrange
+        var store = new FileSystemTemplateStore(Path.Combine(folder.Parent, "missing")); // the root folder does not exist
+
+        // Act
+        var error = await store.DeleteFileAsync(AFileLookup(), Ct);
+
+        // Assert
+        Assert.Equal(FailureTypes.Unavailable, error?.Type);
+    }
+
     private string PathOf(string? folderName = null) =>
         Path.Combine(folderName is null ? folder.Root : Path.Combine(folder.Root, folderName), $"{Type.Name}.en.subject.txt");
 
     private void WriteJunkFiles(string folderName, params string[] names)
     {
+        Directory.CreateDirectory(Path.Combine(folder.Root, folderName));
         foreach (var name in names)
         {
             folder.Write(name, "Junk", DateTime.UnixEpoch, Path.Combine(folder.Root, folderName));

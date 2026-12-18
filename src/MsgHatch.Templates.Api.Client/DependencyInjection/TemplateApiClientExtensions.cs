@@ -82,14 +82,22 @@ public static class TemplateApiClientExtensions
         MsgHatchBuilder builder, string optionsName, Action<TemplateApiClientOptions>? configure, Action<IHttpClientBuilder>? configureHttp, string setupMethod)
     {
         AddHttpClient(builder, _queriesClient, optionsName, configure, configureHttp);
-        return builder.UseTemplateQueries((services, key) => new HttpTemplateQueries(ApiOf(services, _queriesClient, optionsName), key), setupMethod);
+        return builder.UseTemplateQueries((services, key) =>
+        {
+            var (api, files) = ApisOf(services, _queriesClient, optionsName);
+            return new HttpTemplateQueries(api, files, key);
+        }, setupMethod);
     }
 
     private static MsgHatchBuilder SelectCommands(
         MsgHatchBuilder builder, string optionsName, Action<TemplateApiClientOptions>? configure, Action<IHttpClientBuilder>? configureHttp, string setupMethod)
     {
         AddHttpClient(builder, _commandsClient, optionsName, configure, configureHttp);
-        return builder.UseTemplateCommands((services, key) => new HttpTemplateCommands(ApiOf(services, _commandsClient, optionsName), key), setupMethod);
+        return builder.UseTemplateCommands((services, key) =>
+        {
+            var (api, files) = ApisOf(services, _commandsClient, optionsName);
+            return new HttpTemplateCommands(api, files, key);
+        }, setupMethod);
     }
 
     private static void AddHttpClient(
@@ -104,8 +112,12 @@ public static class TemplateApiClientExtensions
             static options => (options.BaseAddress, options.Timeout));
     }
 
-    private static TemplateApi ApiOf(IServiceProvider services, string clientName, string optionsName) =>
-        new(ApiClientSetup.ClientOf(services, clientName), ApiClientSetup.OptionsOf<TemplateApiClientOptions>(services, optionsName).Prefix);
+    private static (TemplateApi Api, TemplateFileApi Files) ApisOf(IServiceProvider services, string clientName, string optionsName)
+    {
+        var client = ApiClientSetup.ClientOf(services, clientName);
+        var prefix = ApiClientSetup.OptionsOf<TemplateApiClientOptions>(services, optionsName).Prefix;
+        return (new TemplateApi(client, prefix), new TemplateFileApi(client, prefix));
+    }
 
     private static Action<TemplateApiClientOptions> BaseAddressOf(Uri baseAddress)
     {

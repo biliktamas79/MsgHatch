@@ -15,14 +15,27 @@ public static class TemplateLookupRules
     private const int _maxFolderNameLength = 255;
 
     /// <summary>
-    /// Checks a lookup: the template scope is null or a valid <see cref="CompanyId"/> whose folder name has at most 255
-    /// characters, the part is a name of ASCII letters, digits, and <c>_</c> that starts with a letter, and the language is
-    /// not empty. An HTTP route cannot hold an empty language (D246). The check of the culture of the language needs the
-    /// culture data of the machine, so it is not a rule.
+    /// Checks the lookup of a template text: the template scope is null or a valid <see cref="CompanyId"/> whose folder name
+    /// has at most 255 characters, the part is a name of ASCII letters, digits, and <c>_</c> that starts with a letter, the
+    /// language is not empty, and the kind is <see cref="TemplatePartKind.PlainText"/> or <see cref="TemplatePartKind.Html"/>.
+    /// An HTTP route cannot hold an empty language (D246). The check of the culture of the language needs the culture data of
+    /// the machine, so it is not a rule. A static file has its own rule, <see cref="CheckFile"/>.
     /// </summary>
     /// <param name="lookup">The lookup.</param>
     /// <returns>Null, or <see cref="FailureTypes.ValidationFailed"/> with the message of the first rule that the lookup breaks.</returns>
-    public static Failure? Check(TemplateLookup lookup) => ScopeError(lookup.Scope) ?? PartError(lookup.Part) ?? LanguageError(lookup.Language);
+    public static Failure? Check(TemplateLookup lookup) =>
+        ScopeError(lookup.Scope) ?? PartError(lookup.Part) ?? LanguageError(lookup.Language) ?? TextKindError(lookup.Kind);
+
+    /// <summary>
+    /// Checks the lookup of a static file (D613, D617): the template scope is null or a valid <see cref="CompanyId"/> whose
+    /// folder name has at most 255 characters, the message type is <see cref="TemplateAttachments.Type"/>, the kind is
+    /// <see cref="TemplatePartKind.File"/>, the part is a name of <see cref="TemplateAttachments.IsValidName"/>, and the
+    /// language is not empty.
+    /// </summary>
+    /// <param name="lookup">The lookup.</param>
+    /// <returns>Null, or <see cref="FailureTypes.ValidationFailed"/> with the message of the first rule that the lookup breaks.</returns>
+    public static Failure? CheckFile(TemplateLookup lookup) =>
+        ScopeError(lookup.Scope) ?? FileKindError(lookup) ?? FileNameError(lookup.Part) ?? LanguageError(lookup.Language);
 
     /// <summary>Checks the filters of a list: the template scope is null or a valid <see cref="CompanyId"/> whose folder name has at most 255 characters.</summary>
     /// <param name="query">The filters.</param>
@@ -73,6 +86,22 @@ public static class TemplateLookupRules
 
     private static Failure? LanguageError(string? language) =>
         string.IsNullOrEmpty(language) ? Invalid("A template lookup must have a language, for example en or hu-HU. Its language is empty.") : null;
+
+    private static Failure? TextKindError(TemplatePartKind kind) =>
+        kind is TemplatePartKind.PlainText or TemplatePartKind.Html
+            ? null
+            : Invalid($"The kind of a template text must be PlainText or Html. It is {kind}. A static file of the kind File has its own methods, for example GetTemplateFileAsync.");
+
+    private static Failure? FileKindError(TemplateLookup lookup) =>
+        lookup.Type == TemplateAttachments.Type && lookup.Kind == TemplatePartKind.File
+            ? null
+            : Invalid($"A static file must have the message type {TemplateAttachments.Type.Name} and the kind File. It has the message type {lookup.Type.Name} and the kind {lookup.Kind}.");
+
+    private static Failure? FileNameError(string? name) =>
+        TemplateAttachments.IsValidName(name)
+            ? null
+            : Invalid(
+                $"The name {name} of a static file must have small ASCII letters, digits, - and _, and one . before an extension of small ASCII letters and digits, for example terms-2030.pdf.");
 
     private static Failure Invalid(string message) => new(FailureTypes.ValidationFailed, message);
 }

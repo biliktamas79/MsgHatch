@@ -56,4 +56,45 @@ internal sealed class TemplateCommandsLoggingWrapper(
 
         return error;
     }
+
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public async ValueTask<FailureOr<TemplateEntry>> SaveTemplateFileAsync(TemplateLookup lookup, ReadOnlyMemory<byte> content, long expectedVersion, CancellationToken ct)
+    {
+        var started = time.GetTimestamp();
+        var result = await inner.SaveTemplateFileAsync(lookup, content, expectedVersion, ct);
+        var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
+        if (result.IsFailure)
+        {
+            var level = FailureLogLevels.For(result.Failure);
+            logger.SaveTemplateFileFailed(
+                level, lookup.Language, lookup.Part, lookup.Scope, Tenant, elapsedMs, result.Failure.Type.Code,
+                result.Failure.Type.Name, result.Failure.Message);
+        }
+        else
+        {
+            logger.SaveTemplateFileSucceeded(lookup.Language, lookup.Part, content.Length, result.Value.Version, lookup.Scope, Tenant, elapsedMs);
+        }
+
+        return result;
+    }
+
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public async ValueTask<Failure?> DeleteTemplateFileAsync(TemplateLookup lookup, CancellationToken ct)
+    {
+        var started = time.GetTimestamp();
+        var error = await inner.DeleteTemplateFileAsync(lookup, ct);
+        var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
+        if (error is null)
+        {
+            logger.DeleteTemplateFileSucceeded(lookup.Language, lookup.Part, lookup.Scope, Tenant, elapsedMs);
+        }
+        else
+        {
+            var level = FailureLogLevels.For(error);
+            logger.DeleteTemplateFileFailed(
+                level, lookup.Language, lookup.Part, lookup.Scope, Tenant, elapsedMs, error.Type.Code, error.Type.Name, error.Message);
+        }
+
+        return error;
+    }
 }

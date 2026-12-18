@@ -61,6 +61,48 @@ internal sealed class TemplateWriterLoggingWrapper(
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public async ValueTask<FailureOr<TemplateEntry>> SaveFileAsync(TemplateLookup lookup, ReadOnlyMemory<byte> content, long expectedVersion, CancellationToken ct)
+    {
+        var started = time.GetTimestamp();
+        var result = await writer.SaveFileAsync(lookup, content, expectedVersion, ct);
+        var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
+        if (result.IsFailure)
+        {
+            var level = FailureLogLevels.For(result.Failure);
+            logger.SaveFileFailed(
+                level, lookup.Language, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, result.Failure.Type.Code, result.Failure.Type.Name,
+                result.Failure.Message, result.Failure.Exception);
+        }
+        else
+        {
+            logger.SaveFileSucceeded(lookup.Language, lookup.Part, result.Value.Version, content.Length, lookup.Scope, key.Tenant?.Value, elapsedMs);
+        }
+
+        return result;
+    }
+
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public async ValueTask<Failure?> DeleteFileAsync(TemplateLookup lookup, CancellationToken ct)
+    {
+        var started = time.GetTimestamp();
+        var error = await writer.DeleteFileAsync(lookup, ct);
+        var elapsedMs = time.GetElapsedTime(started).TotalMilliseconds;
+        if (error is null)
+        {
+            logger.DeleteFileSucceeded(lookup.Language, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs);
+        }
+        else
+        {
+            var level = FailureLogLevels.For(error);
+            logger.DeleteFileFailed(
+                level, lookup.Language, lookup.Part, lookup.Scope, key.Tenant?.Value, elapsedMs, error.Type.Code, error.Type.Name,
+                error.Message, error.Exception);
+        }
+
+        return error;
+    }
+
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<Failure?> DeleteAsync(TemplateLookup lookup, CancellationToken ct)
     {
         var started = time.GetTimestamp();

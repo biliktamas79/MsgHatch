@@ -11,4 +11,8 @@ internal static class TemplateApiRoutes
     public const string Template = "/{messageType}/{language}/{part}/{kind}";
     public const string Check = Template + "/check";
     public const string Preview = Template + "/preview";
+    public const string File = "/files/{language}/{name}";
+
+    /// <summary>The query value of the expected version of a save of a static file.</summary>
+    public const string Version = "version";
 }

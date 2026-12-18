@@ -24,6 +24,9 @@ internal sealed class TemplateSetup
     /// <summary>Gets or sets a value indicating whether a registration of a template engine bound <c>TemplateCacheOptions</c> (D500).</summary>
     public bool BindsTheCacheOptions { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether a setup of the template manager bound <c>TemplateFileOptions</c> (D617).</summary>
+    public bool BindsTheFileOptions { get; set; }
+
     public object? SampleOf(MessageType type, Type payloadType) =>
         Samples.Find(sample => sample.Type == type && sample.PayloadType == payloadType)?.Sample;
 

@@ -93,4 +93,41 @@ internal static partial class Log
     public static partial void DeleteTemplateFailed(
         this ILogger logger, LogLevel level, string messageType, string language, string part, string? companyId, string? tenant, double elapsedMs, int errorCode,
         string errorName, string? errorMessage);
+
+    [LoggerMessage(
+        EventId = 2039, Level = LogLevel.Debug,
+        Message = "Template queries of tenant {Tenant} read the {Language} static file {Name} with {Bytes} bytes for the company {CompanyId} in {ElapsedMs} ms")]
+    public static partial void GetTemplateFileSucceeded(this ILogger logger, string language, string name, int bytes, string? companyId, string? tenant, double elapsedMs);
+
+    [LoggerMessage(
+        EventId = 2040,
+        Message = "Template queries of tenant {Tenant} failed to read the {Language} static file {Name} for the company {CompanyId} after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+    public static partial void GetTemplateFileFailed(
+        this ILogger logger, LogLevel level, string language, string name, string? companyId, string? tenant, double elapsedMs, int errorCode, string errorName,
+        string? errorMessage);
+
+    [LoggerMessage(
+        EventId = 2041, Level = LogLevel.Debug,
+        Message = "Template commands of tenant {Tenant} saved the {Language} static file {Name} with {Bytes} bytes for the company {CompanyId} as version {Version} in {ElapsedMs} ms")]
+    public static partial void SaveTemplateFileSucceeded(
+        this ILogger logger, string language, string name, int bytes, long version, string? companyId, string? tenant, double elapsedMs);
+
+    [LoggerMessage(
+        EventId = 2042,
+        Message = "Template commands of tenant {Tenant} failed to save the {Language} static file {Name} for the company {CompanyId} after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+    public static partial void SaveTemplateFileFailed(
+        this ILogger logger, LogLevel level, string language, string name, string? companyId, string? tenant, double elapsedMs, int errorCode, string errorName,
+        string? errorMessage);
+
+    [LoggerMessage(
+        EventId = 2043, Level = LogLevel.Debug,
+        Message = "Template commands of tenant {Tenant} deleted the {Language} static file {Name} for the company {CompanyId} in {ElapsedMs} ms")]
+    public static partial void DeleteTemplateFileSucceeded(this ILogger logger, string language, string name, string? companyId, string? tenant, double elapsedMs);
+
+    [LoggerMessage(
+        EventId = 2044,
+        Message = "Template commands of tenant {Tenant} failed to delete the {Language} static file {Name} for the company {CompanyId} after {ElapsedMs} ms: {ErrorCode} {ErrorName} {ErrorMessage}")]
+    public static partial void DeleteTemplateFileFailed(
+        this ILogger logger, LogLevel level, string language, string name, string? companyId, string? tenant, double elapsedMs, int errorCode, string errorName,
+        string? errorMessage);
 }

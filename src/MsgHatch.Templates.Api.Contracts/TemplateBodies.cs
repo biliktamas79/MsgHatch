@@ -275,7 +275,8 @@ internal static class TemplateWireValues
         }
 
         var lookup = new TemplateLookup(type.Value, language, companyId, part, kind);
-        return TemplateLookupRules.Check(lookup) is { } broken ? Invalid(broken.Message ?? broken.Type.Name) : lookup;
+        var broken = kind == TemplatePartKind.File ? TemplateLookupRules.CheckFile(lookup) : TemplateLookupRules.Check(lookup);
+        return broken is not null ? Invalid(broken.Message ?? broken.Type.Name) : lookup;
     }
 
     public static string StableIdOf(TemplateLookup lookup) =>

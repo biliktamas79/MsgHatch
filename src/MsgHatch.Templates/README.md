@@ -72,7 +72,7 @@ The embedded store reads the resource `{prefix}.Attachments.{language}.{name}`, 
 
 ## Management API
 
-The template setup methods register the template management API in the process: `ITemplateQueries` reads the templates and their parts, checks a template, and renders a preview. `ITemplateCommands` saves and deletes the templates. Each is a scoped tenant service with a logging wrapper. The commands check a written text of a declared part with the engine of its payload type. A partial of `TemplatePartials.Type` has a free name, so the parts of a message type do not list it. The commands check a partial with the Liquid engine, and a host with no Liquid registration gets `FailureTypes.NotFound` for it. A partial has no preview of its own, because no registration renders it alone. `UseTemplateQueries` and `UseTemplateCommands` select another implementation, for example the HTTP client of `MsgHatch.Templates.Api.Client` with `UseTemplateApiClient`. `MsgHatch.Templates.AspNetCore` maps the HTTP endpoints with `MapMsgHatchTemplates`, and `MsgHatch.Templates.AdminUI.Blazor` has the admin pages.
+The template setup methods register the template management API in the process: `ITemplateQueries` reads the templates and their parts, checks a template, and renders a preview. `ITemplateCommands` saves and deletes the templates. `GetTemplateFileAsync`, `SaveTemplateFileAsync`, and `DeleteTemplateFileAsync` read, save, and delete the bytes of one static file, and the list of the templates also gives each static file, with the message type `Attachments` and the kind `File`. A save of a file checks the expected version and the size limit of `TemplateFileOptions`, and no engine checks the bytes. Each is a scoped tenant service with a logging wrapper. The commands check a written text of a declared part with the engine of its payload type. A partial of `TemplatePartials.Type` has a free name, so the parts of a message type do not list it. The commands check a partial with the Liquid engine, and a host with no Liquid registration gets `FailureTypes.NotFound` for it. A partial has no preview of its own, because no registration renders it alone. `UseTemplateQueries` and `UseTemplateCommands` select another implementation, for example the HTTP client of `MsgHatch.Templates.Api.Client` with `UseTemplateApiClient`. `MsgHatch.Templates.AspNetCore` maps the HTTP endpoints with `MapMsgHatchTemplates`, and `MsgHatch.Templates.AdminUI.Blazor` has the admin pages.
 
 ## Performance
 
@@ -120,6 +120,24 @@ The first registration of a template engine binds `TemplateCacheOptions` from th
   "MsgHatch": {
     "TemplateCache": {
       "MaxEntries": 2048
+    }
+  }
+}
+```
+
+Each template setup method binds `TemplateFileOptions` from the section `TemplateFiles` under the root of `AddMsgHatch`, by default `MsgHatch:TemplateFiles`. The template commands refuse a larger static file, and the file routes of `MsgHatch.Templates.AspNetCore` take the value as the limit of a request body.
+
+[//]: # (options: TemplateFileOptions)
+| Option | Type | Default | Rule |
+|---|---|---|---|
+| `MaxFileBytes` | `int` | `10485760` | From 1 to 1,073,741,824. The limit of the bytes of one static file of a save. |
+
+[//]: # (snippet: template-file-options)
+```json
+{
+  "MsgHatch": {
+    "TemplateFiles": {
+      "MaxFileBytes": 2097152
     }
   }
 }

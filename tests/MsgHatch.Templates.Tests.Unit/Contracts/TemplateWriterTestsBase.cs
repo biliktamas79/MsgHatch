@@ -9,7 +9,7 @@ namespace MsgHatch.Templates.Tests.Unit.Contracts;
 /// tests share no template.
 /// </summary>
 /// <typeparam name="TStore">The store type.</typeparam>
-public abstract class TemplateWriterTestsBase<TStore>(TStore store)
+public abstract partial class TemplateWriterTestsBase<TStore>(TStore store)
     where TStore : class, ITemplateStore, ITemplateWriter
 {
     protected TStore Store { get; } = store;

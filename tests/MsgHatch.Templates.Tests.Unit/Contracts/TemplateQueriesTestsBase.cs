@@ -22,7 +22,7 @@ namespace MsgHatch.Templates.Tests.Unit.Contracts;
 /// </summary>
 /// <typeparam name="T">The implementation.</typeparam>
 /// <param name="folder">The temporary template folder of the test class.</param>
-public abstract class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClassFixture<TemplateFolder>
+public abstract partial class TemplateQueriesTestsBase<T>(TemplateFolder folder) : IClassFixture<TemplateFolder>
     where T : class, ITemplateQueries
 {
     private static readonly TenantKey _t1 = TenantKey.For(new TenantId("t1"));

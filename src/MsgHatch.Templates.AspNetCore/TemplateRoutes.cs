@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -5,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Net.Http.Headers;
 using MsgHatch.Domain.Failures;
 using MsgHatch.Domain.Identity;
 using MsgHatch.Templates.Api.Contracts;
@@ -22,6 +24,7 @@ internal static class TemplateRoutes
 {
     private static readonly TemplateRequestJson _requests = TemplateRequestJson.Default;
     private static readonly TemplateResponseJson _responses = TemplateResponseJson.Default;
+    private const string _octetStream = "application/octet-stream";
 
     public static void MapTo(RouteGroupBuilder group)
     {
@@ -32,6 +35,29 @@ internal static class TemplateRoutes
         group.MapDelete(TemplateApiRoutes.Template, DeleteTemplateAsync);
         group.MapPost(TemplateApiRoutes.Check, CheckTemplateAsync);
         group.MapPost(TemplateApiRoutes.Preview, PreviewTemplateAsync);
+    }
+
+    /// <summary>Maps the routes of the static files (D617), which take and give <c>application/octet-stream</c>.</summary>
+    public static void MapFilesTo(RouteGroupBuilder group)
+    {
+        group.MapGet(TemplateApiRoutes.File, GetTemplateFileAsync);
+        group.MapPut(TemplateApiRoutes.File, SaveTemplateFileAsync);
+        group.MapDelete(TemplateApiRoutes.File, DeleteTemplateFileAsync);
+    }
+
+    /// <summary>
+    /// The endpoint filter of the routes of the static files (D617). A <c>PUT</c> with no content type
+    /// <c>application/octet-stream</c> gives 415. Each other request goes to <paramref name="next"/>.
+    /// </summary>
+    /// <param name="context">The context of the route.</param>
+    /// <param name="next">The next filter, or the route.</param>
+    /// <returns>The 415 problem, or the result of <paramref name="next"/>.</returns>
+    public static ValueTask<object?> RequireOctetStreamContentTypeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        var request = context.HttpContext.Request;
+        return HttpMethods.IsPut(request.Method) && !IsOctetStream(request.ContentType)
+            ? ValueTask.FromResult<object?>(TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType))
+            : next(context);
     }
 
     private static Task<IResult> GetTemplatesAsync(HttpContext context, string? messageType, string? companyId) =>
@@ -130,6 +156,46 @@ internal static class TemplateRoutes
             return error is null ? TypedResults.NoContent() : Problem(error);
         });
 
+    private static Task<IResult> GetTemplateFileAsync(HttpContext context, string language, string name, string? companyId) =>
+        RunAsync(context, async (ITemplateQueries queries) =>
+        {
+            var file = await queries.GetTemplateFileAsync(FileLookupOf(language, name, companyId), context.RequestAborted);
+            return file.IsFailure
+                ? Problem(file.Failure)
+                : TypedResults.Bytes(file.Value.Content, _octetStream, entityTag: new EntityTagHeaderValue($"\"{file.Value.Key.Version.ToString(CultureInfo.InvariantCulture)}\""));
+        });
+
+    private static Task<IResult> SaveTemplateFileAsync(HttpContext context, string language, string name, string? companyId, long? version) =>
+        RunAsync(context, async (ITemplateCommands commands) =>
+        {
+            if (version is not { } expectedVersion)
+            {
+                return Problem(new Failure(
+                    FailureTypes.ValidationFailed,
+                    $"A save of a static file must have the query value {TemplateApiRoutes.Version}: the version that the caller read, or 0 for a new file."));
+            }
+
+            using var body = new MemoryStream();
+            await context.Request.Body.CopyToAsync(body, context.RequestAborted);
+            return Json(
+                await commands.SaveTemplateFileAsync(FileLookupOf(language, name, companyId), body.ToArray(), expectedVersion, context.RequestAborted),
+                TemplateEntryResponse.From,
+                _responses.TemplateEntryResponse);
+        });
+
+    private static Task<IResult> DeleteTemplateFileAsync(HttpContext context, string language, string name, string? companyId) =>
+        RunAsync(context, async (ITemplateCommands commands) =>
+        {
+            var error = await commands.DeleteTemplateFileAsync(FileLookupOf(language, name, companyId), context.RequestAborted);
+            return error is null ? TypedResults.NoContent() : Problem(error);
+        });
+
+    private static TemplateLookup FileLookupOf(string language, string name, string? companyId) =>
+        new(TemplateAttachments.Type, language, companyId, name, TemplatePartKind.File);
+
+    private static bool IsOctetStream(string? contentType) =>
+        MediaTypeHeaderValue.TryParse(contentType, out var type) && type.MediaType.Equals(_octetStream, StringComparison.OrdinalIgnoreCase);
+
     private static async Task<IResult> RunAsync<TService>(HttpContext context, Func<TService, Task<IResult>> action)
         where TService : notnull
     {
@@ -177,7 +243,7 @@ internal static class TemplateRoutes
     private static FailureOr<TemplatePartKind> KindOf(string kind) =>
         Enum.GetNames<TemplatePartKind>().Contains(kind, StringComparer.Ordinal)
             ? Enum.Parse<TemplatePartKind>(kind)
-            : new Failure(FailureTypes.ValidationFailed, $"The kind must be PlainText or Html. It is {kind}.");
+            : new Failure(FailureTypes.ValidationFailed, $"The kind must be PlainText, Html, or File. It is {kind}.");
 
     private static async Task<FailureOr<T>> ReadAsync<T>(HttpContext context, JsonTypeInfo<T> typeInfo)
         where T : class

@@ -51,6 +51,62 @@ public sealed class TemplateLookupRulesUnitTests
         Assert.Equal((part, 400), (part, error?.Type.Code));
     }
 
+    [Fact]
+    public void Check_LookupOfTheKindFile_GivesValidationFailed_D617()
+    {
+        // Arrange
+        var lookup = new TemplateLookup(new MessageType("TestEvent"), "en", Scope: null, "subject", TemplatePartKind.File); // a static file is no text
+
+        // Act
+        var error = TemplateLookupRules.Check(lookup);
+
+        // Assert
+        Assert.Equal(400, error?.Type.Code);
+    }
+
+    public static TheoryData<string, string, string?, string, TemplatePartKind, int?> FileLookupRows => new()
+    {
+        { "a valid file with no scope", "Attachments", null, "terms.pdf", TemplatePartKind.File, null },
+        { "a valid file of a company", "Attachments", "acme-1", "terms-2030_v2.pdf", TemplatePartKind.File, null },
+        { "a company id whose folder name has 256 characters", "Attachments", new string('A', 128), "terms.pdf", TemplatePartKind.File, 400 },
+        { "another message type", "TestEvent", null, "terms.pdf", TemplatePartKind.File, 400 },
+        { "the kind PlainText", "Attachments", null, "terms.pdf", TemplatePartKind.PlainText, 400 },
+        { "a name with a capital letter", "Attachments", null, "Terms.pdf", TemplatePartKind.File, 400 },
+        { "a name with no extension", "Attachments", null, "terms", TemplatePartKind.File, 400 },
+        { "a name with two dots", "Attachments", null, "terms.v2.pdf", TemplatePartKind.File, 400 },
+        { "a name with a path", "Attachments", null, "../terms.pdf", TemplatePartKind.File, 400 },
+        { "an empty name", "Attachments", null, "", TemplatePartKind.File, 400 },
+    };
+
+    [Theory]
+    [MemberData(nameof(FileLookupRows))]
+    public void CheckFile_Lookup_GivesTheCodeOfTheRule_D613(string row, string type, string? scope, string name, TemplatePartKind kind, int? expected)
+    {
+        // Arrange
+        var lookup = new TemplateLookup(new MessageType(type), "hu-HU", scope, name, kind);
+
+        // Act
+        var error = TemplateLookupRules.CheckFile(lookup);
+
+        // Assert
+        Assert.Equal((row, expected), (row, error?.Type.Code));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    public void CheckFile_EmptyOrNullLanguage_GivesValidationFailed(string? language)
+    {
+        // Arrange
+        var lookup = new TemplateLookup(TemplateAttachments.Type, language!, Scope: null, "terms.pdf", TemplatePartKind.File); // no language
+
+        // Act
+        var error = TemplateLookupRules.CheckFile(lookup);
+
+        // Assert
+        Assert.Equal(400, error?.Type.Code);
+    }
+
     [Theory]
     [InlineData(null, null)]
     [InlineData("acme-1", null)]
