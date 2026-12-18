@@ -23,23 +23,30 @@ internal sealed partial class EmailComposer<TEvent, TPayload>
         var templates = new ITemplate<TPayload>?[parts.Count];
         for (var index = 0; index < parts.Count; index++)
         {
-            var template = await engine.PrepareAsync(
-                new TemplateRequest(html.Type, html.Language, html.Scope, parts[index].Part, TemplatePartKind.PlainText, Optional: true), ct);
-            if (template.IsFailure && template.Failure.Type != FailureTypes.NotFound)
+            var template = await PrepareOptionalPartAsync(parts[index].Part, html, ct);
+            if (template.IsFailure)
             {
                 return template.Failure;
             }
 
-            templates[index] = template.IsFailure ? null : template.Value;
+            templates[index] = template.Value;
         }
 
         return templates;
     }
 
+    /// <summary>An optional <c>PlainText</c> part in the language and the scope of the html body, or null when it has no template.</summary>
+    private async ValueTask<FailureOr<ITemplate<TPayload>?>> PrepareOptionalPartAsync(string part, TemplateLookup html, CancellationToken ct)
+    {
+        var template = await engine.PrepareAsync(new TemplateRequest(html.Type, html.Language, html.Scope, part, TemplatePartKind.PlainText, Optional: true), ct);
+        return template.IsFailure && template.Failure.Type != FailureTypes.NotFound ? template.Failure
+            : FailureOr<ITemplate<TPayload>?>.ForValue(template.IsFailure ? null : template.Value);
+    }
+
     private static async ValueTask<FailureOr<IReadOnlyList<EmailAttachment>?>> AttachmentsOfAsync(
         EmailAttachmentSetup<TPayload> setup, ComposeContext context, EmailTemplate template, MessageRoute route, TPayload payload, CancellationToken ct)
     {
-        var sources = await SourcesOfAsync(setup.Builder, template, payload, ct);
+        var sources = await SourcesOfAsync(setup, context, template, payload, ct);
         if (sources.IsFailure)
         {
             return sources.Failure;
@@ -71,10 +78,14 @@ internal sealed partial class EmailComposer<TEvent, TPayload>
         return files;
     }
 
-    /// <summary>The files of the selectors in their order, and then the rendered parts that have a template, as UTF-8 bytes.</summary>
+    /// <summary>
+    /// The files of the selectors in their order, then the rendered parts that have a template, as UTF-8 bytes, and then the
+    /// static files of the list part in the order of their lines.
+    /// </summary>
     private static async ValueTask<FailureOr<List<EmailAttachmentSource>>> SourcesOfAsync(
-        EmailAttachmentBuilder<TPayload> builder, EmailTemplate template, TPayload payload, CancellationToken ct)
+        EmailAttachmentSetup<TPayload> setup, ComposeContext context, EmailTemplate template, TPayload payload, CancellationToken ct)
     {
+        var builder = setup.Builder;
         var sources = new List<EmailAttachmentSource>();
         foreach (var selector in builder.Selectors)
         {
@@ -101,7 +112,7 @@ internal sealed partial class EmailComposer<TEvent, TPayload>
             sources.Add(new EmailAttachmentSource { FileName = rendered.FileName, ContentType = rendered.ContentType, Content = Encoding.UTF8.GetBytes(text.Value) });
         }
 
-        return sources;
+        return await AddStaticFilesAsync(setup, context, template, payload, sources, ct) is { } failure ? failure : sources;
     }
 
     /// <summary>The first rule of D610 that the files of a route break, or null. The text names a file by its position, never by its name.</summary>
@@ -164,5 +175,9 @@ internal sealed partial class EmailComposer<TEvent, TPayload>
     private static Failure Invalid(string message) => new(FailureTypes.ValidationFailed, message);
 }
 
-/// <summary>The attachments of an email registration: the builder of <c>AsEmail</c>, the attachment store, and the limits (D610).</summary>
-internal sealed record EmailAttachmentSetup<TPayload>(EmailAttachmentBuilder<TPayload> Builder, IAttachmentStore Store, EmailAttachmentOptions Limits);
+/// <summary>
+/// The attachments of an email registration: the builder of <c>AsEmail</c>, the attachment store, the limits (D610), and the
+/// template selector of the static files of the tenant key, or null for a registration with no static attachments (D614).
+/// </summary>
+internal sealed record EmailAttachmentSetup<TPayload>(
+    EmailAttachmentBuilder<TPayload> Builder, IAttachmentStore Store, EmailAttachmentOptions Limits, TemplateSelector? Files);

@@ -57,7 +57,10 @@ internal sealed partial class EmailComposer<TEvent, TPayload>(
         }
 
         var emails = new FailureOr<EmailMessage>[routes.Length];
-        var context = new ComposeContext(message, attachments is null ? null : new Dictionary<EmailAttachmentSource, string>(ReferenceEqualityComparer.Instance));
+        var context = new ComposeContext(
+            message,
+            attachments is null ? null : new Dictionary<EmailAttachmentSource, string>(ReferenceEqualityComparer.Instance),
+            attachments is { Builder.HasStaticAttachments: true } ? [] : null);
         foreach (var group in RouteGrouping.ByLanguageAndScope(routes))
         {
             await ComposeGroupAsync(context, group, payloads.Value, emails, ct);
@@ -121,7 +124,15 @@ internal sealed partial class EmailComposer<TEvent, TPayload>(
             return rendered.Failure;
         }
 
-        return new EmailTemplate(subject.Value, html.Value, text.IsFailure ? null : text.Value, culture, rendered.Value);
+        var staticList = attachments is { Builder.HasStaticAttachments: true }
+            ? await PrepareOptionalPartAsync(EmailChannel.AttachmentsPart, html.Value.Lookup, ct)
+            : FailureOr<ITemplate<TPayload>?>.ForValue(null);
+        if (staticList.IsFailure)
+        {
+            return staticList.Failure;
+        }
+
+        return new EmailTemplate(subject.Value, html.Value, text.IsFailure ? null : text.Value, culture, rendered.Value, staticList.Value);
     }
 
     /// <summary>The optional text body in the language and scope where the html body was found, so no email mixes two languages (D214).</summary>
@@ -273,13 +284,19 @@ internal sealed partial class EmailComposer<TEvent, TPayload>(
         IReadOnlyList<EmailAddress> To, IReadOnlyList<EmailAddress>? Cc, IReadOnlyList<EmailAddress>? Bcc, IReadOnlyList<EmailAddress>? ReplyTo);
 
     /// <summary>
-    /// The prepared parts of the emails of one group of routes, the culture of their language, and the prepared rendered
-    /// attachments, with null for a part with no template, or null for a registration with no rendered attachment.
+    /// The prepared parts of the emails of one group of routes, the culture of their language, the prepared rendered
+    /// attachments, with null for a part with no template, or null for a registration with no rendered attachment, and the
+    /// prepared list of the static attachments, or null for no list.
     /// </summary>
     private readonly record struct EmailTemplate(
         ITemplate<TPayload> Subject, ITemplate<TPayload> Html, ITemplate<TPayload>? Text, CultureInfo Culture,
-        ITemplate<TPayload>?[]? RenderedAttachments);
+        ITemplate<TPayload>?[]? RenderedAttachments, ITemplate<TPayload>? StaticList);
 
-    /// <summary>The received message of one compose call, and the key of each saved source of the call by reference, or null with no attachment.</summary>
-    private readonly record struct ComposeContext(ReceivedMessage<TEvent> Message, Dictionary<EmailAttachmentSource, string>? Keys);
+    /// <summary>
+    /// The received message of one compose call, the key of each saved source of the call by reference, or null with no
+    /// attachment, and the source of each static file of the call by its language, scope, and name, or null with no static attachments.
+    /// </summary>
+    private readonly record struct ComposeContext(
+        ReceivedMessage<TEvent> Message, Dictionary<EmailAttachmentSource, string>? Keys,
+        Dictionary<(string Language, string? Scope, string Name), EmailAttachmentSource>? StaticFiles);
 }

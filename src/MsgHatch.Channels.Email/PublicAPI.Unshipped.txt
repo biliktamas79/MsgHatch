@@ -4,6 +4,7 @@ const MsgHatch.Channels.Email.EmailSenderOptions.SectionKey = "EmailSender" -> s
 MsgHatch.Channels.Email.DependencyInjection.EmailAttachmentBuilder<TPayload>
 MsgHatch.Channels.Email.DependencyInjection.EmailAttachmentBuilder<TPayload>.WithAttachments(System.Func<TPayload, System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAttachmentSource!>?>! selector) -> MsgHatch.Channels.Email.DependencyInjection.EmailAttachmentBuilder<TPayload>!
 MsgHatch.Channels.Email.DependencyInjection.EmailAttachmentBuilder<TPayload>.WithRenderedAttachment(string! part, string! fileName, string! contentType) -> MsgHatch.Channels.Email.DependencyInjection.EmailAttachmentBuilder<TPayload>!
+MsgHatch.Channels.Email.DependencyInjection.EmailAttachmentBuilder<TPayload>.WithStaticAttachments() -> MsgHatch.Channels.Email.DependencyInjection.EmailAttachmentBuilder<TPayload>!
 MsgHatch.Channels.Email.DependencyInjection.EmailExtensions
 MsgHatch.Channels.Email.EmailAddress
 MsgHatch.Channels.Email.EmailAddress.<Clone>$() -> MsgHatch.Channels.Email.EmailAddress!

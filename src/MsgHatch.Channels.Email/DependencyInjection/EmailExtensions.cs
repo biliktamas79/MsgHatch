@@ -137,21 +137,31 @@ public static class EmailExtensions
 
         return payload.AddTemplateEngine(contentType, engineName, PartsOf(files), engine).AsChannel(
             EmailChannel.Id, name, 1, EmailJson.Default.EmailMessage,
-            (tenantServices, _) => new EmailComposer<TEvent, TPayload>(
+            (tenantServices, key) => new EmailComposer<TEvent, TPayload>(
                 tenantServices.GetRequiredService<IPayloadLoader<TEvent, TPayload>>(), tenantServices.GetRequiredService<ITemplateEngine<TPayload>>(),
                 tenantServices.GetRequiredService<IOptionsMonitor<EmailSenderOptions>>().Get(contentType),
-                files.HasAttachments ? AttachmentSetupOf(tenantServices, files) : null),
+                files.HasAttachments ? AttachmentSetupOf(tenantServices, key, files) : null),
             configure: configure);
     }
 
-    /// <summary>The parts of the email, and the declared rendered attachments as optional <c>PlainText</c> parts (D220, D607).</summary>
+    /// <summary>
+    /// The parts of the email, the declared rendered attachments, and the list of the static attachments, each an optional
+    /// <c>PlainText</c> part (D220, D607, D614).
+    /// </summary>
     private static TemplatePart[] PartsOf<TPayload>(EmailAttachmentBuilder<TPayload> files) =>
-        files.Rendered.Count == 0
+        files.Rendered.Count == 0 && !files.HasStaticAttachments
             ? EmailChannel.TemplateParts
-            : [.. EmailChannel.TemplateParts, .. files.Rendered.Select(static rendered => new TemplatePart(rendered.Part, TemplatePartKind.PlainText))];
+            :
+            [
+                .. EmailChannel.TemplateParts,
+                .. files.Rendered.Select(static rendered => new TemplatePart(rendered.Part, TemplatePartKind.PlainText)),
+                .. files.HasStaticAttachments ? [new TemplatePart(EmailChannel.AttachmentsPart, TemplatePartKind.PlainText)] : Array.Empty<TemplatePart>(),
+            ];
 
-    private static EmailAttachmentSetup<TPayload> AttachmentSetupOf<TPayload>(IServiceProvider services, EmailAttachmentBuilder<TPayload> files) =>
-        new(files, services.GetRequiredService<IAttachmentStore>(), services.GetRequiredService<IOptions<EmailAttachmentOptions>>().Value);
+    private static EmailAttachmentSetup<TPayload> AttachmentSetupOf<TPayload>(IServiceProvider services, TenantKey key, EmailAttachmentBuilder<TPayload> files) =>
+        new(
+            files, services.GetRequiredService<IAttachmentStore>(), services.GetRequiredService<IOptions<EmailAttachmentOptions>>().Value,
+            files.HasStaticAttachments ? TemplateSelector.For(services, key) : null);
 
     /// <summary>
     /// Records the content type for the expiry check and the purge (D608, D609), and binds the shared limits of the

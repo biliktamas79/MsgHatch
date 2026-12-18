@@ -10,6 +10,7 @@ using MsgHatch.Domain.Pipeline;
 using MsgHatch.Domain.Routing;
 using MsgHatch.Tests.Unit.TestTypes;
 using MsgHatch.Templates;
+using MsgHatch.Templates.DependencyInjection;
 using NSubstitute;
 
 namespace MsgHatch.Channels.Email.Tests.Unit.TestTypes;
@@ -18,7 +19,9 @@ namespace MsgHatch.Channels.Email.Tests.Unit.TestTypes;
 /// Shared by the composer tests: a loader substitute and an engine substitute that record their calls. By default,
 /// the loader gives one payload for each route with the target id as its name, and each part renders the name: the
 /// subject <c>Subject {name}</c>, the html body <c>&lt;p&gt;{name}&lt;/p&gt;</c>, and the text body <c>Text {name}</c>. The
-/// attachment store substitute gives the key <c>key-{content}</c> of the UTF-8 content of a file.
+/// attachment store substitute gives the key <c>key-{content}</c> of the UTF-8 content of a file. The shared template store
+/// substitute gives the static file of each entry <c>{language}:{scope}:{name}</c> of <see cref="StaticFiles"/>, with the
+/// entry as its UTF-8 content, and records each lookup of a file in the same form.
 /// </summary>
 public sealed class ComposerDoubles
 {
@@ -42,7 +45,28 @@ public sealed class ComposerDoubles
         AttachmentStore = Substitute.For<IAttachmentStore>();
         AttachmentStore.SaveAsync(default, default, default, default).ReturnsForAnyArgs(static call =>
             ValueTask.FromResult(FailureOr<string>.ForValue($"key-{Encoding.UTF8.GetString(call.ArgAt<ReadOnlyMemory<byte>>(2).Span)}")));
+        TemplateStore = Substitute.For<ITemplateStore>();
+        TemplateStore.FindFileAsync(default, default).ReturnsForAnyArgs(call =>
+        {
+            var lookup = call.ArgAt<TemplateLookup>(0);
+            var entry = $"{lookup.Language}:{lookup.Scope}:{lookup.Part}";
+            FileLookups.Add(entry);
+            return ValueTask.FromResult(
+                FileError ?? FailureOr<TemplateFile?>.ForValue(StaticFiles.Contains(entry) ? new TemplateFile(new TemplateKey(entry, 1), Encoding.UTF8.GetBytes(entry)) : null));
+        });
     }
+
+    /// <summary>The shared template store, which gives only static files.</summary>
+    public ITemplateStore TemplateStore { get; }
+
+    /// <summary>The static files of the shared template store, as <c>{language}:{scope}:{name}</c>.</summary>
+    public HashSet<string> StaticFiles { get; } = [];
+
+    /// <summary>The lookups of the static files, as <c>{language}:{scope}:{name}</c>.</summary>
+    public List<string> FileLookups { get; } = [];
+
+    /// <summary>The error of each lookup of a static file, or null for none.</summary>
+    public Failure? FileError { get; set; }
 
     public IAttachmentStore AttachmentStore { get; }
 
@@ -86,7 +110,7 @@ public sealed class ComposerDoubles
     public async ValueTask<FailureOr<IReadOnlyList<FailureOr<EmailMessage>>>> ComposeAsync(params MessageRoute[] routes)
     {
         var services = TestHost.CreateServices(configuration: Configuration);
-        services.AddMsgHatchWithStores(enableLogging: false).UseAttachmentStore(_ => AttachmentStore).AddTestEvent(m => m.WithPayload<TestPayload>(
+        services.AddMsgHatchWithStores(enableLogging: false).UseAttachmentStore(_ => AttachmentStore).UseTemplateStore(_ => TemplateStore).AddTestEvent(m => m.WithPayload<TestPayload>(
             (_, _) => Loader,
             p => p.AsEmail(
                 "TestEmail", new TestEngineFactory((_, _) => Engine),

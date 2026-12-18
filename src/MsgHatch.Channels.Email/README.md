@@ -67,6 +67,7 @@ An email registration can attach files with the parameter `attachments` of `AsEm
 
 - `WithAttachments` selects the files of a payload as `EmailAttachmentSource` values: a file name, a content type, and the bytes. The payload loader loads them with the payload of each route. One source object that the payloads of several routes share gets one save.
 - `WithRenderedAttachment` declares an optional `PlainText` part of the template, for example a calendar invite. The composer renders it in the language and the scope of the html body, and attaches the UTF-8 bytes. A missing template of the part gives no attachment. The template queries and the admin UI show the part.
+- `WithStaticAttachments` declares the optional `PlainText` part `attachments`, a list of static files of the template folders, for example terms of use. The template queries and the admin UI show the part.
 
 [//]: # (snippet: attachments)
 ```csharp
@@ -75,13 +76,25 @@ message.WithPayload<OrderEmail, OrderLoader>(static p => p.AsEmail(
     configure: static c => c.WithRetry(static r => r.Expiry = TimeSpan.FromDays(2)),
     attachments: static a => a
         .WithAttachments(static order => [InvoiceOf(order)])
-        .WithRenderedAttachment("invite", "invite.ics", "text/calendar")));
+        .WithRenderedAttachment("invite", "invite.ics", "text/calendar")
+        .WithStaticAttachments()));
 ```
 
 `InvoiceOf` is code of the host that gives the bytes of the invoice of an order. A registration with attachments needs two things at the start of the host:
 
 - An attachment store, for example `UseFileAttachmentStore` of `MsgHatch.Data.FileSystem`. The composer saves each file in the store before the outbox stores the email, and the outbox keeps only the key of each file.
 - An `Expiry` of the retry options of the registration, because `PurgeAsync` of the delivery commands deletes the files by age.
+
+The list part has one name of a static file on each line. The composer renders it for each route, so a condition of the Liquid engine can select the files of each email. For example, the file `OrderShipped.en.attachments.txt` of the message type `OrderShipped` in the template folder can hold:
+
+```text
+terms.pdf
+{% if Total > 1000 %}insurance.pdf{% endif %}
+```
+
+The composer renders the list in the language and the scope of the html body. It finds each file in the folder `Attachments` of the template stores, for example `Attachments/en.terms.pdf` or `acme/Attachments/en.terms.pdf` for the company `acme`, with the same fallback as a template part: the store of the tenant, the shared store, the company folder, and the default language. So each file falls back on its own. The spaces at the ends of a line go away, an empty line is skipped, and a second line with the same name adds nothing. The email shows the name of the file, and the content type comes from its extension: `pdf`, `txt`, `csv`, `ics`, `html`, `png`, `jpg`, `jpeg`, `gif`, `zip`, `docx`, and `xlsx` have their common types, and each other extension gives `application/octet-stream`. The static files count against the limits of `EmailAttachmentOptions`. A rendered attachment cannot use the part `attachments`.
+
+A line with a name that breaks the rule of the static files, or with a name that no template store has, fails the route with `TemplateInvalid`. The error names the line and the language, and never the name, because a list of the Liquid engine can render a payload value into a name. The rule of a name is in the README of `MsgHatch.Templates`.
 
 A route whose files break a rule fails alone with `ValidationFailed`: more files or more bytes than `EmailAttachmentOptions` allow, a file name with no character, more than 255 characters, a control character, `/`, or `\`, or a content type that is not `type/subtype`. The error names the position of the file, and never its name, because a file name can hold personal data.
 

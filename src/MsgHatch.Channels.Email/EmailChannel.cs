@@ -18,6 +18,9 @@ public static class EmailChannel
 
     internal const string BodyPart = "body";
 
+    /// <summary>The optional <c>PlainText</c> part of <c>WithStaticAttachments</c>, with one name of a static file on each line (D614).</summary>
+    internal const string AttachmentsPart = "attachments";
+
     /// <summary>The template parts that an email reads (D215, D220): the subject, the html body, and the text body.</summary>
     internal static readonly TemplatePart[] TemplateParts =
         [new(SubjectPart, TemplatePartKind.PlainText), new(BodyPart, TemplatePartKind.Html), new(BodyPart, TemplatePartKind.PlainText)];

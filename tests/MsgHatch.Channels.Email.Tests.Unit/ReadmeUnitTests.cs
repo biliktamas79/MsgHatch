@@ -113,7 +113,8 @@ public sealed class ReadmeUnitTests
                 configure: static c => c.WithRetry(static r => r.Expiry = TimeSpan.FromDays(2)),
                 attachments: static a => a
                     .WithAttachments(static order => [InvoiceOf(order)])
-                    .WithRenderedAttachment("invite", "invite.ics", "text/calendar")));
+                    .WithRenderedAttachment("invite", "invite.ics", "text/calendar")
+                    .WithStaticAttachments()));
             #endregion
         });
         await using var provider = services.Build();

@@ -17,12 +17,14 @@ public sealed partial class EmailExtensionsUnitTests
     {
         { "files of the host", static a => a.WithAttachments(static _ => null) },
         { "a rendered part", static a => a.WithRenderedAttachment("invite", "invite.ics", "text/calendar") },
+        { "static files", static a => a.WithStaticAttachments() },
     };
 
     public static TheoryData<string, Action<EmailAttachmentBuilder<OrderEmail>>> InvalidRenderedAttachmentRows => new()
     {
         { "the part subject", static a => a.WithRenderedAttachment("subject", "invite.ics", "text/calendar") },
         { "the part body", static a => a.WithRenderedAttachment("body", "invite.ics", "text/calendar") },
+        { "the part attachments of the static files", static a => a.WithRenderedAttachment("attachments", "invite.ics", "text/calendar") },
         { "a second part of one name", static a => a.WithRenderedAttachment("invite", "a.ics", "text/calendar").WithRenderedAttachment("invite", "b.ics", "text/calendar") },
         { "a file name with a slash", static a => a.WithRenderedAttachment("invite", "a/b.ics", "text/calendar") },
         { "a content type with no slash", static a => a.WithRenderedAttachment("invite", "invite.ics", "calendar") },
@@ -83,6 +85,26 @@ public sealed partial class EmailExtensionsUnitTests
         // Assert
         Assert.Equal(
             "subject PlainText; body Html; body PlainText; invite PlainText",
+            string.Join("; ", parts.Value.Select(static part => $"{part.Part.Name} {part.Part.Kind}")));
+    }
+
+    [Fact]
+    public async Task AsEmail_StaticAttachments_DeclaresTheOptionalPlainTextPartAttachmentsForTheTemplateQueries_D614()
+    {
+        // Arrange
+        var services = TestHost.CreateServices();
+        services.AddMsgHatchWithStores().UseTestTemplates()
+            .AddTestEvent(static m => m.WithPayload<OrderEmail, TestOrderLoader>(static p => p.AsEmail(
+                "OrderEmail", attachments: static a => a.WithStaticAttachments())));
+        await using var provider = services.Build();
+        await using var scope = provider.CreateAsyncScope();
+
+        // Act
+        var parts = await scope.ServiceProvider.GetRequiredService<ITemplateQueries>().GetTemplatePartsAsync(new MessageType("TestEvent"), Ct);
+
+        // Assert
+        Assert.Equal(
+            "subject PlainText; body Html; body PlainText; attachments PlainText",
             string.Join("; ", parts.Value.Select(static part => $"{part.Part.Name} {part.Part.Kind}")));
     }
 
