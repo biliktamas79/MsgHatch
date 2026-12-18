@@ -259,7 +259,7 @@ internal static class TemplateWireValues
 
     /// <summary>
     /// Gives the lookup of a response body. A kind that the client does not know stays -1, so a page shows it as "Unknown"
-    /// (D549).
+    /// (D549): it gets the rules of a text, with no rule of the kind.
     /// </summary>
     public static FailureOr<TemplateLookup> LookupOf(string messageType, string language, string? companyId, string part, TemplatePartKind kind)
     {
@@ -275,7 +275,12 @@ internal static class TemplateWireValues
         }
 
         var lookup = new TemplateLookup(type.Value, language, companyId, part, kind);
-        var broken = kind == TemplatePartKind.File ? TemplateLookupRules.CheckFile(lookup) : TemplateLookupRules.Check(lookup);
+        var broken = kind switch
+        {
+            TemplatePartKind.File => TemplateLookupRules.CheckFile(lookup),
+            TemplatePartKind.PlainText or TemplatePartKind.Html => TemplateLookupRules.Check(lookup),
+            _ => TemplateLookupRules.Check(lookup with { Kind = TemplatePartKind.PlainText }),
+        };
         return broken is not null ? Invalid(broken.Message ?? broken.Type.Name) : lookup;
     }
 
