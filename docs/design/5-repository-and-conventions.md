@@ -7,6 +7,7 @@ Part of the [MsgHatch design](../design.md).
 ```
 /
 ├── README.md
+├── CHANGELOG.md
 ├── AGENTS.md
 ├── LICENSE
 ├── .gitignore
@@ -184,7 +185,7 @@ Feature folders of `MsgHatch` (D50): `Failures`, `Identity`, `Routing`, `Deliver
 - `TargetFramework` `net10.0`. `MsgHatch.SourceGeneration` sets `netstandard2.0` in its own project file.
 - `LangVersion` `latest`, `Nullable` `enable`, `ImplicitUsings` `enable`.
 - `AnalysisLevel` `latest-recommended`.
-- `VersionPrefix` `0.1.0`, the one version of all projects (D307, section 5.6).
+- `VersionPrefix`, the one version of all projects (D307, section 5.6).
 - `EnforceCodeStyleInBuild` `true`, so that the rules of `.editorconfig` stop the build.
 - A `PackageReference` to `Microsoft.CodeAnalysis.BannedApiAnalyzers` with `PrivateAssets="all"`, and `<AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />` (D32 and D63).
 - For the projects under `src/`:
@@ -491,10 +492,19 @@ The roadmap lists the use cases of the other base classes.
 
 ## 5.6 Versions and packages
 
-### Versions (D307)
+### Versions (D307, D335)
 
-- `Directory.Build.props` sets one `VersionPrefix` for each project. The first version is `0.1.0`. A build with no suffix gives this version, and the workflow adds the suffix `ci.<run number>` to each build with no version tag.
-- A milestone that changes a library project under `src/` raises the version one time: the patch for fixes only, the minor for a new feature, and the major for a breaking change of the public API. Before 1.0.0, a breaking change raises the minor. A change of only tests, examples, docs, or READMEs raises nothing. `AGENTS.md` has the same rule.
+- `Directory.Build.props` sets one `VersionPrefix` for each project. A build with no suffix gives this version, and the workflow adds the suffix `ci.<run number>` to each build with no version tag.
+- A milestone that changes a library project under `src/` raises the version one time: the patch for fixes only, the minor for a new feature, and the major for a breaking change. A change of only tests, examples, docs, or READMEs raises nothing. `AGENTS.md` has the same rule.
+
+### Compatibility promise (D335)
+
+SemVer covers the public API, the configuration keys, the HTTP routes and bodies, and the stored data:
+- A breaking change of one of them raises the major. A removed or renamed configuration key, HTTP route, or member of an HTTP body is a breaking change.
+- A new member of a public interface that a host or a package can implement, for example a transport, a template engine, a dispatch signal, or a subscription store, gets a default implementation when a correct default exists. With no correct default, the member waits for the next major version.
+- A role interface of a dispatch store (D551) gets no new member in 1.x. A new role is a new interface (D552).
+- Each 1.x version reads the data that each earlier 1.x version wrote (`docs/stores.md`). A schema change comes with a migration in the provider packages.
+- `PublicAPI.Shipped.txt` of each package lists its published members, and a line of it changes only in a new major version (D544).
 
 ### Packages (D308)
 
@@ -547,14 +557,35 @@ The publish downloads only the runtime packs of the frameworks that the probe ap
 - nuget.org renders CommonMark through Markdig, with tables and code blocks, but no HTML and no image or link with a relative path. So a README links with absolute GitHub URLs, and its markers are link reference definitions, which no renderer shows: `[//]: # (snippet: name)` before a code block, and `[//]: # (options: Type)` before an options table.
 - A change of a library project keeps its README in sync in the same commit (`AGENTS.md`).
 
-### First publish
+### Release steps (D335, D596)
 
-Before the first publish, the owner:
-- Creates a trusted publishing policy on nuget.org for the repository, the workflow file `build.yml`, and the environment `nuget`.
-- Adds the nuget.org user name as the repository secret `NUGET_USER`.
-- Checks that the package ids are free on nuget.org. The owner can ask nuget.org to reserve the id prefix `MsgHatch`.
-- Can add a protection rule with a required reviewer to the environment `nuget`.
+The owner does each push, each tag `v*`, and each approval of the job `publish`. No session pushes a tag `v*`. nuget.org never deletes a version, so the release 1.0.0 publishes `1.0.0-rc.1` first.
 
-A tag with a suffix publishes a release candidate (D596). nuget.org never deletes a version, so the release 1.0.0 publishes `1.0.0-rc.1` first. After commit 1 of the release, the owner pushes `main` and then the tag `v1.0.0-rc.1`, because the check takes only a commit of `origin/main`. The owner approves the job `publish`, checks the page of each package on nuget.org, and builds `tests/PackageSmoke` from nuget.org with the `nuget.config` of the root of the repository and `-p:MsgHatchVersion=1.0.0-rc.1` (D591). Then the owner pushes the tag `v1.0.0`. No session pushes a tag `v*`.
+#### Setup before the first publish
 
-After the first publish of a version with no suffix, the owner sets `PackageValidationBaselineVersion` in `Directory.Build.props` to the published version, for example `0.6.0`. `EnablePackageValidation` with no baseline compares only the target frameworks of one package, so it finds no breaking change against an earlier version. With a baseline, each pack also compares the public API with the baseline package from nuget.org.
+- A trusted publishing policy on nuget.org for the repository, the workflow file `build.yml`, and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch*`. The glob `MsgHatch.*` is not enough, because no document of nuget.org says that it matches the root package `MsgHatch`, whose id has no dot.
+- The policy is active. A new policy, usually of a private repository, is active for 7 days, and becomes inactive with no publish in that time. The owner can start that time again on nuget.org.
+- The nuget.org user name is the repository secret `NUGET_USER`, and the environment `nuget` has a required reviewer.
+- The private vulnerability reporting of the GitHub repository is on, because `SECURITY.md` sends each report to it.
+
+#### Before a tag
+
+- The CI run of the commit passes, with the jobs `build` and `integration`.
+- Each integration project of `AGENTS.md` passes on the local servers and accounts of the owner.
+
+#### Release candidate
+
+1. The owner pushes `main` with the commit that sets the version, because `release-tag.ps1` takes only a commit of `origin/main`.
+2. The owner pushes the tag, for example `v1.0.0-rc.1`, on that commit, and approves the job `publish`.
+3. The owner checks the page of each package on nuget.org.
+4. The owner builds `tests/PackageSmoke` from nuget.org, with the `nuget.config` of the root of the repository and `-p:MsgHatchVersion=1.0.0-rc.1` (D591).
+
+#### Release
+
+1. The owner pushes `main` and the tag, for example `v1.0.0`, and approves the job `publish`.
+2. The owner checks the page of each package on nuget.org: the README, the icon, the dependencies, and the symbols.
+3. `PackageValidationBaselineVersion` in `Directory.Build.props` becomes the published version, for example `1.0.0`. `EnablePackageValidation` with no baseline compares only the target frameworks of one package, so it finds no breaking change against an earlier version. With a baseline, each pack also compares the public API with the baseline package from nuget.org.
+
+#### Fallback for a refused package id
+
+When nuget.org refuses a new package id with 403, the owner creates a scoped API key with the scope "Push new packages and package versions", the glob `MsgHatch*`, and an expiry of 1 day. With this key, the owner pushes the packages of the artifact `packages` of the run. `--skip-duplicate` makes a push after a partial push safe.

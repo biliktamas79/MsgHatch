@@ -242,11 +242,14 @@ From phase 56 on, `tests/MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` also
 - From phase 41 on, each library project has the SemVer `VersionPrefix` of `Directory.Build.props`. A phase that changes a library project under `src/` raises it one time:
   - The patch for fixes only.
   - The minor for a new feature.
-  - The major for a breaking change of the public API. Before 1.0.0, a breaking change raises the minor.
+  - The major for a breaking change of the public API, a configuration key, an HTTP route, a member of an HTTP body, or the stored data (D335).
   - A change of only tests, examples, docs, or READMEs raises nothing.
+- The compatibility promise of D335 (section 5.6 of the design):
+  - A new member of a public interface that a host or a package can implement gets a default implementation when a correct default exists. With no correct default, the member waits for the next major version. A role interface of a dispatch store gets no new member in 1.x (D552).
+  - Each 1.x version reads the data that each earlier 1.x version wrote. A schema change comes with a migration in the provider packages.
 - From phase 42 on, each library project has its own `README.md`. Keep it in sync with the code in the same commit as the code:
   - Change the setup, the options table, and the examples when the code changes them.
-  - A README has no version history and no release notes (D471). The roadmap records the changes of a phase. `CHANGELOG.md` at the root of the repository starts at the first published version. `docs/history-0.x.md` is the archive of the entries of the 0.x versions, and no phase changes it.
+  - A README has no version history and no release notes (D471). The roadmap records the changes of a phase. `CHANGELOG.md` at the root of the repository has one entry for each version from 1.0.0 on, and the commit that raises `VersionPrefix` adds it. `docs/history-0.x.md` is the archive of the entries of the 0.x versions, and no phase changes it.
   - A package README has this order (D595): the title and the purpose, `## Install`, `## Quick start`, the sections of its topics, `## Options` or one sentence that the package has no options, and `## Links` to the root README, the design, and the related packages, with absolute GitHub URLs.
   - No README under `src/` has a decision id or a review id, for example `D595` or `I-10`. State the rule in its own words, or link to the design.
   - The README tests fail when a code block or the options table differs from the code, and `ReadmeStructureUnitTests` fails for a decision id, for a review id, for a section `Version history`, and for a package README with no `Install`, `Quick start`, and `Links` in this order.
