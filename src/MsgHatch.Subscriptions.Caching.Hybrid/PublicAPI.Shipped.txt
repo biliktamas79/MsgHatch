@@ -1,1 +1,3 @@
 #nullable enable
+MsgHatch.Subscriptions.Caching.Hybrid.DependencyInjection.HybridSubscriptionCacheExtensions
+static MsgHatch.Subscriptions.Caching.Hybrid.DependencyInjection.HybridSubscriptionCacheExtensions.UseHybridSubscriptionCache(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Subscriptions.Caching.SubscriptionCacheOptions!>? configure = null, System.Action<Microsoft.Extensions.Caching.Hybrid.HybridCacheOptions!>? configureHybridCache = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

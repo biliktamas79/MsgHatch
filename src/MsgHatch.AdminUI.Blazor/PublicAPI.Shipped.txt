@@ -1,1 +1,302 @@
 #nullable enable
+const MsgHatch.AdminUI.Blazor.AdminErrors.ConflictText = "Another person changed this item. The page shows the stored version now." -> string!
+const MsgHatch.AdminUI.Blazor.AdminErrors.RejectedText = "You have no permission to do this action." -> string!
+const MsgHatch.AdminUI.Blazor.AdminErrors.UnavailableText = "The API is not available. Try again later." -> string!
+const MsgHatch.AdminUI.Blazor.AdminUIPolicy.Name = "MsgHatchAdmin" -> string!
+const MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.Inbox = "/msghatch/inbox" -> string!
+const MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.LiveTraffic = "/msghatch/live-traffic" -> string!
+const MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.Outbox = "/msghatch/outbox" -> string!
+const MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.Traffic = "/msghatch/traffic" -> string!
+const MsgHatch.AdminUI.Blazor.RegistryAdminRoutes.Channels = "/msghatch/channels" -> string!
+const MsgHatch.AdminUI.Blazor.RegistryAdminRoutes.MessageTypes = "/msghatch/message-types" -> string!
+const MsgHatch.AdminUI.Blazor.TenantAdminRoutes.NewTenant = "/msghatch/tenants/new" -> string!
+const MsgHatch.AdminUI.Blazor.TenantAdminRoutes.Tenants = "/msghatch/tenants" -> string!
+MsgHatch.AdminUI.Blazor.AdminActions
+MsgHatch.AdminUI.Blazor.AdminActions.AdminActions() -> void
+MsgHatch.AdminUI.Blazor.AdminActions.Class.get -> string?
+MsgHatch.AdminUI.Blazor.AdminActions.Class.set -> void
+MsgHatch.AdminUI.Blazor.AdminActions.End.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.AdminActions.End.set -> void
+MsgHatch.AdminUI.Blazor.AdminActions.Middle.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.AdminActions.Middle.set -> void
+MsgHatch.AdminUI.Blazor.AdminActions.Start.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.AdminActions.Start.set -> void
+MsgHatch.AdminUI.Blazor.AdminDialog
+MsgHatch.AdminUI.Blazor.AdminDialog.AdminDialog() -> void
+MsgHatch.AdminUI.Blazor.AdminDialog.ChildContent.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.AdminDialog.ChildContent.set -> void
+MsgHatch.AdminUI.Blazor.AdminDialog.End.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.AdminDialog.End.set -> void
+MsgHatch.AdminUI.Blazor.AdminDialog.Open.get -> bool
+MsgHatch.AdminUI.Blazor.AdminDialog.Open.set -> void
+MsgHatch.AdminUI.Blazor.AdminDialog.Start.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.AdminDialog.Start.set -> void
+MsgHatch.AdminUI.Blazor.AdminDialog.Title.get -> string!
+MsgHatch.AdminUI.Blazor.AdminDialog.Title.set -> void
+MsgHatch.AdminUI.Blazor.AdminDialog.Wide.get -> bool
+MsgHatch.AdminUI.Blazor.AdminDialog.Wide.set -> void
+MsgHatch.AdminUI.Blazor.AdminEditPage
+MsgHatch.AdminUI.Blazor.AdminEditPage.Actions.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.AdminEditPage.Actions.set -> void
+MsgHatch.AdminUI.Blazor.AdminEditPage.AdminEditPage() -> void
+MsgHatch.AdminUI.Blazor.AdminEditPage.ChildContent.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.AdminEditPage.ChildContent.set -> void
+MsgHatch.AdminUI.Blazor.AdminEditPage.Header.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.AdminEditPage.Header.set -> void
+MsgHatch.AdminUI.Blazor.AdminErrors
+MsgHatch.AdminUI.Blazor.AdminList<TItem>
+MsgHatch.AdminUI.Blazor.AdminList<TItem>.AdminList() -> void
+MsgHatch.AdminUI.Blazor.AdminList<TItem>.EmptyText.get -> string!
+MsgHatch.AdminUI.Blazor.AdminList<TItem>.EmptyText.set -> void
+MsgHatch.AdminUI.Blazor.AdminList<TItem>.Head.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.AdminList<TItem>.Head.set -> void
+MsgHatch.AdminUI.Blazor.AdminList<TItem>.Items.get -> MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyList<TItem>!>?
+MsgHatch.AdminUI.Blazor.AdminList<TItem>.Items.set -> void
+MsgHatch.AdminUI.Blazor.AdminList<TItem>.Pager.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.AdminList<TItem>.Pager.set -> void
+MsgHatch.AdminUI.Blazor.AdminList<TItem>.PageSize.get -> int
+MsgHatch.AdminUI.Blazor.AdminList<TItem>.PageSize.set -> void
+MsgHatch.AdminUI.Blazor.AdminList<TItem>.Row.get -> Microsoft.AspNetCore.Components.RenderFragment<TItem>?
+MsgHatch.AdminUI.Blazor.AdminList<TItem>.Row.set -> void
+MsgHatch.AdminUI.Blazor.AdminListPage
+MsgHatch.AdminUI.Blazor.AdminListPage.Actions.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.AdminListPage.Actions.set -> void
+MsgHatch.AdminUI.Blazor.AdminListPage.AdminListPage() -> void
+MsgHatch.AdminUI.Blazor.AdminListPage.ChildContent.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.AdminListPage.ChildContent.set -> void
+MsgHatch.AdminUI.Blazor.AdminListPage.Filters.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.AdminListPage.Filters.set -> void
+MsgHatch.AdminUI.Blazor.AdminListPage.Links.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.AdminListPage.Links.set -> void
+MsgHatch.AdminUI.Blazor.AdminListPage.Title.get -> string!
+MsgHatch.AdminUI.Blazor.AdminListPage.Title.set -> void
+MsgHatch.AdminUI.Blazor.AdminPageBase
+MsgHatch.AdminUI.Blazor.AdminPageBase.AdminPageBase() -> void
+MsgHatch.AdminUI.Blazor.AdminPageBase.Dispose() -> void
+MsgHatch.AdminUI.Blazor.AdminPager
+MsgHatch.AdminUI.Blazor.AdminPager.AdminPager() -> void
+MsgHatch.AdminUI.Blazor.AdminPager.Page.get -> int
+MsgHatch.AdminUI.Blazor.AdminPager.Page.set -> void
+MsgHatch.AdminUI.Blazor.AdminPager.PageChanged.get -> Microsoft.AspNetCore.Components.EventCallback<int>
+MsgHatch.AdminUI.Blazor.AdminPager.PageChanged.set -> void
+MsgHatch.AdminUI.Blazor.AdminPager.PageCount.get -> int
+MsgHatch.AdminUI.Blazor.AdminPager.PageCount.set -> void
+MsgHatch.AdminUI.Blazor.AdminUIPolicy
+MsgHatch.AdminUI.Blazor.ChannelEditPage
+MsgHatch.AdminUI.Blazor.ChannelEditPage.ChannelEditPage() -> void
+MsgHatch.AdminUI.Blazor.ChannelEditPage.ChannelName.get -> string!
+MsgHatch.AdminUI.Blazor.ChannelEditPage.ChannelName.set -> void
+MsgHatch.AdminUI.Blazor.ChannelHistoryDialog
+MsgHatch.AdminUI.Blazor.ChannelHistoryDialog.Channel.get -> MsgHatch.Domain.Management.RegistryChannel?
+MsgHatch.AdminUI.Blazor.ChannelHistoryDialog.Channel.set -> void
+MsgHatch.AdminUI.Blazor.ChannelHistoryDialog.ChannelHistoryDialog() -> void
+MsgHatch.AdminUI.Blazor.ChannelHistoryDialog.Dispose() -> void
+MsgHatch.AdminUI.Blazor.ChannelHistoryDialog.OnClose.get -> Microsoft.AspNetCore.Components.EventCallback
+MsgHatch.AdminUI.Blazor.ChannelHistoryDialog.OnClose.set -> void
+MsgHatch.AdminUI.Blazor.ChannelListPage
+MsgHatch.AdminUI.Blazor.ChannelListPage.ChannelListPage() -> void
+MsgHatch.AdminUI.Blazor.ChannelPauseDialog
+MsgHatch.AdminUI.Blazor.ChannelPauseDialog.Channel.get -> MsgHatch.Domain.Management.RegistryChannel?
+MsgHatch.AdminUI.Blazor.ChannelPauseDialog.Channel.set -> void
+MsgHatch.AdminUI.Blazor.ChannelPauseDialog.ChannelPauseDialog() -> void
+MsgHatch.AdminUI.Blazor.ChannelPauseDialog.Dispose() -> void
+MsgHatch.AdminUI.Blazor.ChannelPauseDialog.OnClose.get -> Microsoft.AspNetCore.Components.EventCallback
+MsgHatch.AdminUI.Blazor.ChannelPauseDialog.OnClose.set -> void
+MsgHatch.AdminUI.Blazor.ChannelPauseDialog.OnPaused.get -> Microsoft.AspNetCore.Components.EventCallback
+MsgHatch.AdminUI.Blazor.ChannelPauseDialog.OnPaused.set -> void
+MsgHatch.AdminUI.Blazor.ChannelStateBadge
+MsgHatch.AdminUI.Blazor.ChannelStateBadge.Channel.get -> MsgHatch.Domain.Management.RegistryChannel!
+MsgHatch.AdminUI.Blazor.ChannelStateBadge.Channel.set -> void
+MsgHatch.AdminUI.Blazor.ChannelStateBadge.ChannelStateBadge() -> void
+MsgHatch.AdminUI.Blazor.ChannelViewPage
+MsgHatch.AdminUI.Blazor.ChannelViewPage.ChannelName.get -> string!
+MsgHatch.AdminUI.Blazor.ChannelViewPage.ChannelName.set -> void
+MsgHatch.AdminUI.Blazor.ChannelViewPage.ChannelViewPage() -> void
+MsgHatch.AdminUI.Blazor.CursorPager
+MsgHatch.AdminUI.Blazor.CursorPager.CursorPager() -> void
+MsgHatch.AdminUI.Blazor.CursorPager.HasNewer.get -> bool
+MsgHatch.AdminUI.Blazor.CursorPager.HasNewer.set -> void
+MsgHatch.AdminUI.Blazor.CursorPager.HasOlder.get -> bool
+MsgHatch.AdminUI.Blazor.CursorPager.HasOlder.set -> void
+MsgHatch.AdminUI.Blazor.CursorPager.Newer.get -> Microsoft.AspNetCore.Components.EventCallback
+MsgHatch.AdminUI.Blazor.CursorPager.Newer.set -> void
+MsgHatch.AdminUI.Blazor.CursorPager.NewerText.get -> string!
+MsgHatch.AdminUI.Blazor.CursorPager.NewerText.set -> void
+MsgHatch.AdminUI.Blazor.CursorPager.Older.get -> Microsoft.AspNetCore.Components.EventCallback
+MsgHatch.AdminUI.Blazor.CursorPager.Older.set -> void
+MsgHatch.AdminUI.Blazor.CursorPager.OlderText.get -> string!
+MsgHatch.AdminUI.Blazor.CursorPager.OlderText.set -> void
+MsgHatch.AdminUI.Blazor.DeleteDialog
+MsgHatch.AdminUI.Blazor.DeleteDialog.Action.get -> string!
+MsgHatch.AdminUI.Blazor.DeleteDialog.Action.set -> void
+MsgHatch.AdminUI.Blazor.DeleteDialog.Cancelled.get -> Microsoft.AspNetCore.Components.EventCallback
+MsgHatch.AdminUI.Blazor.DeleteDialog.Cancelled.set -> void
+MsgHatch.AdminUI.Blazor.DeleteDialog.Confirmed.get -> Microsoft.AspNetCore.Components.EventCallback
+MsgHatch.AdminUI.Blazor.DeleteDialog.Confirmed.set -> void
+MsgHatch.AdminUI.Blazor.DeleteDialog.DeleteDialog() -> void
+MsgHatch.AdminUI.Blazor.DeleteDialog.Details.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.DeleteDialog.Details.set -> void
+MsgHatch.AdminUI.Blazor.DeleteDialog.Open.get -> bool
+MsgHatch.AdminUI.Blazor.DeleteDialog.Open.set -> void
+MsgHatch.AdminUI.Blazor.DeleteDialog.Question.get -> string!
+MsgHatch.AdminUI.Blazor.DeleteDialog.Question.set -> void
+MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes
+MsgHatch.AdminUI.Blazor.DeliveryBulkActions
+MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Cancel.get -> System.Func<System.Threading.Tasks.Task<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.DeliveryActionResult>>!>!
+MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Cancel.set -> void
+MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Completed.get -> Microsoft.AspNetCore.Components.EventCallback<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.DeliveryActionResult>>
+MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Completed.set -> void
+MsgHatch.AdminUI.Blazor.DeliveryBulkActions.DeliveryBulkActions() -> void
+MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Disabled.get -> bool
+MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Disabled.set -> void
+MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Noun.get -> string!
+MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Noun.set -> void
+MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Retry.get -> System.Func<System.Threading.Tasks.Task<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.DeliveryActionResult>>!>!
+MsgHatch.AdminUI.Blazor.DeliveryBulkActions.Retry.set -> void
+MsgHatch.AdminUI.Blazor.DeliveryResultAlert
+MsgHatch.AdminUI.Blazor.DeliveryResultAlert.DeliveryResultAlert() -> void
+MsgHatch.AdminUI.Blazor.DeliveryResultAlert.Result.get -> MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.DeliveryActionResult>?
+MsgHatch.AdminUI.Blazor.DeliveryResultAlert.Result.set -> void
+MsgHatch.AdminUI.Blazor.DeliveryResultAlert.Text.get -> System.Func<MsgHatch.Domain.Management.DeliveryActionResult, string!>!
+MsgHatch.AdminUI.Blazor.DeliveryResultAlert.Text.set -> void
+MsgHatch.AdminUI.Blazor.DeliveryStatusBadge
+MsgHatch.AdminUI.Blazor.DeliveryStatusBadge.Delivery.get -> MsgHatch.Domain.Delivery.DeliveryState
+MsgHatch.AdminUI.Blazor.DeliveryStatusBadge.Delivery.set -> void
+MsgHatch.AdminUI.Blazor.DeliveryStatusBadge.DeliveryStatusBadge() -> void
+MsgHatch.AdminUI.Blazor.DeliveryStatusBadge.Flags.get -> MsgHatch.Domain.Delivery.MessageFlags
+MsgHatch.AdminUI.Blazor.DeliveryStatusBadge.Flags.set -> void
+MsgHatch.AdminUI.Blazor.DependencyInjection.AdminUIExtensions
+MsgHatch.AdminUI.Blazor.FailureAlert
+MsgHatch.AdminUI.Blazor.FailureAlert.Class.get -> string?
+MsgHatch.AdminUI.Blazor.FailureAlert.Class.set -> void
+MsgHatch.AdminUI.Blazor.FailureAlert.Failure.get -> MsgHatch.Domain.Failures.Failure?
+MsgHatch.AdminUI.Blazor.FailureAlert.Failure.set -> void
+MsgHatch.AdminUI.Blazor.FailureAlert.FailureAlert() -> void
+MsgHatch.AdminUI.Blazor.FailureAlert.Text.get -> string?
+MsgHatch.AdminUI.Blazor.FailureAlert.Text.set -> void
+MsgHatch.AdminUI.Blazor.IMessageTypeColumn
+MsgHatch.AdminUI.Blazor.IMessageTypeColumn.GetCellsAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<System.Collections.Generic.IReadOnlyDictionary<MsgHatch.Domain.Identity.MessageType, System.Collections.Generic.IReadOnlyList<MsgHatch.AdminUI.Blazor.MessageTypeCellItem!>!>!>>
+MsgHatch.AdminUI.Blazor.IMessageTypeColumn.Header.get -> string!
+MsgHatch.AdminUI.Blazor.InboxListPage
+MsgHatch.AdminUI.Blazor.InboxListPage.From.get -> string?
+MsgHatch.AdminUI.Blazor.InboxListPage.From.set -> void
+MsgHatch.AdminUI.Blazor.InboxListPage.InboxListPage() -> void
+MsgHatch.AdminUI.Blazor.InboxListPage.Status.get -> string?
+MsgHatch.AdminUI.Blazor.InboxListPage.Status.set -> void
+MsgHatch.AdminUI.Blazor.InboxListPage.Test.get -> bool?
+MsgHatch.AdminUI.Blazor.InboxListPage.Test.set -> void
+MsgHatch.AdminUI.Blazor.InboxListPage.To.get -> string?
+MsgHatch.AdminUI.Blazor.InboxListPage.To.set -> void
+MsgHatch.AdminUI.Blazor.InboxListPage.Type.get -> string?
+MsgHatch.AdminUI.Blazor.InboxListPage.Type.set -> void
+MsgHatch.AdminUI.Blazor.LiveTrafficPage
+MsgHatch.AdminUI.Blazor.LiveTrafficPage.DisposeAsync() -> System.Threading.Tasks.ValueTask
+MsgHatch.AdminUI.Blazor.LiveTrafficPage.LiveTrafficPage() -> void
+MsgHatch.AdminUI.Blazor.MessageContentPanel
+MsgHatch.AdminUI.Blazor.MessageContentPanel.Load.get -> System.Func<System.Threading.Tasks.Task<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.MessageContent!>>!>!
+MsgHatch.AdminUI.Blazor.MessageContentPanel.Load.set -> void
+MsgHatch.AdminUI.Blazor.MessageContentPanel.MessageContentPanel() -> void
+MsgHatch.AdminUI.Blazor.MessageTypeCellItem
+MsgHatch.AdminUI.Blazor.MessageTypeCellItem.<Clone>$() -> MsgHatch.AdminUI.Blazor.MessageTypeCellItem!
+MsgHatch.AdminUI.Blazor.MessageTypeCellItem.Deconstruct(out string! Text, out string? Href) -> void
+MsgHatch.AdminUI.Blazor.MessageTypeCellItem.Equals(MsgHatch.AdminUI.Blazor.MessageTypeCellItem? other) -> bool
+MsgHatch.AdminUI.Blazor.MessageTypeCellItem.Href.get -> string?
+MsgHatch.AdminUI.Blazor.MessageTypeCellItem.Href.init -> void
+MsgHatch.AdminUI.Blazor.MessageTypeCellItem.MessageTypeCellItem(string! Text, string? Href) -> void
+MsgHatch.AdminUI.Blazor.MessageTypeCellItem.Text.get -> string!
+MsgHatch.AdminUI.Blazor.MessageTypeCellItem.Text.init -> void
+MsgHatch.AdminUI.Blazor.MessageTypeEditPage
+MsgHatch.AdminUI.Blazor.MessageTypeEditPage.MessageTypeEditPage() -> void
+MsgHatch.AdminUI.Blazor.MessageTypeEditPage.TypeName.get -> string!
+MsgHatch.AdminUI.Blazor.MessageTypeEditPage.TypeName.set -> void
+MsgHatch.AdminUI.Blazor.MessageTypeListPage
+MsgHatch.AdminUI.Blazor.MessageTypeListPage.MessageTypeListPage() -> void
+MsgHatch.AdminUI.Blazor.OutboxListPage
+MsgHatch.AdminUI.Blazor.OutboxListPage.Channel.get -> string?
+MsgHatch.AdminUI.Blazor.OutboxListPage.Channel.set -> void
+MsgHatch.AdminUI.Blazor.OutboxListPage.From.get -> string?
+MsgHatch.AdminUI.Blazor.OutboxListPage.From.set -> void
+MsgHatch.AdminUI.Blazor.OutboxListPage.OutboxListPage() -> void
+MsgHatch.AdminUI.Blazor.OutboxListPage.Source.get -> string?
+MsgHatch.AdminUI.Blazor.OutboxListPage.Source.set -> void
+MsgHatch.AdminUI.Blazor.OutboxListPage.Status.get -> string?
+MsgHatch.AdminUI.Blazor.OutboxListPage.Status.set -> void
+MsgHatch.AdminUI.Blazor.OutboxListPage.TargetId.get -> string?
+MsgHatch.AdminUI.Blazor.OutboxListPage.TargetId.set -> void
+MsgHatch.AdminUI.Blazor.OutboxListPage.TargetKind.get -> string?
+MsgHatch.AdminUI.Blazor.OutboxListPage.TargetKind.set -> void
+MsgHatch.AdminUI.Blazor.OutboxListPage.Test.get -> bool?
+MsgHatch.AdminUI.Blazor.OutboxListPage.Test.set -> void
+MsgHatch.AdminUI.Blazor.OutboxListPage.To.get -> string?
+MsgHatch.AdminUI.Blazor.OutboxListPage.To.set -> void
+MsgHatch.AdminUI.Blazor.OutboxListPage.Type.get -> string?
+MsgHatch.AdminUI.Blazor.OutboxListPage.Type.set -> void
+MsgHatch.AdminUI.Blazor.OutgoingMessagePage
+MsgHatch.AdminUI.Blazor.OutgoingMessagePage.Id.get -> System.Guid
+MsgHatch.AdminUI.Blazor.OutgoingMessagePage.Id.set -> void
+MsgHatch.AdminUI.Blazor.OutgoingMessagePage.OutgoingMessagePage() -> void
+MsgHatch.AdminUI.Blazor.ReceivedMessagePage
+MsgHatch.AdminUI.Blazor.ReceivedMessagePage.Id.get -> System.Guid
+MsgHatch.AdminUI.Blazor.ReceivedMessagePage.Id.set -> void
+MsgHatch.AdminUI.Blazor.ReceivedMessagePage.ReceivedMessagePage() -> void
+MsgHatch.AdminUI.Blazor.RegistryAdminRoutes
+MsgHatch.AdminUI.Blazor.RegistryEntryFields
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.Changes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.Changes.set -> void
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.ChildContent.get -> Microsoft.AspNetCore.Components.RenderFragment?
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.ChildContent.set -> void
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.Description.get -> string!
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.Description.set -> void
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.DescriptionChanged.get -> Microsoft.AspNetCore.Components.EventCallback<string!>
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.DescriptionChanged.set -> void
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.DescriptionPlaceholder.get -> string?
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.DescriptionPlaceholder.set -> void
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.Disabled.get -> bool
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.Disabled.set -> void
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.DisplayName.get -> string!
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.DisplayName.set -> void
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.DisplayNameChanged.get -> Microsoft.AspNetCore.Components.EventCallback<string!>
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.DisplayNameChanged.set -> void
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.DisplayNamePlaceholder.get -> string?
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.DisplayNamePlaceholder.set -> void
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.Enabled.get -> bool
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.Enabled.set -> void
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.EnabledChanged.get -> Microsoft.AspNetCore.Components.EventCallback<bool>
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.EnabledChanged.set -> void
+MsgHatch.AdminUI.Blazor.RegistryEntryFields.RegistryEntryFields() -> void
+MsgHatch.AdminUI.Blazor.TenantAdminRoutes
+MsgHatch.AdminUI.Blazor.TenantEditPage
+MsgHatch.AdminUI.Blazor.TenantEditPage.TenantEditPage() -> void
+MsgHatch.AdminUI.Blazor.TenantEditPage.TenantName.get -> string!
+MsgHatch.AdminUI.Blazor.TenantEditPage.TenantName.set -> void
+MsgHatch.AdminUI.Blazor.TenantListPage
+MsgHatch.AdminUI.Blazor.TenantListPage.TenantListPage() -> void
+MsgHatch.AdminUI.Blazor.TrafficPage
+MsgHatch.AdminUI.Blazor.TrafficPage.TrafficPage() -> void
+MsgHatch.AdminUI.Blazor._Imports
+MsgHatch.AdminUI.Blazor._Imports.Execute() -> void
+MsgHatch.AdminUI.Blazor._Imports._Imports() -> void
+override MsgHatch.AdminUI.Blazor.AdminPageBase.SetParametersAsync(Microsoft.AspNetCore.Components.ParameterView parameters) -> System.Threading.Tasks.Task!
+override MsgHatch.AdminUI.Blazor.MessageTypeCellItem.Equals(object? obj) -> bool
+override MsgHatch.AdminUI.Blazor.MessageTypeCellItem.GetHashCode() -> int
+override MsgHatch.AdminUI.Blazor.MessageTypeCellItem.ToString() -> string!
+static MsgHatch.AdminUI.Blazor.AdminErrors.TextOf(MsgHatch.Domain.Failures.Failure! failure) -> string!
+static MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.InboxOf(MsgHatch.Domain.Delivery.DeliveryStatus? status = null, MsgHatch.Domain.Identity.MessageType? type = null, System.DateTime? createdFromUtc = null, System.DateTime? createdToUtc = null, bool includeTest = false) -> string!
+static MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.OutboxOf(MsgHatch.Domain.Delivery.DeliveryStatus? status = null, MsgHatch.Domain.Identity.MessageType? type = null, MsgHatch.Domain.Identity.ChannelId? channel = null, MsgHatch.Domain.Routing.DeliveryTarget? target = null, System.Guid? sourceMessageId = null, System.DateTime? createdFromUtc = null, System.DateTime? createdToUtc = null, bool includeTest = false) -> string!
+static MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.OutgoingMessage(System.Guid id) -> string!
+static MsgHatch.AdminUI.Blazor.DeliveryAdminRoutes.ReceivedMessage(System.Guid id) -> string!
+static MsgHatch.AdminUI.Blazor.DependencyInjection.AdminUIExtensions.AddMessageTypeColumn<TColumn>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static MsgHatch.AdminUI.Blazor.DependencyInjection.AdminUIExtensions.AddMsgHatchAdminUI(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static MsgHatch.AdminUI.Blazor.MessageTypeCellItem.operator !=(MsgHatch.AdminUI.Blazor.MessageTypeCellItem? left, MsgHatch.AdminUI.Blazor.MessageTypeCellItem? right) -> bool
+static MsgHatch.AdminUI.Blazor.MessageTypeCellItem.operator ==(MsgHatch.AdminUI.Blazor.MessageTypeCellItem? left, MsgHatch.AdminUI.Blazor.MessageTypeCellItem? right) -> bool
+static MsgHatch.AdminUI.Blazor.RegistryAdminRoutes.Channel(MsgHatch.Domain.Identity.ChannelId channel) -> string!
+static MsgHatch.AdminUI.Blazor.RegistryAdminRoutes.ChannelEdit(MsgHatch.Domain.Identity.ChannelId channel) -> string!
+static MsgHatch.AdminUI.Blazor.RegistryAdminRoutes.MessageTypeEdit(MsgHatch.Domain.Identity.MessageType type) -> string!
+static MsgHatch.AdminUI.Blazor.TenantAdminRoutes.TenantEdit(MsgHatch.Domain.Identity.TenantId tenant) -> string!
+virtual MsgHatch.AdminUI.Blazor.AdminPageBase.Dispose(bool disposing) -> void
+MsgHatch.AdminUI.Blazor.AdminDownloads
+const MsgHatch.AdminUI.Blazor.AdminDownloads.ModulePath = "./_content/MsgHatch.AdminUI.Blazor/adminDownload.js" -> string!
+static MsgHatch.AdminUI.Blazor.AdminDownloads.DownloadAsync(Microsoft.JSInterop.IJSRuntime! js, string! fileName, System.IO.Stream! content, System.Threading.CancellationToken ct) -> System.Threading.Tasks.Task<MsgHatch.Domain.Failures.Failure?>!
+MsgHatch.AdminUI.Blazor.MessageContentPanel.Dispose() -> void
+MsgHatch.AdminUI.Blazor.MessageContentPanel.Download.get -> System.Func<int, System.Threading.Tasks.Task<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Management.OutgoingAttachment!>>!>?
+MsgHatch.AdminUI.Blazor.MessageContentPanel.Download.set -> void

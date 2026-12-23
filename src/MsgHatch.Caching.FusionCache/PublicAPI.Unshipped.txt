@@ -1,3 +1,1 @@
 #nullable enable
-MsgHatch.Caching.FusionCache.DependencyInjection.FusionTenantCacheExtensions
-static MsgHatch.Caching.FusionCache.DependencyInjection.FusionTenantCacheExtensions.UseFusionTenantCache(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Domain.Caching.TenantCacheOptions!>? configure = null, System.Action<ZiggyCreatures.Caching.Fusion.IFusionCacheBuilder!>? configureFusionCache = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

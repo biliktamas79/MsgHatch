@@ -1,11 +1,1 @@
 #nullable enable
-const MsgHatch.Templates.Liquid.AdminUI.Blazor.LiquidTemplateEditor.EngineName = "liquid" -> string!
-MsgHatch.Templates.Liquid.AdminUI.Blazor.DependencyInjection.LiquidTemplateEditorExtensions
-MsgHatch.Templates.Liquid.AdminUI.Blazor.LiquidTemplateEditor
-MsgHatch.Templates.Liquid.AdminUI.Blazor.LiquidTemplateEditor.Dispose() -> void
-MsgHatch.Templates.Liquid.AdminUI.Blazor.LiquidTemplateEditor.LiquidTemplateEditor() -> void
-MsgHatch.Templates.Liquid.AdminUI.Blazor._Imports
-MsgHatch.Templates.Liquid.AdminUI.Blazor._Imports.Execute() -> void
-MsgHatch.Templates.Liquid.AdminUI.Blazor._Imports._Imports() -> void
-override MsgHatch.Templates.Liquid.AdminUI.Blazor.LiquidTemplateEditor.CanSaveAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<bool>
-static MsgHatch.Templates.Liquid.AdminUI.Blazor.DependencyInjection.LiquidTemplateEditorExtensions.AddLiquidTemplateEditor(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

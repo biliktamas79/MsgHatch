@@ -1,1 +1,17 @@
 #nullable enable
+const MsgHatch.Channels.Email.AmazonSes.AmazonSesOptions.SectionKey = "AmazonSes" -> string!
+const MsgHatch.Channels.Email.AmazonSes.AmazonSimpleEmailServiceClient.MessageIdTag = "msghatch-id" -> string!
+MsgHatch.Channels.Email.AmazonSes.AmazonSesOptions
+MsgHatch.Channels.Email.AmazonSes.AmazonSesOptions.AmazonSesOptions() -> void
+MsgHatch.Channels.Email.AmazonSes.AmazonSesOptions.Region.get -> string?
+MsgHatch.Channels.Email.AmazonSes.AmazonSesOptions.Region.set -> void
+MsgHatch.Channels.Email.AmazonSes.AmazonSesOptions.SenderEmail.get -> string!
+MsgHatch.Channels.Email.AmazonSes.AmazonSesOptions.SenderEmail.set -> void
+MsgHatch.Channels.Email.AmazonSes.AmazonSesOptions.SenderName.get -> string?
+MsgHatch.Channels.Email.AmazonSes.AmazonSesOptions.SenderName.set -> void
+MsgHatch.Channels.Email.AmazonSes.AmazonSimpleEmailServiceClient
+MsgHatch.Channels.Email.AmazonSes.AmazonSimpleEmailServiceClient.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Channels.Email.AmazonSes.AmazonSimpleEmailServiceClient.SendAsync(System.Guid messageId, MsgHatch.Channels.Email.EmailMessage! message, System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAttachmentContent!>! attachments, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Delivery.PublishReceipt>>
+MsgHatch.Channels.Email.AmazonSes.DependencyInjection.AmazonSesExtensions
+static MsgHatch.Channels.Email.AmazonSes.DependencyInjection.AmazonSesExtensions.UseAmazonSes(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, string! senderEmail) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
+static MsgHatch.Channels.Email.AmazonSes.DependencyInjection.AmazonSesExtensions.UseAmazonSes(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Channels.Email.AmazonSes.AmazonSesOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!

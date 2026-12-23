@@ -1,1 +1,19 @@
 #nullable enable
+const MsgHatch.Channels.Email.Resend.ResendEmailClient.HttpClientName = "MsgHatch.Resend" -> string!
+const MsgHatch.Channels.Email.Resend.ResendEmailClient.MessageIdTag = "msghatch-id" -> string!
+const MsgHatch.Channels.Email.Resend.ResendOptions.SectionKey = "Resend" -> string!
+MsgHatch.Channels.Email.Resend.DependencyInjection.ResendExtensions
+MsgHatch.Channels.Email.Resend.ResendEmailClient
+MsgHatch.Channels.Email.Resend.ResendEmailClient.CheckHealthAsync(System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.Failure?>
+MsgHatch.Channels.Email.Resend.ResendEmailClient.SendAsync(System.Guid messageId, MsgHatch.Channels.Email.EmailMessage! message, System.Collections.Generic.IReadOnlyList<MsgHatch.Channels.Email.EmailAttachmentContent!>! attachments, System.Threading.CancellationToken ct) -> System.Threading.Tasks.ValueTask<MsgHatch.Domain.Failures.FailureOr<MsgHatch.Domain.Delivery.PublishReceipt>>
+MsgHatch.Channels.Email.Resend.ResendOptions
+MsgHatch.Channels.Email.Resend.ResendOptions.ApiKey.get -> string!
+MsgHatch.Channels.Email.Resend.ResendOptions.ApiKey.set -> void
+MsgHatch.Channels.Email.Resend.ResendOptions.ResendOptions() -> void
+MsgHatch.Channels.Email.Resend.ResendOptions.SenderEmail.get -> string!
+MsgHatch.Channels.Email.Resend.ResendOptions.SenderEmail.set -> void
+MsgHatch.Channels.Email.Resend.ResendOptions.SenderName.get -> string?
+MsgHatch.Channels.Email.Resend.ResendOptions.SenderName.set -> void
+MsgHatch.Channels.Email.Resend.ResendOptions.Timeout.get -> System.TimeSpan
+MsgHatch.Channels.Email.Resend.ResendOptions.Timeout.set -> void
+static MsgHatch.Channels.Email.Resend.DependencyInjection.ResendExtensions.UseResend(this MsgHatch.Domain.DependencyInjection.MsgHatchBuilder! builder, System.Action<MsgHatch.Channels.Email.Resend.ResendOptions!>? configure = null) -> MsgHatch.Domain.DependencyInjection.MsgHatchBuilder!
