@@ -171,16 +171,30 @@ internal static class MessageQueries
                 ct);
     }
 
-    /// <summary>The pending rows of the ids of one tenant with no active lease, which a cancel changes (D110).</summary>
-    public static IQueryable<TRow> Cancellable<TRow>(IQueryable<TRow> rows, TenantKey key, IReadOnlyList<Guid> ids, DateTime nowUtc)
+    /// <summary>
+    /// The rows of the ids of one tenant. No write changes the columns of this filter, so a read with only this filter has no
+    /// reason to go through an index whose entries a write changes, and cannot deadlock with that write (D622).
+    /// </summary>
+    public static IQueryable<TRow> OfIds<TRow>(IQueryable<TRow> rows, TenantKey key, IReadOnlyList<Guid> ids)
         where TRow : MessageRow
     {
         ArgumentNullException.ThrowIfNull(ids);
         var tenant = Tenant(key.Tenant);
         string[] texts = [.. ids.Select(Id)];
-        return rows.Where(row => row.TenantId == tenant && texts.Contains(row.Id) && row.Status == Pending
-            && (row.LeaseUntilUtc == null || row.LeaseUntilUtc <= nowUtc));
+        return rows.Where(row => row.TenantId == tenant && texts.Contains(row.Id));
     }
+
+    /// <summary>
+    /// The pending rows with no active lease, which a cancel changes (D110). A cancel gives the rows of the <c>Sequence</c>
+    /// values that it read, so that its write finds them through the primary key (D621, D622).
+    /// </summary>
+    public static IQueryable<TRow> Cancellable<TRow>(IQueryable<TRow> rows, DateTime nowUtc)
+        where TRow : MessageRow =>
+        rows.Where(row => row.Status == Pending && (row.LeaseUntilUtc == null || row.LeaseUntilUtc <= nowUtc));
+
+    /// <summary>The rule of <see cref="Cancellable"/> for the values of a row that the store read.</summary>
+    public static bool IsCancellable(string status, DateTime? leaseUntilUtc, DateTime nowUtc) =>
+        status == Pending && (leaseUntilUtc is null || leaseUntilUtc <= nowUtc);
 
     /// <summary>
     /// Deletes up to <paramref name="maxCount"/> finished rows that finished before a time (D128), one range after the other

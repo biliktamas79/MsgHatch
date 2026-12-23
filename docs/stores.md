@@ -510,14 +510,20 @@ The indexes have the names of the model with no prefix. No index is on `Flags` a
 
 ### 4.3 Publish tries
 
-`RecordTryAsync` reads the stored `TryCount` and `Tries` of the message, and then writes with one `ExecuteUpdate`:
+`RecordTryAsync` reads the stored `Sequence`, `TryCount`, and `Tries` of the message, and then writes with one `ExecuteUpdate`:
 
 - With a stored `TryCount` that is not the try number minus 1, the try is already recorded, and the store changes nothing (D27). An id that is not stored gives `FailureTypes.NotFound`.
-- Else the store appends the try to the JSON array in C#, and writes the array, the status, `TryCount`, `LastTryAtUtc`, `LastError`, the end of the lease, and the next due time, on the condition of the `TryCount` that it read.
+- Else the store appends the try to the JSON array in C#, and writes the array, the status, `TryCount`, `LastTryAtUtc`, `LastError`, the end of the lease, and the next due time, on the condition of the `Sequence` and the `TryCount` that it read, so the write is one seek of the primary key (D622).
 - When another writer changed the row first, the write changes no row, and the store reads the row again.
 - Stored tries that a person changed into invalid JSON give `FailureTypes.SerializationFailed`.
 
-The cancel of an outgoing message does the same for each id: it reads the cancellable row of the tenant with its `Sequence`, appends the try of `PublishTry.Cancel` with the next try number, and writes on the condition of the `Sequence` and the `TryCount` that it read (D110). The condition of the `Sequence` makes the write one seek of the primary key, so the write locks only its row (D621). A write that found its row only through the id, the tenant, the status, and the lease got a plan of cost on SQL Server: a scan of `PK_Outbox` in the order of `Sequence`, or a seek of `IX_Outbox_Created` in the order of `Id`. Neither plan stops after its row. Two parallel cancels with the two plans locked their rows in opposite orders, and SQL Server ended one of them with the deadlock 1205 (checked fact).
+The cancel of an outgoing message does the same for each id: it reads the row of the tenant with its `Sequence`, checks in C# that the row is cancellable, appends the try of `PublishTry.Cancel` with the next try number, and writes on the condition of the `Sequence` and the `TryCount` that it read (D110). The condition of the `Sequence` makes the write one seek of the primary key, so the write locks only its row (D621). A write that found its row only through the id, the tenant, the status, and the lease got a plan of cost on SQL Server: a scan of `PK_Outbox` in the order of `Sequence`, or a seek of `IX_Outbox_Created` in the order of `Id`. Neither plan stops after its row. Two parallel cancels with the two plans locked their rows in opposite orders, and SQL Server ended one of them with the deadlock 1205 (checked fact).
+
+The read of the cancel has no filter on the status or the lease (D622). A filter on the status permits a plan through an index that starts with `Status`, for example `IX_Outbox_Purge`. With `READ_COMMITTED_SNAPSHOT` off, which is the default of `CREATE DATABASE`, such a read locks the index entry and then waits for the row, and a write of the row locks the row and then needs the index entry. SQL Server ends one of them with the deadlock 1205 (checked fact).
+
+The cancel of received messages reads the `Sequence` of each id of the list, and then writes all rows with one statement, on the condition of the `Sequence` values, the status, and the lease (D622). So a cancel needs 2 calls for each list, and an error cancels no message. The write reads the primary key, and in each checked plan of SQL Server it locked its rows in the order of `Sequence` (checked fact). So two parallel cancels do not lock rows in opposite orders. SQL Server does not guarantee this order. A write that found its rows through the ids and the tenant got plans with another order, and deadlocked with a parallel cancel (checked fact).
+
+One deadlock stays possible on SQL Server: the claim statement of the dialect locks an entry of the due index and then the row, and a cancel locks the row and then the entry. SQL Server ended the claim in some runs and the cancel in others (checked fact). When the claim is the victim, the dispatch loop waits and claims again, so no message is lost. When the cancel is the victim, it gives a transient error, and the caller can call it again.
 
 ### 4.4 Claim pattern
 

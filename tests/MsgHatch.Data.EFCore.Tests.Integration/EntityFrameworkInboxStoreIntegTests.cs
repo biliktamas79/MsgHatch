@@ -49,4 +49,19 @@ public sealed class EntityFrameworkInboxStoreIntegTests(SqlServerFixture server)
         var delivery = Assert.Single(page.Value.Items).Delivery;
         Assert.Equal([DateTimeKind.Utc, DateTimeKind.Utc, DateTimeKind.Utc], [delivery.CreatedAtUtc.Kind, delivery.NextTryAtUtc.Kind, delivery.LastTryAtUtc!.Value.Kind]);
     }
+
+    [Fact]
+    public async Task CancelAsync_ListOfMessages_WritesTheRowsInOneStatementByTheirSequence_D622()
+    {
+        // Arrange
+        var first = await AddAsync(AMessage(T1));
+        var second = await AddAsync(AMessage(T1));
+        await TenantStore(T1).CancelAsync([first.Delivery.Id, second.Delivery.Id], Now, Ct);
+
+        // Act
+        var filters = await CachedStatements.FiltersOfAsync(Database, "%UPDATE%[[]LeaseUntilUtc] = NULL%IN (@sequences1, @sequences2) AND%", Ct);
+
+        // Assert
+        Assert.Equal(["WHERE [i].[Sequence] IN (@sequences1, @sequences2) AND [i].[Status] = 'Pending' AND ([i].[LeaseUntilUtc] IS NULL OR [i].[LeaseUntilUtc] <= @nowUtc)"], filters);
+    }
 }

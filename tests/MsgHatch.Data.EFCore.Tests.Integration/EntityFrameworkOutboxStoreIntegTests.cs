@@ -17,16 +17,6 @@ public sealed class EntityFrameworkOutboxStoreIntegTests(SqlServerFixture server
 {
     private const string _isoTime = "2030-01-01T00:00:00.0000000Z";
 
-    private const string _indexAccessOfTheCachedCancelWrites = """
-        WITH XMLNAMESPACES (DEFAULT 'http://schemas.microsoft.com/sqlserver/2004/07/showplan')
-        SELECT CONCAT(access.op.value('@PhysicalOp', 'nvarchar(60)'), ' ', REPLACE(REPLACE(access.op.value('(IndexScan/Object/@Index)[1]', 'nvarchar(130)'), '[', ''), ']', ''))
-        FROM sys.dm_exec_query_stats AS stats
-        CROSS APPLY sys.dm_exec_sql_text(stats.sql_handle) AS statement
-        CROSS APPLY sys.dm_exec_query_plan(stats.plan_handle) AS cached
-        CROSS APPLY cached.query_plan.nodes('//RelOp[IndexScan]') AS access(op)
-        WHERE cached.dbid = DB_ID() AND statement.text LIKE N'%UPDATE%[[]Tries]%' AND statement.text LIKE N'%[[]Status] = ''Pending''%'
-        """;
-
     private TestDatabase Database => server.Database("outbox");
 
     [Fact]
@@ -227,10 +217,39 @@ public sealed class EntityFrameworkOutboxStoreIntegTests(SqlServerFixture server
         await TenantStore(T1).CancelAsync([messages[7].Delivery.Id], Now, Ct);
 
         // Act
-        var access = await Database.RowsAsync(_indexAccessOfTheCachedCancelWrites, Ct);
+        var access = await CachedStatements.IndexAccessOfAsync(Database, "%UPDATE%[[]Tries]%[[]Status] = 'Pending'%", Ct);
 
         // Assert
-        Assert.Equal(["Clustered Index Seek PK_Outbox"], access.Select(static row => row[0]).Distinct());
+        Assert.Equal(["Clustered Index Seek PK_Outbox"], access);
+    }
+
+    [Fact]
+    public async Task CancelAsync_PendingMessage_ReadsItsRowWithNoFilterOnAColumnThatAWriteChanges_D622()
+    {
+        // Arrange
+        var message = await AddAsync(AMessage(T1));
+        await TenantStore(T1).CancelAsync([message.Delivery.Id], Now, Ct);
+
+        // Act
+        var filters = await CachedStatements.FiltersOfAsync(Database, "%SELECT TOP(1)%[[]Tries]%WHERE%@texts1%", Ct);
+
+        // Assert
+        Assert.Equal(["WHERE [o].[TenantId] = @tenant AND [o].[Id] = @texts1"], filters);
+    }
+
+    [Fact]
+    public async Task RecordTryAsync_PendingMessage_WritesItsRowThroughASeekOfThePrimaryKeyOnly_D622()
+    {
+        // Arrange
+        OutgoingMessage[] messages = [.. Enumerable.Range(0, 20).Select(_ => AMessage(T1))];
+        await TenantStore(T1).AddAsync(messages, Ct);
+        await Store.RecordTryAsync(messages[7], ATry(messages[7], 1, PublishOutcome.TransientError), Now.AddMinutes(1), Ct);
+
+        // Act
+        var access = await CachedStatements.IndexAccessOfAsync(Database, "%UPDATE%[[]Tries] = %[[]LastError] = %[[]TryCount] = @stored_TryCount%", Ct);
+
+        // Assert
+        Assert.Equal(["Clustered Index Seek PK_Outbox"], access);
     }
 
     private async Task<string?[]> RowOfAsync(OutgoingMessage message) =>

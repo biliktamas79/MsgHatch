@@ -14,7 +14,8 @@ namespace MsgHatch.Data.EFCore.Tests.Integration.TestTypes;
 /// database. Each database name starts with the name of the test project, so the fixture touches no other database: it
 /// drops these databases at the start of a run, for example after a crashed run, and at the end of the run. A database
 /// is created again at its first use. A machine with no image of the Ryuk container of Testcontainers sets
-/// <c>TESTCONTAINERS_RYUK_DISABLED=true</c> for its run (D177).
+/// <c>TESTCONTAINERS_RYUK_DISABLED=true</c> for its run (D177). The fixture saves the deadlock graphs of its own container
+/// before it removes the container (D622).
 /// </summary>
 public sealed class SqlServerFixture : IAsyncLifetime
 {
@@ -65,6 +66,8 @@ public sealed class SqlServerFixture : IAsyncLifetime
         TestContext.Current.SendDiagnosticMessage($"Dropped {dropped} test databases with the prefix {_prefix} at the end.");
         if (_container is not null)
         {
+            var graphs = await DeadlockGraphs.SaveAsync(ConnectionStringOf("master"), CancellationToken.None);
+            TestContext.Current.SendDiagnosticMessage($"Saved {graphs} deadlock graphs to {DeadlockGraphs.Path}.");
             await _container.DisposeAsync();
         }
     }

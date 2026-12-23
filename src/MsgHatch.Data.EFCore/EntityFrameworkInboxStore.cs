@@ -283,14 +283,26 @@ public sealed class EntityFrameworkInboxStore : IInboxDispatchStore, IInboxHouse
             ct);
     }
 
-    private ValueTask<FailureOr<int>> CancelAsync(TenantKey key, IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct) =>
-        _contexts.RunAsync<int>(
-            async context => await MessageQueries.Cancellable(context.Inbox, key, ids, nowUtc).ExecuteUpdateAsync(
-                static set => set
-                    .SetProperty(static row => row.Status, nameof(DeliveryStatus.Cancelled))
-                    .SetProperty(static row => row.LeaseUntilUtc, (DateTime?)null),
-                ct),
+    /// <summary>
+    /// Cancels the cancellable messages of the ids (D110). The write finds the rows by the <c>Sequence</c> values that the store
+    /// read, so its plan has no reason to go through an index with another order, and two parallel cancels lock their rows in
+    /// the same order (D622).
+    /// </summary>
+    private ValueTask<FailureOr<int>> CancelAsync(TenantKey key, IReadOnlyList<Guid> ids, DateTime nowUtc, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        return _contexts.RunAsync<int>(
+            async context =>
+            {
+                var sequences = await MessageQueries.OfIds(context.Inbox, key, ids).Select(static row => row.Sequence).ToListAsync(ct);
+                return await MessageQueries.Cancellable(context.Inbox.Where(row => sequences.Contains(row.Sequence)), nowUtc).ExecuteUpdateAsync(
+                    static set => set
+                        .SetProperty(static row => row.Status, nameof(DeliveryStatus.Cancelled))
+                        .SetProperty(static row => row.LeaseUntilUtc, (DateTime?)null),
+                    ct);
+            },
             ct);
+    }
 
     /// <summary>
     /// Adds the inbox row to the change tracker of the context of the host, when it tracks no row of the key yet. It runs no

@@ -151,7 +151,7 @@ public abstract partial class OutboxStoreTestsBase<TStore>
         return counts;
     }
 
-    private PublishTry ATry(OutgoingMessage message, int tryNumber, PublishOutcome outcome, string? errorMessage = null)
+    protected PublishTry ATry(OutgoingMessage message, int tryNumber, PublishOutcome outcome, string? errorMessage = null)
     {
         var isError = outcome is PublishOutcome.TransientError or PublishOutcome.PermanentError or PublishOutcome.Expired;
         return new PublishTry

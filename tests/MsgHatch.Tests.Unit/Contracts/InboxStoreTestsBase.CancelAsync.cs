@@ -1,4 +1,5 @@
 using MsgHatch.Domain.Delivery;
+using MsgHatch.Domain.Failures;
 
 namespace MsgHatch.Tests.Unit.Contracts;
 
@@ -82,5 +83,45 @@ public abstract partial class InboxStoreTestsBase<TStore>
 
         // Assert
         Assert.Equal((0, DeliveryStatus.Pending), (changed.Value, (await StoredAsync(ofT2)).Delivery.Status));
+    }
+
+    [Fact]
+    public async Task CancelAsync_ListWithADuplicateIdAndADoneMessage_CancelsEachPendingMessageOneTime_D622()
+    {
+        // Arrange
+        var first = await AddAsync(AMessage(T1));
+        var done = await AddAsync(With(AMessage(T1), static delivery => delivery with { Status = DeliveryStatus.Done }));
+        var second = await AddAsync(AMessage(T1));
+        var notInTheList = await AddAsync(AMessage(T1));
+
+        // Act
+        var changed = await TenantStore(T1).CancelAsync([first.Delivery.Id, done.Delivery.Id, second.Delivery.Id, first.Delivery.Id], Now, Ct);
+
+        // Assert
+        Assert.Equal(2, changed.Value);
+        Assert.Equal(
+            [DeliveryStatus.Cancelled, DeliveryStatus.Done, DeliveryStatus.Cancelled, DeliveryStatus.Pending],
+            [
+                (await StoredAsync(first)).Delivery.Status, (await StoredAsync(done)).Delivery.Status,
+                (await StoredAsync(second)).Delivery.Status, (await StoredAsync(notInTheList)).Delivery.Status,
+            ]);
+    }
+
+    [Fact]
+    public async Task CancelAsync_EightParallelCancelsOfTheSameTwentyMessages_CancelEachMessageOneTimeWithNoError_D622()
+    {
+        // Arrange
+        ReceivedMessage[] messages = [.. Enumerable.Range(0, 20).Select(_ => AMessage(T1))];
+        await Task.WhenAll(messages.Select(message => TenantStore(T1).AddAsync(message, Ct).AsTask()));
+        Guid[] ids = [.. messages.Select(static message => message.Delivery.Id)];
+        Guid[] reversed = [.. ids.Reverse()];
+
+        // Act
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(
+            index => Task.Run(() => TenantStore(T1).CancelAsync(index % 2 == 0 ? ids : reversed, Now, Ct).AsTask(), Ct)));
+
+        // Assert
+        Assert.Equal(new Failure?[8], results.Select(static result => result.Failure));
+        Assert.Equal(20, results.Sum(static result => result.Value));
     }
 }
