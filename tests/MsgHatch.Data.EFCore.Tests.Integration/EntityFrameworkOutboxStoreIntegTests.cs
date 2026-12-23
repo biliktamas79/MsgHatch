@@ -17,6 +17,16 @@ public sealed class EntityFrameworkOutboxStoreIntegTests(SqlServerFixture server
 {
     private const string _isoTime = "2030-01-01T00:00:00.0000000Z";
 
+    private const string _indexAccessOfTheCachedCancelWrites = """
+        WITH XMLNAMESPACES (DEFAULT 'http://schemas.microsoft.com/sqlserver/2004/07/showplan')
+        SELECT CONCAT(access.op.value('@PhysicalOp', 'nvarchar(60)'), ' ', REPLACE(REPLACE(access.op.value('(IndexScan/Object/@Index)[1]', 'nvarchar(130)'), '[', ''), ']', ''))
+        FROM sys.dm_exec_query_stats AS stats
+        CROSS APPLY sys.dm_exec_sql_text(stats.sql_handle) AS statement
+        CROSS APPLY sys.dm_exec_query_plan(stats.plan_handle) AS cached
+        CROSS APPLY cached.query_plan.nodes('//RelOp[IndexScan]') AS access(op)
+        WHERE cached.dbid = DB_ID() AND statement.text LIKE N'%UPDATE%[[]Tries]%' AND statement.text LIKE N'%[[]Status] = ''Pending''%'
+        """;
+
     private TestDatabase Database => server.Database("outbox");
 
     [Fact]
@@ -206,6 +216,21 @@ public sealed class EntityFrameworkOutboxStoreIntegTests(SqlServerFixture server
         // Assert
         var delivery = Assert.Single(page.Value.Items).Delivery;
         Assert.Equal([DateTimeKind.Utc, DateTimeKind.Utc, DateTimeKind.Utc], [delivery.CreatedAtUtc.Kind, delivery.NextTryAtUtc.Kind, delivery.LeaseUntilUtc!.Value.Kind]);
+    }
+
+    [Fact]
+    public async Task CancelAsync_PendingMessage_WritesItsRowThroughASeekOfThePrimaryKeyOnly_D621()
+    {
+        // Arrange
+        OutgoingMessage[] messages = [.. Enumerable.Range(0, 20).Select(_ => AMessage(T1))];
+        await TenantStore(T1).AddAsync(messages, Ct);
+        await TenantStore(T1).CancelAsync([messages[7].Delivery.Id], Now, Ct);
+
+        // Act
+        var access = await Database.RowsAsync(_indexAccessOfTheCachedCancelWrites, Ct);
+
+        // Assert
+        Assert.Equal(["Clustered Index Seek PK_Outbox"], access.Select(static row => row[0]).Distinct());
     }
 
     private async Task<string?[]> RowOfAsync(OutgoingMessage message) =>
