@@ -25,8 +25,13 @@ Part of the [MsgHatch design](../design.md).
 │   └── workflows/
 │       └── build.yml
 ├── docs/
+│   ├── architecture.md
 │   ├── design.md
+│   ├── design/                                         (the section files of the design)
+│   ├── decisions/                                      (the decision log)
+│   ├── history-0.x.md                                  (the archive of the 0.x versions)
 │   ├── roadmap.md
+│   ├── signalr-client.md
 │   ├── subscription-domain.md
 │   ├── stores.md
 │   └── stores/                                         (the files of the store guide)
