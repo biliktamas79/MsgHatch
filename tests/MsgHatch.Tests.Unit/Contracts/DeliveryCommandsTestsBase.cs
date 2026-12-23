@@ -326,7 +326,7 @@ public abstract class DeliveryCommandsTestsBase<T>
 
     [Theory]
     [MemberData(nameof(AttachmentCutoffRows), MemberType = typeof(DeliveryTestServices))]
-    public async Task PurgeAsync_AttachmentStore_PurgesTheFilesBeforeTheEarlierOfFinishedBeforeAndTheFloorOfTheExpiry_D608(
+    public async Task PurgeAsync_AttachmentStore_PurgesTheFilesBeforeTheEarlierOfFinishedBeforeAndTheFloorOf31Days_D623(
         string row, int finishedBeforeDays, int cutoffDays)
     {
         // Arrange

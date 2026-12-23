@@ -85,6 +85,21 @@ public abstract partial class AttachmentStoreTestsBase<TStore>(TStore store, Fak
     }
 
     [Theory]
+    [MemberData(nameof(AttachmentStoreTestRows.KeyRows), MemberType = typeof(AttachmentStoreTestRows))]
+    public async Task OpenReadAsync_KeyOfTheSaveOfATenant_GivesTheBytes_D605(string row, string? tenant, string key)
+    {
+        // Arrange
+        await Store.SaveAsync(Day1, tenant is null ? null : new TenantId(tenant), Abc, Ct);
+
+        // Act
+        var stream = await Store.OpenReadAsync(key, Ct);
+
+        // Assert
+        Assert.Equal((row, null), (row, stream.Failure?.Type));
+        Assert.Equal("abc"u8.ToArray(), await BytesOfAsync(stream.Value));
+    }
+
+    [Theory]
     [MemberData(nameof(AttachmentStoreTestRows.KeyOfAnotherPatternRows), MemberType = typeof(AttachmentStoreTestRows))]
     public async Task OpenReadAsync_KeyOfAnotherPattern_GivesValidationFailed_D605(string row, string key)
     {
@@ -136,6 +151,19 @@ public abstract partial class AttachmentStoreTestsBase<TStore>(TStore store, Fak
 
         // Act
         var deleted = await Store.PurgeAsync(cutoff, Ct);
+
+        // Assert
+        Assert.Equal((0, (FailureType?)null), (deleted.Value.Days, await ErrorTypeOfAsync(key)));
+    }
+
+    [Fact]
+    public async Task PurgeAsync_LastDayOfTheCalendar_KeepsTheDay_D608()
+    {
+        // Arrange
+        var key = (await Store.SaveAsync(new DateTime(9999, 12, 31, 0, 0, 0, DateTimeKind.Utc), null, Abc, Ct)).Value; // no DateTime is the end of this day
+
+        // Act
+        var deleted = await Store.PurgeAsync(Day1, Ct);
 
         // Assert
         Assert.Equal((0, (FailureType?)null), (deleted.Value.Days, await ErrorTypeOfAsync(key)));

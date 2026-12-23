@@ -52,18 +52,25 @@ public sealed class AdminDownloadsUnitTests : BunitContext
         Assert.Equal((FailureTypes.Exception, false), (error?.Type, content.CanRead));
     }
 
-    [Fact]
-    public async Task DownloadAsync_CancelledImport_GivesOperationCancelledAndDisposesTheContent()
+    public static TheoryData<string, Exception> EndOfThePageRows => new()
+    {
+        { "a cancelled import", new TaskCanceledException() },
+        { "a lost connection of the browser", new JSDisconnectedException("The circuit has disconnected.") },
+    };
+
+    [Theory]
+    [MemberData(nameof(EndOfThePageRows))]
+    public async Task DownloadAsync_EndOfThePage_GivesOperationCancelledAndDisposesTheContent(string row, Exception exception)
     {
         // Arrange
         var js = Substitute.For<IJSRuntime>();
-        js.InvokeAsync<IJSObjectReference>(Arg.Any<string>(), Arg.Any<CancellationToken>(), Arg.Any<object?[]?>()).ThrowsAsyncForAnyArgs(new TaskCanceledException());
+        js.InvokeAsync<IJSObjectReference>(Arg.Any<string>(), Arg.Any<CancellationToken>(), Arg.Any<object?[]?>()).ThrowsAsyncForAnyArgs(exception);
         var content = new MemoryStream(Convert.FromHexString(_fileHex));
 
         // Act
         var error = await AdminDownloads.DownloadAsync(js, "terms.pdf", content, Ct);
 
         // Assert
-        Assert.Equal((FailureTypes.OperationCancelled, false), (error?.Type, content.CanRead));
+        Assert.Equal((row, FailureTypes.OperationCancelled, false), (row, error?.Type, content.CanRead));
     }
 }

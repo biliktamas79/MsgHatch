@@ -74,6 +74,29 @@ public sealed partial class OutgoingMessagePageUnitTests
     }
 
     [Fact]
+    public async Task ClickDownloadAttachment_PageThatClosesBeforeTheFileArrives_DisposesTheFile()
+    {
+        // Arrange
+        JSInterop.SetupModule(AdminDownloads.ModulePath).SetupVoid("download", static _ => true).SetVoidResult();
+        GivenMessage(Detail());
+        DeliveryQueries.GetOutgoingContentAsync(_id, Arg.Any<CancellationToken>()).Returns(Ok(new MessageContent(_id, _contentWithFiles)));
+        var file = new TaskCompletionSource<FailureOr<OutgoingAttachment>>();
+        DeliveryQueries.GetOutgoingAttachmentAsync(_id, 0, Arg.Any<CancellationToken>()).Returns(new ValueTask<FailureOr<OutgoingAttachment>>(file.Task));
+        var content = new MemoryStream(Convert.FromHexString(_fileHex));
+        var cut = RenderPage();
+        cut.Find("[data-action=show-content]").Click();
+        var click = cut.Find("[data-action=download-attachment]").ClickAsync();
+        await DisposeComponentsAsync();
+
+        // Act
+        file.SetResult(new OutgoingAttachment("terms.pdf", "application/pdf", content));
+        await click.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Xunit.TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.False(content.CanRead);
+    }
+
+    [Fact]
     public void ClickDownloadAttachment_FileThatThePurgeDeleted_ShowsTheErrorInThePanel()
     {
         // Arrange

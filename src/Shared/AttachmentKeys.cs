@@ -93,7 +93,7 @@ internal static class AttachmentKeys
             : null;
 
     /// <summary>True when a day ends at or before the cutoff, so a purge deletes its files (D608).</summary>
-    public static bool EndsAtOrBefore(DateTime dayStartUtc, DateTime cutoffUtc) => dayStartUtc.AddDays(1) <= cutoffUtc;
+    public static bool EndsAtOrBefore(DateTime dayStartUtc, DateTime cutoffUtc) => cutoffUtc - dayStartUtc >= TimeSpan.FromDays(1);
 
     /// <summary>The error of a key of another pattern. It does not name the key, because the key can come from a changed row.</summary>
     public static Failure KeyError() => new(
@@ -120,5 +120,7 @@ internal static class AttachmentKeys
 
     private static bool IsHash(string segment) => segment.Length == _hashLength && !segment.AsSpan().ContainsAnyExcept(_lowerHex);
 
-    private static bool IsEscapedName(string segment) => segment.Length > 0 && !segment.AsSpan().ContainsAnyExcept(_escapedName);
+    /// <summary>True for a name of <see cref="FileNames.Escape"/>, whose only capital letter is the <c>E</c> of <c>%2E</c>, the escape of a dot.</summary>
+    private static bool IsEscapedName(string segment) =>
+        segment.Length > 0 && !segment.Replace("%2E", string.Empty, StringComparison.Ordinal).AsSpan().ContainsAnyExcept(_escapedName);
 }

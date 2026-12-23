@@ -2,7 +2,7 @@
 
 This guide explains how the library stores keep the inbox, the outbox, the subscriptions, and the registry settings, and what a store for another storage must do. It covers the JSON file stores, the SQLite stores, the EF Core stores, and the MongoDB stores. Section 7 covers the attachment files of the emails.
 
-The design `docs/design.md` is the source of each rule. Section 4.5 has the persistence rules, section 4.6 has the contract rules, and section 4.13 has the versioning rules. This guide puts these rules together for each storage kind, and names the decision of each rule, for example D26.
+The design is the source of each rule. [Section 4.5](design/4.05-persistence.md) has the persistence rules, [section 4.6](design/4.06-contracts.md) has the contract rules, and [section 4.13](design/4.13-contract-versioning.md) has the versioning rules. This guide puts these rules together for each storage kind, and names the decision of each rule, for example D26.
 
 ## 1. Rules for each store
 
@@ -955,7 +955,7 @@ The attachment store keeps the files of the email attachments, and the outbox ke
 
 ### 7.4 Read
 
-- `OpenReadAsync` accepts only a key of the patterns of section 7.2, with each segment checked: a day of the form `yyyy-MM-dd`, `no-tenant`, or `tenants` and an escaped tenant name of small letters, digits, and `-_~%^`, and a hash of 64 small hex letters, or `static`, the store, an escaped company folder, the escaped language and the name of a static file, and a version. A key with `..`, a rooted key, or another pattern gives `FailureTypes.ValidationFailed` with no file access, so a changed row of the outbox cannot point outside the root. The error and the log do not name such a key.
+- `OpenReadAsync` accepts only a key of the patterns of section 7.2, with each segment checked: a day of the form `yyyy-MM-dd`, `no-tenant`, or `tenants` and an escaped tenant name of small letters, digits, `-_~%^`, and `%2E` for a dot, and a hash of 64 small hex letters, or `static`, the store, an escaped company folder, the escaped language and the name of a static file, and a version. A key with `..`, a rooted key, or another pattern gives `FailureTypes.ValidationFailed` with no file access, so a changed row of the outbox cannot point outside the root. The error and the log do not name such a key.
 - A missing root folder gives `FailureTypes.Unavailable`, because the folder is often a volume that is not mounted, and a retry can succeed. A missing file gives `FailureTypes.NotFound`, for example a file that a purge deleted.
 - The read opens the file with `FileShare.Read | FileShare.Delete`, so two sends can read one file at the same time, and a delete of the file succeeds while a send reads it.
 - The email transport checks the length of each stream against the envelope, and disposes the stream after the send (D611).
@@ -965,7 +965,7 @@ The attachment store keeps the files of the email attachments, and the outbox ke
 - `PurgeAsync(cutoffUtc)` deletes each folder of the root whose name is a day `yyyy-MM-dd` that ends at or before the cutoff, with all its files, and skips each other name. It gives the number of the deleted day folders. With no root folder, it gives `FailureTypes.Unavailable`, as each other operation does (D619).
 - A failed delete gives `FailureTypes.Unavailable`, and the next purge deletes the rest.
 - The in-memory store removes the keys of each such day, and counts the days.
-- `IDeliveryCommands.PurgeAsync` gives the cutoff: the earlier of `finishedBeforeUtc` and the time minus the longest `Expiry` of a content type with attachments and minus 1 day (D608, section 4.19 of the design). So a deleted day holds no file of an email that can still go out.
+- `IDeliveryCommands.PurgeAsync` gives the cutoff: the earlier of `finishedBeforeUtc` and the time minus 31 days, which is the longest `Expiry` that the retry options allow and 1 day (D608, D623, section 4.19 of the design). So a deleted day holds no file of an email that can still go out.
 - A tool of the host can delete a day folder by its name in the same way.
 - The purge skips the folder `static`, because its name is no day, and then purges the static versions of section 7.6 with the same cutoff.
 
@@ -974,7 +974,7 @@ The attachment store keeps the files of the email attachments, and the outbox ke
 - `SaveStaticAsync(source, content)` saves a version of a static file of the template stores (D615). The folder of the versions is `static/{store}/{company folder?}/{language}.{name}`, and an `AttachmentSource` with an empty language, an empty company, or a name that breaks the rule gives `FailureTypes.ValidationFailed` with no file access.
 - The file store reads the highest version number of the folder, and skips each name that is no version, for example `03` or a temporary file. It compares the SHA-256 of the content with the SHA-256 of that version. The same hash gives the key of that version, and writes nothing.
 - Else it creates version n+1 with `MessageFiles.TryCreate` (D312), and gives the temporary file the time of `TimeProvider` as its write time before the link or the move. The link on Linux and the move on Windows keep the time (checked facts). A create that finds the file of another process reads the highest version again, at most 3 times, and then gives `FailureTypes.Unavailable`. So two processes that save one new content at the same time get one version.
-- The store keeps the SHA-256 of each version file in a cache of the process, by the full path, because a version file never changes. A second store on the same root reads the hash of a version that it did not write from the file.
+- The store keeps the SHA-256 of each version file in a cache of the process, by the full path, because the store never changes a version file. After a delete of a folder by hand, a running process still has the old hashes, so restart each process that composes. A second store on the same root reads the hash of a version that it did not write from the file.
 - `PurgeAsync(cutoffUtc)` deletes in each folder of the versions each version whose next version has a write time at or before the cutoff (D616), and removes its hash from the cache. The highest version always stays, so a number never comes back. It also deletes each temporary file `*.tmp` of the folder with a write time before the cutoff. `DeletedAttachments.StaticVersions` gives the number of the deleted versions.
-- The last version of a source that the template store no longer has stays, with the comment `ponytail: the last version of a removed source stays; delete its folder by hand`.
+- The last version of a source that the template store no longer has stays, with the comment `ponytail: the last version of a removed source stays; delete its folder by hand, and restart the processes that compose`.
 - The in-memory store keeps the versions of each folder in a list under one lock, with the same numbers, hashes, write times, and purge rule.

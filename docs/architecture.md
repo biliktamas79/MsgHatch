@@ -38,7 +38,7 @@ flowchart TD
     attachments -->|"open the files at the send"| transports
     purge -.->|"finished messages"| inbox
     purge -.->|"finished messages"| outbox
-    purge -.->|"day folders after the longest expiry"| attachments
+    purge -.->|"day folders after 31 days"| attachments
 ```
 
 - `AcceptAsync` writes the event into the inbox, and returns. The inbox loop then runs the pipeline for each claimed event (D12).
@@ -54,7 +54,7 @@ flowchart TD
 - The dispatch signal wakes the loops after each write, so a host can turn the poll off (D102).
 - The inbox and the outbox are durable. A message survives a restart, and each try stays on record until a purge.
 - The email composer saves the files of an email in the attachment store before the pipeline adds the outgoing messages, and the email keeps only the key of each file (D604, D606). The email transport opens each file at the send, checks its length, and disposes it after the send (D611). So the process that composes and the process that sends need the same root of the files.
-- `PurgeAsync` of the delivery commands deletes the finished messages, and then each day folder of the attachment store whose day ends at or before the cutoff of D608: the earlier of the cutoff of the messages and the time minus the longest expiry of an email registration with attachments and 1 day. So a purge never deletes a file of an email that can still go out.
+- `PurgeAsync` of the delivery commands deletes the finished messages, and then each day folder of the attachment store whose day ends at or before the cutoff of D608: the earlier of the cutoff of the messages and the time minus 31 days (D623). So a purge never deletes a file of an email that can still go out.
 
 ## Health checks
 

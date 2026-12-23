@@ -77,10 +77,9 @@ else
         }
     }
 
-    /// <summary>Cancels a download when the panel closes.</summary>
-    public void Dispose()
-    {
-        _life.Cancel();
-        _life.Dispose();
-    }
+    /// <summary>
+    /// Cancels a download when the panel closes. It does not dispose the source, because a file that arrives later still
+    /// reads its token, and then disposes its content.
+    /// </summary>
+    public void Dispose() => _life.Cancel();
 }

@@ -8,7 +8,7 @@ MsgHatch is a .NET 10 library for message routing, message templates, and delive
 
 The plan has two documents:
 
-- The design is the single source for the requirements, terms, decisions (D1 to D622), architecture, and conventions. It has three parts:
+- The design is the single source for the requirements, terms, decisions (D1 to D623), architecture, and conventions. It has three parts:
   - `docs/design.md` is the overview: the requirements, the terms, the key decisions, the flow and components, the scope, and a map of the other parts.
   - The decision log `docs/decisions/` holds each decision, with 100 decisions in each file. A new decision goes into the last file. A decision that changes a key decision also changes its line in section 3.1 of the overview.
   - `docs/design/` holds one file for each of the sections 4.2 to 4.27, and one file each for sections 5 and 6.
@@ -257,7 +257,7 @@ From phase 56 on, `tests/MsgHatch.Data.EFCore.PostgreSql.Tests.Integration` also
   - One level-1 heading, the title of the document.
   - Each topic gets its own heading, one level below its parent, with no skipped level.
   - A lead-in paragraph that names a topic, for example "Email (`MsgHatch.Channels.Email`):", is a heading with no colon.
-- The overview `docs/design.md` and the files of `docs/design/` describe the library as it is. They name no phase and no history of a change. The roadmap records the phases, and the decision log records the decisions with their time.
+- The overview `docs/design.md` and the files of `docs/design/` describe the library as it is. They name no phase and no history of a change. The one exception is the record of the benchmark runs in section 4.11, which names the version or the commit of each run and compares it with an earlier run. The roadmap records the phases, and the decision log records the decisions with their time.
 - From phase 47 on, each package of `Directory.Packages.props` has the version `{major}.*`, for example `10.*`, or `0.{minor}.*` for the major 0 (D317). So each restore takes the latest stable version of the major. A package keeps an exact version or an upper bound only with the reason in the label of its item group, for example the Roslyn packages of the source generator, or `MassTransit` with `[8.*, 9.0.0)` (D589). An upper bound also goes into the list `$requiredUpperBounds` of `pack.ps1` with its reason.
 - From phase 83 on, a new package of `Directory.Packages.props` that a project under `src/` or a test project references gets its `Update` line in the item group of the lowest versions in the same commit (D590): the lower bound of a runtime package, the exact version of a compile-time package, or the lowest version of the 10 line of a test-only package of the .NET 10 platform. A bound with an advisory of the NuGet audit rises to the first version with no advisory.
 - Each public member is in `PublicAPI.Unshipped.txt` or `PublicAPI.Shipped.txt` of its project. A change of a public member changes the file in the same commit. A line of `PublicAPI.Shipped.txt` changes only in a new major version.

@@ -27,7 +27,10 @@ public sealed class FileSystemAttachmentStore(string rootPath, TimeProvider time
 
     private const string _temporaryExtension = ".tmp";
 
-    /// <summary>The SHA-256 of each static version file by its path. A version file never changes, so an entry never goes stale.</summary>
+    /// <summary>
+    /// The SHA-256 of each static version file by its path. The store never changes a version file, so an entry goes stale
+    /// only when an operator deletes the folder of a source while the process runs. A restart of the process removes it.
+    /// </summary>
     private readonly ConcurrentDictionary<string, byte[]> _hashes = new(StringComparer.Ordinal);
 
     /// <summary>The root folder of the files.</summary>
@@ -142,7 +145,7 @@ public sealed class FileSystemAttachmentStore(string rootPath, TimeProvider time
     /// stays.
     /// </summary>
     /// <returns>The number of deleted versions.</returns>
-    // ponytail: the last version of a removed source stays; delete its folder by hand
+    // ponytail: the last version of a removed source stays; delete its folder by hand, and restart the processes that compose
     private int PurgeStatic(DateTime cutoffUtc)
     {
         var root = PathOf(_staticFolder);

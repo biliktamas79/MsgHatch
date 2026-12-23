@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -36,10 +37,13 @@ internal sealed class DeliveryManager(
     MsgHatchJson json,
     TimeProvider time,
     ILogger logger,
-    IAttachmentStore? attachments,
-    IReadOnlyCollection<string> attachmentContentTypes) : IDeliveryQueries, IDeliveryCommands
+    IAttachmentStore? attachments) : IDeliveryQueries, IDeliveryCommands
 {
     private const int _bulkPageLimit = 500;
+
+    /// <summary>The time that each attachment file stays: the longest expiry that the retry options allow, and 1 day (D623).</summary>
+    private static readonly TimeSpan _attachmentRetention =
+        TimeSpan.Parse(RetryOptions.LongestExpiry, CultureInfo.InvariantCulture) + TimeSpan.FromDays(1);
 
     public static DeliveryManager Create(IServiceProvider tenantServices, TenantKey key) =>
         new(
@@ -55,8 +59,7 @@ internal sealed class DeliveryManager(
             tenantServices.GetRequiredService<MsgHatchJson>(),
             tenantServices.GetRequiredService<TimeProvider>(),
             Loggers.For<DeliveryCommandsLoggingWrapper>(tenantServices),
-            tenantServices.GetService<IAttachmentStore>(),
-            tenantServices.GetRequiredService<MsgHatchSetup>().AttachmentContentTypes);
+            tenantServices.GetService<IAttachmentStore>());
 
     public async ValueTask<FailureOr<IReadOnlyList<ChannelStatus>>> GetChannelsAsync(CancellationToken ct)
     {
@@ -316,13 +319,13 @@ internal sealed class DeliveryManager(
     }
 
     /// <summary>
-    /// The cutoff of the attachment files (D608): the earlier of the cutoff of the messages and the time minus the longest
-    /// expiry of a content type with attachments and 1 day. So a deleted day holds no file of an email that can still go out.
+    /// The cutoff of the attachment files (D608, D623): the earlier of the cutoff of the messages and the time minus 31 days.
+    /// It reads no registration, because a waiting email keeps the expiry of its compose, also when the registration changes.
+    /// So a deleted day holds no file of an email that can still go out.
     /// </summary>
     private DateTime AttachmentCutoffOf(DateTime finishedBeforeUtc)
     {
-        var longestExpiry = attachmentContentTypes.Select(contentType => retryOptions.Get(contentType).Expiry ?? TimeSpan.Zero).DefaultIfEmpty().Max();
-        var floor = time.GetUtcNowDateTime() - longestExpiry - TimeSpan.FromDays(1);
+        var floor = time.GetUtcNowDateTime() - _attachmentRetention;
         return finishedBeforeUtc < floor ? finishedBeforeUtc : floor;
     }
 

@@ -7,9 +7,9 @@ namespace MsgHatch;
 /// No id names the folder <c>.</c> or <c>..</c>, and Windows cannot remove a final dot. It makes the name in one string
 /// (D385). A result that Windows reads as a device, <c>con</c>, <c>prn</c>, <c>aux</c>, <c>nul</c>, <c>com0</c> to
 /// <c>com9</c>, or <c>lpt0</c> to <c>lpt9</c>, gets its first letter as the percent escape in the form of the scheme, for
-/// example <c>%63on</c> and <c>%6^eul</c> (D481, D493). A result holds no <c>.</c> and no capital letter, so the compare
-/// is exact and ordinal, and <c>CON</c>, <c>con.x</c>, or <c>console</c> keeps its name. Each package that names a file
-/// or a folder after an id compiles this file.
+/// example <c>%63on</c> and <c>%6^eul</c> (D481, D493). A result holds no <c>.</c>, and its only capital letter is the
+/// <c>E</c> of <c>%2E</c>, so the compare is exact and ordinal, and <c>CON</c>, <c>con.x</c>, or <c>console</c> keeps its
+/// name. Each package that names a file or a folder after an id compiles this file.
 /// </summary>
 internal static class FileNames
 {

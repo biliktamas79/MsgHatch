@@ -15,6 +15,9 @@ public sealed class RetryOptions : IValidatableObject
     /// </summary>
     public const string SectionKey = "Retry";
 
+    /// <summary>The longest <see cref="Expiry"/>. The purge keeps the attachment files for this time and 1 day (D623).</summary>
+    internal const string LongestExpiry = "30.00:00:00";
+
     /// <summary>The maximum number of tries of one message.</summary>
     [Range(1, 100)]
     public int MaxTryCount { get; set; } = 8;
@@ -34,7 +37,7 @@ public sealed class RetryOptions : IValidatableObject
     /// options <c>Inbox</c> allow no value, because the time in the inbox counts against this expiry (D142).
     /// </summary>
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "The source-generated validator checks this rule with its own copy of the attribute, with no reflection.")]
-    [Range(typeof(TimeSpan), "00:00:01", "30.00:00:00", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
+    [Range(typeof(TimeSpan), "00:00:01", LongestExpiry, ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
     public TimeSpan? Expiry { get; set; }
 
     /// <inheritdoc />

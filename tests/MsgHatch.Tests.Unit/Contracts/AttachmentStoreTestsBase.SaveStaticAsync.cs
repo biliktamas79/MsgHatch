@@ -27,6 +27,22 @@ public abstract partial class AttachmentStoreTestsBase<TStore>
         Assert.Equal((row, expected), (row, key.Value));
     }
 
+    [Theory]
+    [MemberData(nameof(AttachmentStoreTestRows.StaticKeyRows), MemberType = typeof(AttachmentStoreTestRows))]
+    public async Task OpenReadAsync_KeyOfTheSaveOfASource_GivesTheBytes_D615(
+        string row, string? tenant, string? company, string language, string key)
+    {
+        // Arrange
+        await Store.SaveStaticAsync(new AttachmentSource(tenant is null ? null : new TenantId(tenant), company, language, "terms.pdf"), Abc, Ct);
+
+        // Act
+        var stream = await Store.OpenReadAsync(key, Ct);
+
+        // Assert
+        Assert.Equal((row, null), (row, stream.Failure?.Type));
+        Assert.Equal("abc"u8.ToArray(), await BytesOfAsync(stream.Value));
+    }
+
     [Fact]
     public async Task SaveStaticAsync_SameContentTwoTimes_GivesTheSameVersion_D615()
     {

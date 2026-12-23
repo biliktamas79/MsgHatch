@@ -2,7 +2,7 @@
 
 This document describes the subscription domain of the package `MsgHatch.Subscriptions`, the router of MsgHatch with managed subscriptions (design D97): its model, its rules, its actions, and numbered examples. The examples are the source of the test rows. A test that uses an example names its number, for example `R7`, in the name of its data row.
 
-`docs/design.md` is the source for the types (section 4.4), the contracts (section 4.6), the processing (section 4.8), and the subscription router with its routing procedure and its management API (section 4.17). This document uses the same terms (design section 2).
+The design is the source for the types ([section 4.4](design/4.04-data-types.md)), the contracts ([section 4.6](design/4.06-contracts.md)), the processing ([section 4.8](design/4.08-processing.md)), and the subscription router with its routing procedure and its management API ([section 4.17](design/4.17-subscription-router-and-management.md)). This document uses the same terms (design section 2).
 
 ## 1. Model
 

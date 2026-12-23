@@ -5,7 +5,7 @@ description: The test rules of MsgHatch - how to choose the level of a test (uni
 
 # Writing tests in MsgHatch
 
-These are the test rules of this repository. Section 5.5 of `docs/design.md` lists the test projects, and D330 records the rule for the level of a test. Where this guide and a decision of the design differ, the decision wins, and the guide gets a fix.
+These are the test rules of this repository. Section 5.5 of `docs/design/5-repository-and-conventions.md` lists the test projects, and D330 records the rule for the level of a test. Where this guide and a decision of the design differ, the decision wins, and the guide gets a fix.
 
 ## Terms
 

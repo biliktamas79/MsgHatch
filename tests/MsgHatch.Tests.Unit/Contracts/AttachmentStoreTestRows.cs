@@ -33,6 +33,7 @@ public static class AttachmentStoreTestRows
         { "a hash with capital letters", $"2030-01-01/no-tenant/{AbcHash.ToUpperInvariant()}" },
         { "a hash of 63 letters", $"2030-01-01/no-tenant/{AbcHash[1..]}" },
         { "a tenant folder with a capital letter", $"2030-01-01/tenants/Acme/{AbcHash}" },
+        { "a tenant folder with a capital E outside the escape of a dot", $"2030-01-01/tenants/a%2EbE/{AbcHash}" },
         { "an extra folder", $"2030-01-01/tenants/acme/x/{AbcHash}" },
         { "a static version with a 0 in front", "static/shared/en.terms.pdf/03" },
         { "a static version 0", "static/shared/en.terms.pdf/0" },

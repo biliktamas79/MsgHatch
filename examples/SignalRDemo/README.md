@@ -1,6 +1,6 @@
 # SignalR demo: tenants, companies, and users
 
-The SignalR demo shows on one screen how a web page finds its tenant, its company, and its user, which SignalR groups it joins at each step, and which open session gets each notification (D316 of the [design](../../docs/design.md)).
+The SignalR demo shows on one screen how a web page finds its tenant, its company, and its user, which SignalR groups it joins at each step, and which open session gets each notification (D316 of the [decision log](../../docs/decisions/D301-D400.md)).
 
 The app needs no database, no broker, and no network. MsgHatch keeps its messages in the in-memory stores. A router of the host sends each notification through the outbox to the SignalR transport, as in a real host.
 

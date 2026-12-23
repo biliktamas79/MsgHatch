@@ -243,7 +243,7 @@ internal static class TemplateRoutes
     private static FailureOr<TemplatePartKind> KindOf(string kind) =>
         Enum.GetNames<TemplatePartKind>().Contains(kind, StringComparer.Ordinal)
             ? Enum.Parse<TemplatePartKind>(kind)
-            : new Failure(FailureTypes.ValidationFailed, $"The kind must be PlainText, Html, or File. It is {kind}.");
+            : new Failure(FailureTypes.ValidationFailed, $"The kind must be PlainText or Html. It is {kind}.");
 
     private static async Task<FailureOr<T>> ReadAsync<T>(HttpContext context, JsonTypeInfo<T> typeInfo)
         where T : class

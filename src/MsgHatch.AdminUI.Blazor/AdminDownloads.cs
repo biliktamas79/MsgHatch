@@ -36,7 +36,7 @@ public static class AdminDownloads
             {
                 return new Failure(FailureTypes.Exception, $"The browser did not save the file. {exception.Message}", exception);
             }
-            catch (OperationCanceledException)
+            catch (Exception exception) when (exception is OperationCanceledException or JSDisconnectedException)
             {
                 return new Failure(FailureTypes.OperationCancelled);
             }

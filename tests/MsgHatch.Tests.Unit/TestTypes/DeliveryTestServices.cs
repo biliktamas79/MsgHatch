@@ -40,12 +40,16 @@ public sealed class DeliveryTestServices
         { "created from before created to", true },
     };
 
-    /// <summary>The finish time of a purge in days before now, and the cutoff of the attachment files with the expiry of 2 days (D608).</summary>
+    /// <summary>
+    /// The finish time of a purge in days before now, and the cutoff of the attachment files (D608). The files stay for 31 days,
+    /// also with the expiry of 2 days of this host (D623).
+    /// </summary>
     public static TheoryData<string, int, int> AttachmentCutoffRows => new()
     {
-        { "finished before after the floor of the expiry", -1, -3 },
-        { "finished before at the floor of the expiry", -3, -3 },
-        { "finished before before the floor of the expiry", -30, -30 },
+        { "finished before now", 0, -31 },
+        { "finished before 1 day after the floor", -30, -31 },
+        { "finished before at the floor", -31, -31 },
+        { "finished before 1 day before the floor", -32, -32 },
     };
 
     public static TheoryData<string> QueryStoreErrorRows => ["down states of the channels", "counts of the channels", "detail of a message"];

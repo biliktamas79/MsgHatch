@@ -351,17 +351,6 @@ services.AddMsgHatch()
     .ConfigureTelemetry(o => o.InboxTrace = InboxTraceMode.Parent);
 ```
 
-[//]: # (snippet: telemetry)
-```json
-{
-  "MsgHatch": {
-    "Telemetry": {
-      "InboxTrace": "Parent"
-    }
-  }
-}
-```
-
 The parent mode has these trade-offs:
 - The sampling decision of the caller also applies to the inbox stage. A stored context with the flag "not sampled" gives a span that the OpenTelemetry SDK does not record, and the outgoing messages carry the id of that span with the same flag.
 - A retry is a trace of its own, so the first try and a retry of the same message look different.
@@ -408,9 +397,9 @@ A channel registration that can attach files calls `AddAttachmentContentType` wi
 - An attachment store.
 - An `Expiry` in the retry options of the content type, for example in the section `MsgHatch:Retry:Email:InvoiceEmail`. A message is never sent after its expiry, so the expiry limits the time in which an email can need its files.
 
-`PurgeAsync` of `IDeliveryCommands` also purges the attachment store. It deletes each day of files that ends before the earlier of `finishedBeforeUtc` and the current time less the longest expiry of such a content type and 1 day. So a purge with a short retention deletes no file of an email that can still go out. `DeletedMessages.AttachmentDays` gives the number of deleted days. A host with no attachment store purges only the messages.
+`PurgeAsync` of `IDeliveryCommands` also purges the attachment store. It keeps each file for at least 31 days: it deletes each day of files that ends at or before the earlier of `finishedBeforeUtc` and the current time less 31 days. An `Expiry` is at most 30 days, so a purge with a short retention deletes no file of an email that can still go out. `DeletedMessages.AttachmentDays` gives the number of deleted days. A host with no attachment store purges only the messages.
 
-A static file of the templates, for example the terms of use of `WithStaticAttachments()` of `MsgHatch.Channels.Email`, goes into the store as a version with `SaveStaticAsync`: one folder for each file of a template store, company, and language, with the versions 1, 2, and so on. The same content as the newest version gives that version, so a static file is copied one time for each change, not for each email. A waiting email keeps the bytes of its version, also when an operator changes the file. The purge deletes each version whose next version was written before the same cutoff, and always keeps the highest version. `DeletedMessages.StaticVersions` gives the number of deleted versions. The last version of a removed file stays in the store, so delete its folder by hand.
+A static file of the templates, for example the terms of use of `WithStaticAttachments()` of `MsgHatch.Channels.Email`, goes into the store as a version with `SaveStaticAsync`: one folder for each file of a template store, company, and language, with the versions 1, 2, and so on. The same content as the newest version gives that version, so a static file is copied one time for each change, not for each email. A waiting email keeps the bytes of its version, also when an operator changes the file. The purge deletes each version whose next version was written before the same cutoff, and always keeps the highest version. `DeletedMessages.StaticVersions` gives the number of deleted versions. The last version of a removed file stays in the store. Delete its folder by hand, and then restart each process that composes emails, because a process keeps the hash of each version.
 
 ## Extension points
 
@@ -678,6 +667,17 @@ The traces of the inbox stage have the section `Telemetry` under the root, by de
 | Option | Type | Default | Rule |
 |---|---|---|---|
 | `InboxTrace` | `InboxTraceMode` | `Link` | `Link` or `Parent`. A value that the enum does not define fails. The trace of the `process` span of the inbox processor. |
+
+[//]: # (snippet: telemetry)
+```json
+{
+  "MsgHatch": {
+    "Telemetry": {
+      "InboxTrace": "Parent"
+    }
+  }
+}
+```
 
 The sections of a channel under the root, for example `Retry:Email`, `ChannelDown:Email`, and `TestDelivery:Email`, by default `MsgHatch:Retry:Email`, `MsgHatch:ChannelDown:Email`, and `MsgHatch:TestDelivery:Email`, bind for each message type that the host registers on that channel.
 

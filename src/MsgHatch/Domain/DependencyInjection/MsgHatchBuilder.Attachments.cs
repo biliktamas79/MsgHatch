@@ -44,8 +44,8 @@ public sealed partial class MsgHatchBuilder
     /// <summary>
     /// Records a content type whose messages can have attachment files (D609), for example <c>Email:InvoiceEmail</c>. The
     /// channel packages call it for each registration with attachments. The startup validation then needs an
-    /// <see cref="RetryOptions.Expiry"/> of the content type and an attachment store, and the purge keeps each file until
-    /// the longest such expiry and 1 day passed (D608).
+    /// <see cref="RetryOptions.Expiry"/> of the content type and an attachment store. The purge keeps each file for 31 days,
+    /// which is longer than each expiry (D623).
     /// </summary>
     /// <param name="contentType">The content type <c>{Channel}:{name}</c>.</param>
     /// <returns>This builder.</returns>
