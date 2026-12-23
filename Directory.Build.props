@@ -75,6 +75,7 @@
   <PropertyGroup Condition="'$(IsUnitOrIntegrationTestProject)' == 'true'">
     <RunSettingsFilePath>$(MSBuildThisFileDirectory)coverage.runsettings</RunSettingsFilePath>
     <PackageUnderTest Condition="$(MSBuildProjectName.EndsWith('.Tests.Unit'))">$(MSBuildProjectName.Replace('.Tests.Unit', ''))</PackageUnderTest>
+    <ConcurrentGarbageCollection Condition="$(MSBuildProjectName.EndsWith('.Tests.Unit'))">false</ConcurrentGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(IsUnitOrIntegrationTestProject)' == 'true'">

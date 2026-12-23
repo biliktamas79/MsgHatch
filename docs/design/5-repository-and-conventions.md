@@ -197,6 +197,7 @@ Feature folders of `MsgHatch` (D50): `Failures`, `Identity`, `Routing`, `Deliver
   - `OutputType` `Exe`, and `IsTestingPlatformApplication` `false` (D52).
   - `NoWarn` for `CA1707`, because the test names have underscores.
   - `NoWarn` for `CA2012`, because the setup of a substitute calls a method that returns a `ValueTask` and does not await it.
+- The unit test projects set `ConcurrentGarbageCollection` `false`, so the counter of the allocation tests stays exact (D620, section 4.11).
 - The unit and integration test projects also get the test packages of section 5.5, `RunSettingsFilePath` `coverage.runsettings` (D70), and the compile link of `tests/Shared/ReadmeCheck.cs` with the assembly metadata `MsgHatch.TestProjectDirectory` (D311). The EF Core test projects also get `tests/Shared/EntityFrameworkTestHost.cs`, and the projects of `MsgHatch.Data.EFCore` and its provider packages get `tests/Shared/EntityFrameworkHostContext.cs` with the context of a host and the inbox store that saves it (D331).
 - For all other projects, `IsPackable` `false`.
 
