@@ -6478,54 +6478,6 @@ Open points for the owner:
 - The SNS integration tests did not run, because no checkout has SNS settings. So the 2 new SNS tests did not fail first. They send the example key of the AWS docs to SNS, and publish no message.
 - `pwsh ./coverage.ps1 -IncludeIntegration` did not run.
 
-### Release 1.0.0
-
-The release comes after each phase that the owner adds before the publish, and it gets the next free number when it starts (D398). After phase 88, this number is 89. In this section, "this phase", "phase N", and `phase-N` mean the release phase with that number.
-
-Goal: the 46 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
-
-Starting point: the commits of each phase up to phase 88 and the 4 fixes after it (D620 to D623), at version 0.32.3. The owner added these phases before the publish (D356, D366, D371, D382, D396, D398, D399, D440, D618). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, the fix phase 63, the API freeze of phase 64, and the fix phase 65, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". Phase 59 checked the facts below first, at version 0.11.0. A check on 2026-12-16, at version 0.29.0 and the commit `3e1fc151`, gave them again:
-- `pack.ps1` passes with the 46 packages of 0.29.0 (phase 85). A test pack at 1.0.0, in a separate worktree with only `VersionPrefix` changed, passed with 0 warnings, 13 exact pairs, the dependencies `Latest`, and the publish of `tests/PackageSmoke`. No nuspec of the 46 packages has a prerelease dependency.
-- The job `publish` of `build.yml` runs only for a tag `v`. It runs in the environment `nuget`, and pushes through trusted publishing with `NuGet/login` v1.2.0 and the permission `id-token: write` (D309). The GitHub API shows one required reviewer, a user, for the environment `nuget`.
-- Phase 59 found the trusted publishing policy of nuget.org for `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner. Only the account of the owner shows these facts, so the check of 2026-12-16 did not read them again. The owner checks them before the tag `v1.0.0-rc.1`.
-
-1. `VersionPrefix` becomes 1.0.0 (D335). No library code changes. `CHANGELOG.md` at the root of the repository starts with the entry 1.0.0 (D471): "First stable version. The public API, the configuration keys, and the stored data of 0.32.3 do not change. From this version on, a breaking change raises the major version."
-2. The compatibility promise of D335 goes into the design (D307 and section 5.6) and into the version rules of `AGENTS.md`:
-   - A breaking change of the public API raises the major. The rule "Before 1.0.0, a breaking change raises the minor" goes away.
-   - A new member of a public interface that a host or a package can implement, for example a store, a transport, a dispatch signal, or a template engine, gets a default implementation when a correct default exists. With no correct default, the member waits for the next major version.
-   - Each 1.x version reads the data that an earlier 1.x version wrote (`docs/stores.md`). A schema change comes with a migration in the provider packages.
-   - A removed or renamed configuration key, HTTP route, or member of an HTTP body is a breaking change.
-3. Section 5.6 of the design gets the release steps:
-   - Before the tag: the CI run of the commit passes, and each integration project of `AGENTS.md` passes on the local servers and accounts of the owner.
-   - The release candidate (D596): after commit 1, the owner pushes `main` and then the tag `v1.0.0-rc.1` on commit 1, because `release-tag.ps1` takes only a commit of `origin/main`. The owner approves the job `publish`, checks the page of each package on nuget.org, and builds `tests/PackageSmoke` from nuget.org with the `nuget.config` of the root of the repository and `-p:MsgHatchVersion=1.0.0-rc.1` (D591).
-   - Then the owner pushes `main` and the tag `v1.0.0`, and approves the job `publish`.
-   - Fallback: when nuget.org refuses a new package id with 403, the owner creates a scoped API key with the scope "Push new packages and package versions", the glob `MsgHatch.*`, and an expiry of 1 day, and pushes the packages of the artifact `packages` of the run. `--skip-duplicate` makes a push after a partial push safe.
-   - After the publish, the owner checks the page of each package on nuget.org: the README, the icon, the dependencies, and the symbols.
-   - The step of the prefix reservation goes away, because nuget.org reserved the prefix.
-4. After the publish, `PackageValidationBaselineVersion` becomes 1.0.0 in `Directory.Build.props`, and the example of section 5.6 becomes 1.0.0. A new library project sets an empty baseline in its project file until its first publish, and `AGENTS.md` gets this rule.
-5. Describe the phase: the root `README.md` with the install from nuget.org, and `AGENTS.md`.
-6. The commit of step 1 moves each line of the file `PublicAPI.Unshipped.txt` of each package into its file `PublicAPI.Shipped.txt`, so each Unshipped file has only the line `#nullable enable` (D544). From then on, a line of a Shipped file changes only in a new major version.
-7. The first publish sets `PackageValidationBaselineVersion` to 1.0.0 (step 4), so a pack from then on compares the public API with the published 1.0.0 (D544). The files of each package keep the rule of `AGENTS.md`: a change of a public member changes the Unshipped file in the same commit.
-
-Checks before the code:
-- Whether the package validation with a baseline reports a new interface member that has a default implementation. If it does, the rule of item 2 does not work. The probe of phase 75 answers this check (D459): with the .NET SDK 10.0.404 and a baseline package in a local folder, the package validation does not report such a member, so the rule of item 2 works. It gives the error CP0006 for a new interface member with no default implementation.
-- What `dotnet pack` does with a baseline version for a package that is not on nuget.org yet, so that item 4 has the right rule for a new package.
-- Whether a pack with a baseline reads nuget.org at each run, and what it does with no network.
-- Whether the Microsoft documentation now says if trusted publishing can push a new package id.
-
-Tests: the phase changes no library code, so it adds no test. The README tests cover the READMEs, and `pack.ps1` covers the packages. For item 4, a public member removed in a local copy makes `pack.ps1` fail with a compatibility error. That change is not committed.
-
-Commits:
-1. "Set the first stable version 1.0.0"
-2. "Describe the compatibility promise and the release steps of 1.0.0"
-3. "Record the commits and the checked facts of phase N in the plan"
-4. "Record phase N as done in README and AGENTS.md"
-5. "Compare each pack with the published 1.0.0"
-
-The plan of this phase and D335 are in their own commit before commit 1. After commit 1, the owner pushes `main` and the tag `v1.0.0-rc.1` on commit 1, approves the publish, and checks the release candidate (step 3, D596). After commit 4, the owner runs the integration tests, pushes `main` and the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-N` goes on commit 5.
-
-Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 1.0.0, the integration tests pass on the machine of the owner, nuget.org lists the 46 packages of 1.0.0 with their symbols, and after commit 5 `pack.ps1` passes against the baseline and fails for the local copy with a removed public member.
-
 ### Phase 71: Inbound MassTransit adapter
 
 Goal: a host receives its domain events from a MassTransit bus, for example on RabbitMQ, and gives them to MsgHatch with no hand-written consumer for each message type. The adapter works for a `Publish` and for a `Send` to a named queue (D415 to D424).
@@ -9493,6 +9445,70 @@ Not run in this session: the integration test projects, also the Resend and SES 
 The owner asked on 2026-12-18 for the fixes of the 4 open points of the first record: the upload limit of the page, the attachment in the memory of the client, the JSON shape of the content panel, and the 4 options tables with no JSON example. Commits 7 to 11 fix them.
 
 - The download of an attachment through the outbox page of `AdminUiExample` has no probe from end to end, because `ExampleApp` has no attachment store. The client tests read the stream of a response, and the page tests use doubles. The documentation of `DotNetStreamReference` names no rule for a stream that cannot seek.
+
+### Phase 89: Release 1.0.0
+
+The release comes after each phase that the owner added before the publish, so it has the number 89 (D398). The owner started it on 2026-12-23, after the CI run of `a54d693b` passed: "check the CI run, then start phase 89".
+
+Goal: the 46 packages get the first stable version 1.0.0, and go to nuget.org after the owner approves the publish. From 1.0.0 on, a breaking change raises the major version, and each pack compares the public API with the published 1.0.0 (D335).
+
+Starting point: the commits of each phase up to phase 88 and the 4 fixes after it (D620 to D623), at version 0.32.3. The owner added these phases before the publish (D356, D366, D371, D382, D396, D398, D399, D440, D618). The plan of this phase had the number 57. The owner moved it after the fix phase 60, phase 61, phase 62, the fix phase 63, the API freeze of phase 64, and the fix phase 65, so no phase has the number 57. The texts of phases 58 and 59 still call this phase "phase 57". Phase 59 checked the facts below first, at version 0.11.0. A check on 2026-12-16, at version 0.29.0 and the commit `3e1fc151`, gave them again:
+- `pack.ps1` passes with the 46 packages of 0.29.0 (phase 85). A test pack at 1.0.0, in a separate worktree with only `VersionPrefix` changed, passed with 0 warnings, 13 exact pairs, the dependencies `Latest`, and the publish of `tests/PackageSmoke`. No nuspec of the 46 packages has a prerelease dependency.
+- The job `publish` of `build.yml` runs only for a tag `v`. It runs in the environment `nuget`, and pushes through trusted publishing with `NuGet/login` v1.2.0 and the permission `id-token: write` (D309). The GitHub API shows one required reviewer, a user, for the environment `nuget`.
+- Phase 59 found the trusted publishing policy of nuget.org for `build.yml` and the environment `nuget`, with the scope "Push new packages and package versions" and the glob `MsgHatch.*`. nuget.org reserved the id prefix `MsgHatch` for the owner. Only the account of the owner shows these facts, so the check of 2026-12-16 did not read them again. The owner checks them before the tag `v1.0.0-rc.1`.
+- A check on 2026-12-23, at version 0.32.3 and the commit `a54d693b`: the environment `nuget` has one required reviewer, the secret `NUGET_USER` exists, the repository is public, and `origin` has no tag `v*`. The private vulnerability reporting of GitHub is off, but `SECURITY.md` sends each report to it. So the owner turns it on before the publish.
+- The glob `MsgHatch.*` is older than the id `MsgHatch` of the root package (phase 81). See the results of the checks below.
+
+1. `VersionPrefix` becomes 1.0.0 (D335). No library code changes. `CHANGELOG.md` at the root of the repository starts with the entry 1.0.0 (D471): "First stable version. The public API, the configuration keys, and the stored data of 0.32.3 do not change. From this version on, a breaking change raises the major version."
+2. The compatibility promise of D335 goes into the design (D307 and section 5.6) and into the version rules of `AGENTS.md`:
+   - A breaking change of the public API raises the major. The rule "Before 1.0.0, a breaking change raises the minor" goes away.
+   - A new member of a public interface that a host or a package can implement, for example a store, a transport, a dispatch signal, or a template engine, gets a default implementation when a correct default exists. With no correct default, the member waits for the next major version.
+   - Each 1.x version reads the data that an earlier 1.x version wrote (`docs/stores.md`). A schema change comes with a migration in the provider packages.
+   - A removed or renamed configuration key, HTTP route, or member of an HTTP body is a breaking change.
+3. Section 5.6 of the design gets the release steps:
+   - Before the tag: the CI run of the commit passes, and each integration project of `AGENTS.md` passes on the local servers and accounts of the owner.
+   - The release candidate (D596): after commit 1, the owner pushes `main` and then the tag `v1.0.0-rc.1` on commit 1, because `release-tag.ps1` takes only a commit of `origin/main`. The owner approves the job `publish`, checks the page of each package on nuget.org, and builds `tests/PackageSmoke` from nuget.org with the `nuget.config` of the root of the repository and `-p:MsgHatchVersion=1.0.0-rc.1` (D591).
+   - Then the owner pushes `main` and the tag `v1.0.0`, and approves the job `publish`.
+   - Fallback: when nuget.org refuses a new package id with 403, the owner creates a scoped API key with the scope "Push new packages and package versions", the glob `MsgHatch*`, and an expiry of 1 day, and pushes the packages of the artifact `packages` of the run. `--skip-duplicate` makes a push after a partial push safe.
+   - After the publish, the owner checks the page of each package on nuget.org: the README, the icon, the dependencies, and the symbols.
+   - The step of the prefix reservation goes away, because nuget.org reserved the prefix.
+4. After the publish, `PackageValidationBaselineVersion` becomes 1.0.0 in `Directory.Build.props`, and the example of section 5.6 becomes 1.0.0. A new library project sets an empty baseline in its project file until its first publish, and `AGENTS.md` gets this rule.
+5. Describe the phase: the root `README.md` with the install from nuget.org, and `AGENTS.md`.
+6. The commit of step 1 moves each line of the file `PublicAPI.Unshipped.txt` of each package into its file `PublicAPI.Shipped.txt`, so each Unshipped file has only the line `#nullable enable` (D544). From then on, a line of a Shipped file changes only in a new major version.
+7. The first publish sets `PackageValidationBaselineVersion` to 1.0.0 (step 4), so a pack from then on compares the public API with the published 1.0.0 (D544). The files of each package keep the rule of `AGENTS.md`: a change of a public member changes the Unshipped file in the same commit.
+
+Checks before the code, with their results below:
+- Whether the package validation with a baseline reports a new interface member that has a default implementation. If it does, the rule of item 2 does not work. The probe of phase 75 answers this check (D459): with the .NET SDK 10.0.404 and a baseline package in a local folder, the package validation does not report such a member, so the rule of item 2 works. It gives the error CP0006 for a new interface member with no default implementation.
+- What `dotnet pack` does with a baseline version for a package that is not on nuget.org yet, so that item 4 has the right rule for a new package.
+- Whether a pack with a baseline reads nuget.org at each run, and what it does with no network.
+- Whether the Microsoft documentation now says if trusted publishing can push a new package id.
+
+Results of the checks (2026-12-23). The probe packed 2 small projects outside the repository with the .NET SDK 10.0.405, a local folder as the only source, and a package folder of its own. The SDK 11.0.101 gave the same results:
+
+| Check | Result |
+|---|---|
+| A package with a baseline that no source has | The restore fails with NU1101. An empty `PackageValidationBaselineVersion` in the project file fixes it, so the rule of item 4 is right. |
+| A pack at 1.0.0 or 1.0.0-ci.5 with the baseline 1.0.0 | It passes. So the version can stay 1.0.0 after the publish, and the packs of the CI pass. |
+| A removed public member with the baseline | The pack fails with CP0002. |
+| The read of nuget.org | The SDK gets the baseline through a `PackageDownload` item, so each restore needs it, also the restore of a plain build. With the baseline in the package folder, a restore with no network passes, with the warning NU1900 of the audit. With no network and no baseline in the package folder, the restore fails with NU1301. So the first restore after commit 5 downloads the 46 packages of 1.0.0. |
+| Trusted publishing and a new package id | The page "Trusted Publishing" of Microsoft Learn (updated on 2026-12-09) names a scope for new packages, but no sentence gives the result of a first push. So the fallback of item 3 stays. |
+| The glob of the policy | No page of Microsoft Learn says whether a glob such as `MsgHatch.*` matches the id `MsgHatch`, which has no dot. The glob `MsgHatch*` matches each package id, so the owner changes the glob before the release candidate. |
+| The life of the policy and of the key | By the same page, a new policy, usually of a private repository, is active for 7 days, and becomes inactive with no publish in that time. The owner can start that time again. The temporary API key lives for 1 hour, and the job `publish` asks for it after the approval. |
+
+None of the results contradicts a decision.
+
+Tests: the phase changes no library code, so it adds no test. The README tests cover the READMEs, and `pack.ps1` covers the packages. For item 4, a public member removed in a local copy makes `pack.ps1` fail with a compatibility error. That change is not committed.
+
+Commits:
+1. "Set the first stable version 1.0.0"
+2. "Describe the compatibility promise and the release steps of 1.0.0"
+3. "Record the commits and the checked facts of phase 89 in the plan"
+4. "Record phase 89 as done in README and AGENTS.md"
+5. "Compare each pack with the published 1.0.0"
+
+The plan of this phase and D335 are in their own commit before commit 1. After commit 1, the owner pushes `main` and the tag `v1.0.0-rc.1` on commit 1, approves the publish, and checks the release candidate (step 3, D596). After commit 4, the owner runs the integration tests, pushes `main` and the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-89` goes on commit 5.
+
+Done when: the build has no errors and no warnings, all unit tests pass, `pwsh ./coverage.ps1` passes, `pwsh ./pack.ps1` passes with 46 packages of 1.0.0, the integration tests pass on the machine of the owner, nuget.org lists the 46 packages of 1.0.0 with their symbols, and after commit 5 `pack.ps1` passes against the baseline and fails for the local copy with a removed public member.
 
 ### Later phases
 
