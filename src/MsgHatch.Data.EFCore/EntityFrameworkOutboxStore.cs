@@ -482,15 +482,16 @@ public sealed class EntityFrameworkOutboxStore
     /// <summary>
     /// Cancels the message while it is cancellable, and records the cancelled try with the next try number (D110). The
     /// write has the condition of the <c>TryCount</c> that the store read, so a change of another writer makes the store
-    /// read the row again.
+    /// read the row again. The write finds the row by the <c>Sequence</c> that the store read, so it locks only the row
+    /// through the primary key, and two parallel cancels cannot lock rows in opposite orders (D621).
     /// </summary>
     private static async Task<bool> TryCancelAsync(IQueryable<OutboxRow> cancellable, Guid id, DateTime nowUtc, CancellationToken ct)
     {
-        while (await cancellable.AsNoTracking().Select(static row => new StoredTries(row.TryCount, row.Tries)).FirstOrDefaultAsync(ct) is { } stored)
+        while (await cancellable.AsNoTracking().Select(static row => new StoredCancellable(row.Sequence, row.TryCount, row.Tries)).FirstOrDefaultAsync(ct) is { } stored)
         {
             var tryCount = stored.TryCount + 1;
             var tries = PublishTries.Append(stored.Tries, PublishTry.Cancel(id, tryCount, nowUtc));
-            var changed = await cancellable.Where(row => row.TryCount == stored.TryCount).ExecuteUpdateAsync(
+            var changed = await cancellable.Where(row => row.Sequence == stored.Sequence && row.TryCount == stored.TryCount).ExecuteUpdateAsync(
                 set => set
                     .SetProperty(static row => row.Status, nameof(DeliveryStatus.Cancelled))
                     .SetProperty(static row => row.LeaseUntilUtc, (DateTime?)null)
@@ -522,6 +523,8 @@ public sealed class EntityFrameworkOutboxStore
         };
 
     private sealed record StoredTries(int TryCount, string Tries);
+
+    private sealed record StoredCancellable(long Sequence, int TryCount, string Tries);
 
     private sealed class TenantStore(EntityFrameworkOutboxStore store, TenantKey key) : IOutboxStore
     {

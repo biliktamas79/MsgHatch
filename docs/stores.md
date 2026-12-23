@@ -517,7 +517,7 @@ The indexes have the names of the model with no prefix. No index is on `Flags` a
 - When another writer changed the row first, the write changes no row, and the store reads the row again.
 - Stored tries that a person changed into invalid JSON give `FailureTypes.SerializationFailed`.
 
-The cancel of an outgoing message does the same for each id: it reads the cancellable row of the tenant, appends the try of `PublishTry.Cancel` with the next try number, and writes on the condition of the `TryCount` that it read (D110).
+The cancel of an outgoing message does the same for each id: it reads the cancellable row of the tenant with its `Sequence`, appends the try of `PublishTry.Cancel` with the next try number, and writes on the condition of the `Sequence` and the `TryCount` that it read (D110). The condition of the `Sequence` makes the write one seek of the primary key, so the write locks only its row (D621). A write that found its row only through the id, the tenant, the status, and the lease got a plan of cost on SQL Server: a scan of `PK_Outbox` in the order of `Sequence`, or a seek of `IX_Outbox_Created` in the order of `Id`. Neither plan stops after its row. Two parallel cancels with the two plans locked their rows in opposite orders, and SQL Server ended one of them with the deadlock 1205 (checked fact).
 
 ### 4.4 Claim pattern
 

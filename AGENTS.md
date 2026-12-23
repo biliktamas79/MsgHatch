@@ -8,7 +8,7 @@ MsgHatch is a .NET 10 library for message routing, message templates, and delive
 
 The plan has two documents:
 
-- The design is the single source for the requirements, terms, decisions (D1 to D620), architecture, and conventions. It has three parts:
+- The design is the single source for the requirements, terms, decisions (D1 to D621), architecture, and conventions. It has three parts:
   - `docs/design.md` is the overview: the requirements, the terms, the key decisions, the flow and components, the scope, and a map of the other parts.
   - The decision log `docs/decisions/` holds each decision, with 100 decisions in each file. A new decision goes into the last file. A decision that changes a key decision also changes its line in section 3.1 of the overview.
   - `docs/design/` holds one file for each of the sections 4.2 to 4.27, and one file each for sections 5 and 6.
