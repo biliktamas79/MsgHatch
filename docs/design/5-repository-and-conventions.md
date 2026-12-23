@@ -28,7 +28,8 @@ Part of the [MsgHatch design](../design.md).
 │   ├── design.md
 │   ├── roadmap.md
 │   ├── subscription-domain.md
-│   └── stores.md
+│   ├── stores.md
+│   └── stores/                                         (the files of the store guide)
 ├── src/
 │   ├── GeneratedCodeSuppressions.cs
 │   ├── Shared/                                         (internal sources that several projects compile)

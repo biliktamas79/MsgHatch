@@ -18,7 +18,7 @@ Read the current phase in the roadmap, and the design sections that it refers to
 
 `docs/subscription-domain.md` describes the subscription domain of `MsgHatch.Subscriptions`: the three owner levels, the recipients, the merge rules, the resolution trace, the domain actions, and the numbered examples (for example `R7`, `M15`, or `T3`). A test of the subscription domain takes its rows from these examples, and names the example in each row.
 
-`docs/stores.md` explains the formats, the publish tries, the claims, the tenant field, and the versioning of the file, SQLite, EF Core, and MongoDB stores, a storage for each tenant, and what a store for another storage must do. Read it before you change a store or add one.
+`docs/stores.md` is the index of the store guide, and explains what a store for another storage must do. The files of `docs/stores/` explain the formats, the publish tries, the claims, the tenant field, and the versioning of the file, SQLite, EF Core, and MongoDB stores, a storage for each tenant, the subscription stores, the registry stores, and the attachment files. Before you change a store or add one, read the index, `docs/stores/rules.md`, and the file of the storage. A section keeps its number, for example 4.9, in whichever file it is.
 
 `examples/ExampleApp` is the subscription example of section 1.1 of the design as a web app, with its use cases in the folders `Notices`, `PasswordResets`, `Recipients`, `Channels`, `Startup`, and `Traffic`. `tests/ExampleApp.Tests.Unit` tests it on SQLite files.
 
@@ -172,7 +172,7 @@ dotnet test tests/MsgHatch.Data.EFCore.Tests.Integration
 dotnet test tests/MsgHatch.Subscriptions.Data.EFCore.Tests.Integration
 ```
 
-From phase 48 on, the base EF Core stores also run on SQLite in the unit test projects, and the SQL Server packages, their migrations, and the example `examples/SchemaMigrator` have integration projects. These three projects have no appsettings files of their own: the files of `tests/MsgHatch.Data.EFCore.Tests.Integration` reach their output, so they use the same SQL Server. The migrations of a SQL Server package come from the EF Core tools, with the test project of the package as the startup project (`docs/stores.md` section 4.9). The tool `dotnet-ef` is a download, so it needs the owner's yes when it is missing:
+From phase 48 on, the base EF Core stores also run on SQLite in the unit test projects, and the SQL Server packages, their migrations, and the example `examples/SchemaMigrator` have integration projects. These three projects have no appsettings files of their own: the files of `tests/MsgHatch.Data.EFCore.Tests.Integration` reach their output, so they use the same SQL Server. The migrations of a SQL Server package come from the EF Core tools, with the test project of the package as the startup project (`docs/stores/ef-core-providers.md` section 4.9). The tool `dotnet-ef` is a download, so it needs the owner's yes when it is missing:
 
 ```bash
 dotnet test tests/MsgHatch.Data.EFCore.Tests.Unit
