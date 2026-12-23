@@ -7,13 +7,13 @@ MsgHatch delivers each message by email, as a real-time UI update with SignalR, 
 
 MsgHatch targets .NET 10. Its license is the Apache License 2.0.
 
-**Status:** version 1.0.0, with no package on nuget.org yet. The [roadmap](docs/roadmap.md) has the plan and the history of each phase.
+**Status:** version 1.0.0. The packages are on [nuget.org](https://www.nuget.org/packages/MsgHatch). The [roadmap](docs/roadmap.md) has the plan and the history of each phase.
 
 The [design](docs/design.md) holds the requirements, the decisions, and the architecture. The [store guide](docs/stores.md) explains the stores.
 
 ## Quick start
 
-Install the core package:
+Install the core package from nuget.org:
 
 ```shell
 dotnet add package MsgHatch
