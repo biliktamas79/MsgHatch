@@ -199,7 +199,7 @@ Feature folders of `MsgHatch` (D50): `Failures`, `Identity`, `Routing`, `Deliver
   - So the trim, AOT, and single-file analyzers run in each build, and `TreatWarningsAsErrors` turns each warning into an error. The three `.AspNetCore` packages also set `EnableRequestDelegateGenerator` `true`, so each minimal API endpoint needs no code generation at run time. Section 5.3 lists the other packages with their causes, and `aot-check.ps1` keeps the list (section 5.6).
   - A compile link to `src/GeneratedCodeSuppressions.cs` (D32).
   - `IsPackable` `true`. `MsgHatch.SourceGeneration` sets `IsPackable` `false` in its own project file (D308).
-  - The package metadata (D308, section 5.6): `Authors` `Tamás Bilik`, `Copyright` `Copyright 2025-2026 Tamás Bilik`, `RepositoryUrl` and `PackageProjectUrl` `https://github.com/biliktamas79/MsgHatch`, `PackageLicenseExpression` `Apache-2.0`, `IncludeSymbols` `true` with `SymbolPackageFormat` `snupkg`, `EnablePackageValidation` `true`, and `ContinuousIntegrationBuild` `true` when `GITHUB_ACTIONS` is `true`. Each project file sets its own `Description` and `PackageTags`. `PackageReadmeFile` `README.md` packs the `README.md` of the project into the root of the package (D310).
+  - The package metadata (D308, section 5.6): `Authors` `Tamás Bilik`, `Copyright` `Copyright 2025-2026 Tamás Bilik`, `RepositoryUrl` and `PackageProjectUrl` `https://github.com/biliktamas79/MsgHatch`, `PackageLicenseExpression` `Apache-2.0`, `IncludeSymbols` `true` with `SymbolPackageFormat` `snupkg`, `EnablePackageValidation` `true` with `PackageValidationBaselineVersion` `1.0.0`, and `ContinuousIntegrationBuild` `true` when `GITHUB_ACTIONS` is `true`. Each project file sets its own `Description` and `PackageTags`. `PackageReadmeFile` `README.md` packs the `README.md` of the project into the root of the package (D310).
 - For each project whose name ends with `.Tests.Unit`, `.Tests.Integration`, or `.Tests.Performance`:
   - `OutputType` `Exe`, and `IsTestingPlatformApplication` `false` (D52).
   - `NoWarn` for `CA1707`, because the test names have underscores.
@@ -518,6 +518,7 @@ SemVer covers the public API, the configuration keys, the HTTP routes and bodies
 
 `pwsh ./pack.ps1 [-VersionSuffix <suffix>]` packs the solution in Release into `artifacts/packages`. It fails when:
 - A package has another version, no license expression `Apache-2.0`, another copyright than `Copyright 2025-2026 Tamás Bilik` (D385), no description, no tags, no repository commit, or no symbol package.
+- A package breaks the public API of its baseline package, the published version of `PackageValidationBaselineVersion` (D335). The package validation of the SDK compares them, for example with the error CP0002 for a removed member. The restore of each package project downloads the baseline package from nuget.org into the NuGet package folder. A new library project has no published package, so its project file sets an empty `PackageValidationBaselineVersion` until its first publish. Else its restore fails.
 - A package has no icon `icon.png`, or its icon is not a 128 × 128 PNG of at most 1 MB.
 - A package depends on `MsgHatch.SourceGeneration` or `MsgHatch.SourceGeneration.Http`, or on a MsgHatch package of another version.
 - A package has no exact range on a base package that gives it internals (7 pairs, D372), no exact range on the package of its model when it has a migration `Initial` (6 pairs, D527), or an exact range on another MsgHatch package, so 13 pairs have an exact range. `Get-CoupledBaseIds` finds the 7 pairs from `InternalsVisibleTo`, and the 6 pairs from the files `Migrations/*_Initial.cs`, with the id of the model package as the id of the project less its last segment (D543). The failure text names the cause of each pair.
@@ -584,7 +585,7 @@ The owner does each push, each tag `v*`, and each approval of the job `publish`.
 
 1. The owner pushes `main` and the tag, for example `v1.0.0`, and approves the job `publish`.
 2. The owner checks the page of each package on nuget.org: the README, the icon, the dependencies, and the symbols.
-3. `PackageValidationBaselineVersion` in `Directory.Build.props` becomes the published version, for example `1.0.0`. `EnablePackageValidation` with no baseline compares only the target frameworks of one package, so it finds no breaking change against an earlier version. With a baseline, each pack also compares the public API with the baseline package from nuget.org.
+3. `PackageValidationBaselineVersion` in `Directory.Build.props` becomes the published version, for example `1.0.0`. So each pack compares the public API with the last published version. The project file of a package that this release published for the first time loses its empty `PackageValidationBaselineVersion`.
 
 #### Fallback for a refused package id
 

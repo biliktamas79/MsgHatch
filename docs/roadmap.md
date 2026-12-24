@@ -9499,12 +9499,12 @@ None of the results contradicts a decision.
 
 Tests: the phase changes no library code, so it adds no test. The README tests cover the READMEs, and `pack.ps1` covers the packages. For item 4, a public member removed in a local copy makes `pack.ps1` fail with a compatibility error. That change is not committed.
 
-Commits. The release candidate 1.0.0-rc.1 is on nuget.org since 2026-12-23. Commit 4 gets the tag `v1.0.0`, and commit 5 follows the publish of 1.0.0:
+Commits. The release candidate 1.0.0-rc.1 is on nuget.org since 2026-12-23, and 1.0.0 since 2026-12-24:
 1. `488913b5` "Set the first stable version 1.0.0", with the tag `v1.0.0-rc.1`
 2. `d46e5653` "Describe the compatibility promise and the release steps of 1.0.0"
-3. "Record the commits and the checked facts of phase 89 in the plan" (this text)
-4. "Record phase 89 as done in README and AGENTS.md"
-5. "Compare each pack with the published 1.0.0"
+3. `9a564856` "Record the commits and the checked facts of phase 89 in the plan"
+4. `69269fa7` "Record phase 89 as done in README and AGENTS.md", with the tag `v1.0.0`
+5. "Compare each pack with the published 1.0.0" (this text), with the tag `phase-89`
 
 The plan of this phase and D335 are in their own commit before commit 1, `bd28ea01`. After commit 1, the owner pushes `main` and the tag `v1.0.0-rc.1` on commit 1, approves the publish, and checks the release candidate (step 3, D596). After commit 4, the owner runs the integration tests, pushes `main` and the tag `v1.0.0` on commit 4, and approves the publish. Commit 5 follows the publish, and the tag `phase-89` goes on commit 5.
 
@@ -9527,11 +9527,23 @@ The facts are of 2026-12-23. The times are in UTC.
 | The private vulnerability reporting of the GitHub repository is on. | The GitHub API |
 | On the machine of the owner, 17 of the 18 integration projects pass on the code of the release, with 4,579 passed tests and no failed test: 9 projects on SQL Server, PostgreSQL, and MySQL with 3,995 tests, 2 on MongoDB with 535, 3 on RabbitMQ with 20, SES with 8, Resend with 8, and SMTP with 13. SES and Resend sent real emails. The SNS project skipped its 4 tests, because it has no settings. | `dotnet test --no-build` for each project, with the local servers of the owner |
 
+#### Checked facts of the release 1.0.0
+
+The facts are of 2026-12-24. The times are in UTC.
+
+| Fact | Source |
+|---|---|
+| The CI run of the tag `v1.0.0` passes with `MsgHatchDependencies=Lowest`. The job `build` has 54 test projects, 11,959 passed tests, 7 skipped tests, no failed test, and the line coverage 96.8 %. The job `integration` has 69 test projects, 16,522 passed tests, 7 skipped tests, no failed test, and the line coverage 98.5 %. The pack gives "46 packages of version 1.0.0 pass the checks, with 13 exact pairs and the dependencies Lowest, and tests/PackageSmoke publishes against them." | Run 51538423263 |
+| The job `publish` pushed 46 packages and 46 symbol packages, with 92 responses `Created` and no conflict, and ended at 08:12. | The log of the job `publish` of run 51538423263 |
+| nuget.org showed all 46 packages at 08:22. Each package is listed, with its README and its icon, and each symbol package is available. The nuspec of `MsgHatch` names the commit `69269fa7`. | The package content API, the registration API, and the symbol packages of nuget.org |
+| `tests/PackageSmoke` and a second host that references each of the 46 packages restore and publish with 1.0.0, with no error and no warning. The only source was nuget.org, and each of the 46 packages names it as its source. The version 1.0.999 fails with NU1102, so the check can fail. | Copies of the hosts outside the repository, with the .NET SDK 10.0.405 |
+| The first restore of the hosts, at 11:43, failed with NU1102 for 5 of the packages: nuget.org gave a version list with only 1.0.0-rc.1. At 11:46, each version list had 1.0.0, and the second restore passed. So a restore soon after a publish can fail, and a second try fixes it. | The restore logs, the package content API |
+| With the baseline 1.0.0, the build has no errors and no warnings, and its restore puts the 46 packages of 1.0.0 into the package folder. 11,964 unit tests pass, 2 are skipped, and none fails. `pack.ps1` ends with exit 0 for the 46 packages. | The code of commit 5 on Windows |
+| A copy with a public method made internal, and its line removed from `PublicAPI.Shipped.txt`, makes `pack.ps1` fail with CP0002. So the baseline finds the break that the PublicAPI files no longer show. | `UseFusionTenantCache` of `MsgHatch.Caching.FusionCache`, in a copy that is not committed |
+
 #### Open points
 
 - The owner decided on 2026-12-24 to release 1.0.0 with no run of the SNS integration tests: "Release without SNS". This is an exception to the rule of section 5.6 that each integration project passes before a tag. The roadmap has no record of a run of `MsgHatch.Channels.Broker.AmazonSns` against a real topic, and its unit tests use a fake HTTP handler. So a fault that only the real service shows can be in 1.0.0, and its fix is a patch version. The 4 tests run when the owner makes a topic, a queue, and a subscription, and puts their settings into `appsettings.Local.json`.
-- The owner checks the pages of the release candidate on nuget.org before the tag `v1.0.0`.
-- Commit 1 gave the entry 1.0.0 of `CHANGELOG.md` the date 2026-12-23. Commit 4 sets the date 2026-12-24, the planned day of the tag `v1.0.0`.
 - `AnalyzerReleases.Unshipped.md` of `MsgHatch.SourceGeneration.Http` still lists its rules as new, and the one of `MsgHatch.SourceGeneration` still lists the same rules as removed. Both changes are part of 1.0.0. No check fails, and no package holds these files. A later commit can move them into `AnalyzerReleases.Shipped.md` under the release 1.0.0.
 
 ### Later phases
